@@ -3,8 +3,10 @@ package mage.server.util;
 import mage.server.managers.ConfigSettings;
 import mage.server.util.config.Config;
 import mage.server.util.config.GamePlugin;
+import mage.server.util.config.Gateway;
 import mage.server.util.config.Plugin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ConfigWrapper implements ConfigSettings {
@@ -141,6 +143,42 @@ public class ConfigWrapper implements ConfigSettings {
 
     public List<Plugin> getDeckTypes() {
         return config.getDeckTypes().getDeckType();
+    }
+
+    /**
+     * Optional gateway element; without it the gateway is off
+     */
+    private Gateway gateway() {
+        return config.getGateway() == null ? new Gateway() : config.getGateway();
+    }
+
+    public boolean isGatewayEnabled() {
+        return gateway().isEnabled();
+    }
+
+    public String getGatewayAddress() {
+        return gateway().getAddress();
+    }
+
+    public int getGatewayPort() {
+        return gateway().getPort().intValue();
+    }
+
+    public String getGatewayToken() {
+        return gateway().getToken();
+    }
+
+    /**
+     * @return the comma separated origins of the allowedOrigins attribute
+     */
+    public List<String> getGatewayAllowedOrigins() {
+        List<String> origins = new ArrayList<>();
+        for (String origin : gateway().getAllowedOrigins().split(",")) {
+            if (!origin.trim().isEmpty()) {
+                origins.add(origin.trim());
+            }
+        }
+        return origins;
     }
 
 }

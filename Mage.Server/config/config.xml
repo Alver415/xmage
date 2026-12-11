@@ -36,6 +36,14 @@
     mailUser            - username used to send the mail
     mailPassword        - passworf of the used user to send the mail
     mailFromAddress     - sender address
+
+    gateway             - optional: XMage's client protocol over HTTP and server-sent events (Mage.Gateway), for
+                          clients that can't use the Java client; each gateway session is a normal client session
+    gateway enabled     - "true" to start it with the server
+    gateway address     - address it listens on; keep "127.0.0.1" unless remote clients need it
+    gateway port        - port it listens on
+    gateway token       - bearer token clients must send; required when the address is not loopback
+    gateway allowedOrigins - comma separated web page origins that may call it from a browser (CORS)
     -->
     <server serverAddress="0.0.0.0"
             serverName="mage-server"
@@ -227,4 +235,5 @@
         <deckType name="Block Constructed Custom - Star Wars" jar="mage-deck-constructed.jar" className="mage.deck.StarWarsBlock"/>
         <deckType name="Limited" jar="mage-deck-limited.jar" className="mage.deck.Limited"/>
     </deckTypes>
+    <gateway enabled="false" address="127.0.0.1" port="17180" token="" allowedOrigins=""/>
 </config>

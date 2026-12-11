@@ -69,4 +69,14 @@ public interface ConfigSettings {
     List<Plugin> getDraftCubes();
 
     List<Plugin> getDeckTypes();
+
+    boolean isGatewayEnabled();
+
+    String getGatewayAddress();
+
+    int getGatewayPort();
+
+    String getGatewayToken();
+
+    List<String> getGatewayAllowedOrigins();
 }

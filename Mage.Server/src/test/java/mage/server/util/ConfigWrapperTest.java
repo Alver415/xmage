@@ -6,6 +6,7 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.math.BigInteger;
@@ -57,6 +58,7 @@ public class ConfigWrapperTest {
         public List<GamePlugin> tournamentTypes = Collections.emptyList();
         public List<Plugin> draftCubes = Collections.emptyList();
         public List<Plugin> deckTypes = Collections.emptyList();
+        public Gateway gateway;
 
         private ConfigBuilder() {
             super(ConfigBuilder::new);
@@ -71,6 +73,7 @@ public class ConfigWrapperTest {
             result.setTournamentTypes(makeTournamentTypes());
             result.setDraftCubes(makeDraftCubes());
             result.setDeckTypes(makeDeckTypes());
+            result.setGateway(gateway);
             return result;
         }
 
@@ -266,6 +269,45 @@ public class ConfigWrapperTest {
                 pluginTest("draftCubes from draftCubes", c -> c.draftCubes = randomPlugins, ConfigWrapper::getDraftCubes),
                 pluginTest("deckTypes from deckTypes", c -> c.deckTypes = randomPlugins, ConfigWrapper::getDeckTypes)
         );
+    }
+
+    @Test
+    @DisplayName("should leave the gateway off without its element")
+    void gatewayIsOffByDefault() {
+        final ConfigWrapper config = makeTestee(baseConfigBuilder());
+        assertThat(config.isGatewayEnabled()).isFalse();
+        assertThat(config.getGatewayAddress()).isEqualTo("127.0.0.1");
+        assertThat(config.getGatewayPort()).isEqualTo(17180);
+        assertThat(config.getGatewayToken()).isEmpty();
+        assertThat(config.getGatewayAllowedOrigins()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should return from gateway")
+    void gatewaySettings() {
+        final Gateway gateway = new Gateway();
+        gateway.setEnabled(true);
+        gateway.setAddress("0.0.0.0");
+        gateway.setPort(BigInteger.valueOf(18000));
+        gateway.setToken(expectedString);
+        gateway.setAllowedOrigins("http://localhost:5173, https://example.org ,");
+        final ConfigWrapper config = makeTestee(baseConfigBuilder().with(c -> c.gateway = gateway));
+        assertThat(config.isGatewayEnabled()).isTrue();
+        assertThat(config.getGatewayAddress()).isEqualTo("0.0.0.0");
+        assertThat(config.getGatewayPort()).isEqualTo(18000);
+        assertThat(config.getGatewayToken()).isEqualTo(expectedString);
+        assertThat(config.getGatewayAllowedOrigins()).containsExactly("http://localhost:5173", "https://example.org");
+    }
+
+    @Test
+    @DisplayName("should read the gateway from the shipped config files")
+    void gatewayInShippedConfigs() {
+        for (String file : new String[]{"config/config.xml", "release/config/config.xml"}) {
+            final ConfigWrapper config = new ConfigWrapper(ConfigFactory.loadFromFile(file));
+            assertThat(config.isGatewayEnabled()).as(file).isFalse();
+            assertThat(config.getGatewayAddress()).as(file).isEqualTo("127.0.0.1");
+            assertThat(config.getGatewayPort()).as(file).isEqualTo(17180);
+        }
     }
 
     private DynamicTest pluginTest(String description,
