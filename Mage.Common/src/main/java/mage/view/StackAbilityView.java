@@ -73,6 +73,7 @@ public class StackAbilityView extends CardView {
         this.counters = sourceCard.getCounters();
 
         updateTargets(game, ability);
+        setController(ability, game);
 
         this.generateCardIcons(ability, sourceObject, game);
     }

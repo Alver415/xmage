@@ -27,6 +27,7 @@ import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.designations.Designation;
 import mage.filter.FilterMana;
+import mage.game.Controllable;
 import mage.game.ControllableOrOwnerable;
 import mage.game.Game;
 import mage.game.command.Dungeon;
@@ -129,6 +130,9 @@ public class CardView extends SimpleCardView {
     protected List<CounterView> counters;
 
     protected boolean controlledByOwner = true;
+    // the controller of a permanent, spell or stack ability (public information), null for other objects
+    protected UUID controllerId;
+    protected String controllerName;
 
     protected Zone zone;
 
@@ -254,6 +258,8 @@ public class CardView extends SimpleCardView {
         }
 
         this.controlledByOwner = cardView.controlledByOwner;
+        this.controllerId = cardView.controllerId;
+        this.controllerName = cardView.controllerName;
         this.zone = cardView.zone;
         this.rotate = cardView.rotate;
         this.hideInfo = cardView.hideInfo;
@@ -673,6 +679,20 @@ public class CardView extends SimpleCardView {
             // add card icons at the end, so it will have full card view data
             this.generateCardIcons(null, card, game);
         }
+
+        setController(sourceCard, game);
+    }
+
+    /**
+     * Sets the controller for objects that have one: permanents, spells and abilities on the stack
+     */
+    protected void setController(MageObject object, Game game) {
+        if (game == null || !(object instanceof Controllable)) {
+            return;
+        }
+        this.controllerId = ((Controllable) object).getControllerId();
+        Player controller = controllerId == null ? null : game.getPlayer(controllerId);
+        this.controllerName = controller == null ? null : controller.getName();
     }
 
     /**
@@ -884,6 +904,7 @@ public class CardView extends SimpleCardView {
         this.startingLoyalty = CardUtil.convertLoyaltyOrDefense(object.getStartingLoyalty());
         // Starting defense
         this.startingDefense = CardUtil.convertLoyaltyOrDefense(object.getStartingDefense());
+        setController(object, game);
     }
 
     protected CardView() {
@@ -1549,6 +1570,17 @@ public class CardView extends SimpleCardView {
 
     public boolean isControlledByOwner() {
         return controlledByOwner;
+    }
+
+    /**
+     * @return the controller of a permanent, spell or stack ability, null for other objects
+     */
+    public UUID getControllerId() {
+        return controllerId;
+    }
+
+    public String getControllerName() {
+        return controllerName;
     }
 
     public Zone getZone() {
