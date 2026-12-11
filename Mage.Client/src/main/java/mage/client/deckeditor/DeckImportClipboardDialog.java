@@ -1,6 +1,5 @@
 package mage.client.deckeditor;
 
-import mage.cards.decks.importer.MtgaImporter;
 import mage.client.MageFrame;
 import mage.client.dialog.MageDialog;
 import mage.util.DeckUtil;
@@ -79,15 +78,8 @@ public class DeckImportClipboardDialog extends MageDialog {
         String importData = editData.getText();
         importData = importData.replace(FORMAT_TEXT, "").trim();
 
-        // find possible data format
-        String tempDeckPath;
-        if (MtgaImporter.isMTGA(importData)) {
-            // MTGA or Moxfield
-            tempDeckPath = DeckUtil.writeTextToTempFile("cbimportdeck", ".mtga", importData);
-        } else {
-            // text
-            tempDeckPath = DeckUtil.writeTextToTempFile(importData);
-        }
+        // the temp file's extension selects the importer for the text's format
+        String tempDeckPath = DeckUtil.writeDeckTextToTempFile(importData);
 
         if (this.callback != null) {
             callback.onImportDone(tempDeckPath);

@@ -604,7 +604,7 @@ public class DeckEditorPanel extends javax.swing.JPanel {
 
                 @Override
                 protected boolean handlePlainTextDrop(boolean move, String text) {
-                    String tmpFile = DeckUtil.writeTextToTempFile(text);
+                    String tmpFile = DeckUtil.writeDeckTextToTempFile(text);
                     loadDeck(tmpFile, false);
                     return true;
                 }
