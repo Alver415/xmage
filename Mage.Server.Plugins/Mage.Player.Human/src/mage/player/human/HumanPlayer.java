@@ -1711,6 +1711,9 @@ public class HumanPlayer extends PlayerImpl {
                 if (unpaid instanceof ManaCostsImpl) {
                     activateSpecialAction(game, unpaid);
                 }
+            } else if (response.getString() != null && response.getString().equals("auto")) {
+                // pay the whole cost from free mana abilities, as ManaPaymentPlanner plans it
+                autoPayMana(abilityToCast, unpaid, game);
             } else if (response.getManaType() != null) {
                 // pay from own mana pool
                 if (response.getManaPlayerId().equals(this.getId())) {
@@ -1788,6 +1791,40 @@ public class HumanPlayer extends PlayerImpl {
         }
 
         return xValue;
+    }
+
+    /**
+     * The "auto" answer to a mana payment: taps what {@link ManaPaymentPlanner} plans for the whole unpaid cost, or
+     * nothing (and says why) when it has no complete plan, so the player pays by hand.
+     */
+    protected void autoPayMana(Ability abilityToCast, ManaCost unpaid, Game game) {
+        if (!getManaPool().isAutoPayment()) {
+            game.informPlayer(this, "Auto-tap needs the mana pool to pay automatically: tap your mana yourself.");
+            return;
+        }
+        if (abilityToCast.getAbilityType() == AbilityType.SPELL) {
+            Card card = game.getCard(abilityToCast.getSourceId());
+            if (card instanceof CardImpl && ((CardImpl) card).caresAboutManaColor(game)) {
+                game.informPlayer(this, "This spell cares which mana pays for it: tap your mana yourself.");
+                return;
+            }
+        }
+        List<ManaPaymentPlanner.Step> plan = ManaPaymentPlanner.plan(game, playerId, unpaid);
+        if (plan == null) {
+            game.informPlayer(this, "Auto-tap can't pay " + unpaid.getText() + " from your untapped mana sources: tap them yourself.");
+            return;
+        }
+        // Mana already in the pool keeps its "used manually" status once, before all the taps: activateAbility would
+        // mark each tap's mana as already in the pool before the next one, and only the last tap would pay by itself.
+        getManaPool().setStock();
+        for (ManaPaymentPlanner.Step step : plan) {
+            currentlyUnpaidMana = ManaPaymentPlanner.costFor(step.type);
+            try {
+                super.activateAbility(step.ability, game);
+            } finally {
+                currentlyUnpaidMana = null;
+            }
+        }
     }
 
     protected void playManaAbilities(UUID objectId, Ability abilityToCast, ManaCost unpaid, Game game) {
