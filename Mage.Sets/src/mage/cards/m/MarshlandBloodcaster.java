@@ -57,19 +57,21 @@ public final class MarshlandBloodcaster extends CardImpl {
 class MarshlandBloodcasterEffect extends ContinuousEffectImpl {
 
     private static final FilterCard filter = new FilterCard("a spell");
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(
-            SourceIsSpellCondition.instance, null, filter, true, MarshlandBloodcasterCost.instance
-    );
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
     private int spellsCast = -1;
 
     public MarshlandBloodcasterEffect() {
         super(Duration.EndOfTurn, Layer.RulesEffects, SubLayer.NA, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(
+                SourceIsSpellCondition.instance, null, filter, true, MarshlandBloodcasterCost.instance
+        );
         staticText = "rather than pay the mana cost of the next spell you cast this turn, " +
                 "you may pay life equal to that spell's mana value";
     }
 
     private MarshlandBloodcasterEffect(final MarshlandBloodcasterEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
         this.spellsCast = effect.spellsCast;
     }
 

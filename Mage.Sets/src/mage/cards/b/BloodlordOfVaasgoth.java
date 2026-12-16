@@ -58,12 +58,13 @@ public final class BloodlordOfVaasgoth extends CardImpl {
 
 class BloodlordOfVaasgothEffect extends ContinuousEffectImpl {
 
-    private Ability ability = new BloodthirstAbility(3);
+    private Ability ability;
     private int zoneChangeCounter;
     private UUID permanentId;
 
     BloodlordOfVaasgothEffect() {
         super(Duration.OneUse, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.AddAbility);
+        this.ability = new BloodthirstAbility(3);
         staticText = "it gains bloodthirst 3";
     }
 

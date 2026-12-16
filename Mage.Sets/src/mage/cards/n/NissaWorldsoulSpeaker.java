@@ -53,17 +53,19 @@ class NissaWorldsoulSpeakerEffect extends ContinuousEffectImpl {
 
     private static final FilterPermanentCard filter = new FilterPermanentCard();
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(
-            new PayEnergyCost(8), SourceIsSpellCondition.instance, null, filter, true
-    );
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     public NissaWorldsoulSpeakerEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(
+                new PayEnergyCost(8), SourceIsSpellCondition.instance, null, filter, true
+        );
         staticText = "You may pay eight {E} rather than pay the mana cost for permanent spells you cast";
     }
 
     private NissaWorldsoulSpeakerEffect(final NissaWorldsoulSpeakerEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override

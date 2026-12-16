@@ -118,9 +118,8 @@ public class EntersBattlefieldEffect extends ReplacementEffectImpl {
             if (effect instanceof ContinuousEffect) {
                 game.addEffect((ContinuousEffect) effect, source);
             } else {
-                if (entersBySpell != null) {
-                    effect.setValue(SOURCE_CAST_SPELL_ABILITY, entersBySpell.getSpellAbility());
-                }
+                // always set: a value left from an earlier cast must not apply when entering without a spell
+                effect.setValue(SOURCE_CAST_SPELL_ABILITY, entersBySpell == null ? null : entersBySpell.getSpellAbility());
                 effect.setValue("replaceEvent", event);
                 effect.apply(game, source);
             }

@@ -2,6 +2,8 @@ package mage.cards;
 
 import mage.abilities.Abilities;
 import mage.abilities.Ability;
+import mage.abilities.SpellAbility;
+import mage.abilities.effects.EntersBattlefieldEffect;
 import mage.abilities.common.EntersBattlefieldAbility;
 import mage.abilities.common.RoomAbility;
 import mage.abilities.effects.OneShotEffect;
@@ -140,10 +142,15 @@ class RoomEnterUnlockEffect extends OneShotEffect {
             return true;
         }
 
-        // TODO: possible buggy with AI -- find spell mode by spell ability and do not store it in card's data due game states isolation?!
-        SpellAbilityType lastCastHalf = roomCardBlueprint.getLastCastHalf();
+        // the cast half comes from the spell that put it onto the battlefield (given by EntersBattlefieldEffect):
+        // the card's lastCastHalf is set on whichever card object the half links to, which after a game copy
+        // (rollback, AI simulation, replay) isn't the one found here, so it's only a fallback
+        SpellAbility castSpellAbility = (SpellAbility) getValue(EntersBattlefieldEffect.SOURCE_CAST_SPELL_ABILITY);
+        SpellAbilityType lastCastHalf = castSpellAbility != null
+                ? castSpellAbility.getSpellAbilityType()
+                : roomCardBlueprint.getLastCastHalf();
+        roomCardBlueprint.setLastCastHalf(null);
         if (lastCastHalf == SpellAbilityType.SPLIT_LEFT || lastCastHalf == SpellAbilityType.SPLIT_RIGHT) {
-            roomCardBlueprint.setLastCastHalf(null);
             return permanent.unlockDoor(game, source, lastCastHalf == SpellAbilityType.SPLIT_LEFT);
         }
 

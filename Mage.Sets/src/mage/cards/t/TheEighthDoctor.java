@@ -155,17 +155,19 @@ class TheEighthDoctorTriggeredAbility extends TriggeredAbilityImpl {
 class TheEighthDoctorGainEffect extends ContinuousEffectImpl {
 
     private final MageObjectReference mor;
-    private final Ability ability = new SimpleStaticAbility(new LeaveBattlefieldExileSourceReplacementEffect("this permanent"));
+    private final Ability ability;
 
     TheEighthDoctorGainEffect(MageObjectReference mor) {
         super(Duration.Custom, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.Benefit);
         this.mor = mor;
+        this.ability = new SimpleStaticAbility(new LeaveBattlefieldExileSourceReplacementEffect("this permanent"));
         this.staticText = "If this permanent would leave the battlefield, exile it instead of putting it anywhere else.";
     }
 
     private TheEighthDoctorGainEffect(final TheEighthDoctorGainEffect effect) {
         super(effect);
         this.mor = effect.mor;
+        this.ability = effect.ability.copy();
     }
 
     @Override

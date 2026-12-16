@@ -49,15 +49,17 @@ class DreamHallsEffect extends ContinuousEffectImpl {
         filter.add(SharesColorWithSourcePredicate.instance);
     }
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(new DiscardCardCost(filter), SourceIsSpellCondition.instance);
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     public DreamHallsEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(new DiscardCardCost(filter), SourceIsSpellCondition.instance);
         staticText = "Rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that spell";
     }
 
     private DreamHallsEffect(final DreamHallsEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override

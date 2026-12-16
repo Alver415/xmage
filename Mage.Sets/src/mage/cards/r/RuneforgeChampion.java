@@ -65,17 +65,19 @@ class RuneforgeChampionEffect extends ContinuousEffectImpl {
         filter.add(SubType.RUNE.getPredicate());
     }
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(
-            new ManaCostsImpl<>("{1}"), SourceIsSpellCondition.instance, null, filter, true
-    );
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     RuneforgeChampionEffect() {
         super(Duration.WhileOnBattlefield, Layer.RulesEffects, SubLayer.NA, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(
+                new ManaCostsImpl<>("{1}"), SourceIsSpellCondition.instance, null, filter, true
+        );
         staticText = "You may pay {1} rather than pay the mana cost for Rune spells you cast";
     }
 
     private RuneforgeChampionEffect(final RuneforgeChampionEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override

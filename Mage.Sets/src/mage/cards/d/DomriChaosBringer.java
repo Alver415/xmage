@@ -148,16 +148,18 @@ class DomriChaosBringerTriggeredAbility extends DelayedTriggeredAbility {
 
 class DomriChaosBringAddRiotToSpellEffect extends ContinuousEffectImpl {
 
-    private final Ability riotAbility = new RiotAbility();
+    private final Ability riotAbility;
     private final UUID cardId;
 
     public DomriChaosBringAddRiotToSpellEffect(UUID cardId) {
         super(Duration.WhileOnStack, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.AddAbility);
+        this.riotAbility = new RiotAbility();
         this.cardId = cardId;
     }
 
     private DomriChaosBringAddRiotToSpellEffect(final DomriChaosBringAddRiotToSpellEffect effect) {
         super(effect);
+        this.riotAbility = effect.riotAbility.copy();
         this.cardId = effect.cardId;
     }
 

@@ -137,21 +137,20 @@ class SerraParagonTriggeredAbility extends TriggeredAbilityImpl {
 class SerraParagonGainEffect extends ContinuousEffectImpl {
 
     private final MageObjectReference mor;
-    private final Ability ability = new DiesSourceTriggeredAbility(new ExileSourceEffect().setText("exile it"))
-            .setTriggerPhrase("When this permanent is put into a graveyard from the battlefield, ");
-
-    {
-        ability.addEffect(new GainLifeEffect(2).concatBy("and"));
-    }
+    private final Ability ability;
 
     SerraParagonGainEffect(MageObjectReference mor) {
         super(Duration.Custom, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.Benefit);
         this.mor = mor;
+        this.ability = new DiesSourceTriggeredAbility(new ExileSourceEffect().setText("exile it"))
+                .setTriggerPhrase("When this permanent is put into a graveyard from the battlefield, ");
+        this.ability.addEffect(new GainLifeEffect(2).concatBy("and"));
     }
 
     private SerraParagonGainEffect(final SerraParagonGainEffect effect) {
         super(effect);
         this.mor = effect.mor;
+        this.ability = effect.ability.copy();
     }
 
     @Override

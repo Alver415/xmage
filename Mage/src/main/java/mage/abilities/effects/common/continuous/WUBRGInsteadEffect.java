@@ -21,15 +21,19 @@ import java.util.UUID;
  */
 public class WUBRGInsteadEffect extends ContinuousEffectImpl {
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(new ManaCostsImpl<>("{W}{U}{B}{R}{G}"), SourceIsSpellCondition.instance);
+    // made in the constructor and copied in the copy constructor: a field initializer would make a new ability,
+    // with new ids and without the source set in init, in every copy of the game state
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     public WUBRGInsteadEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(new ManaCostsImpl<>("{W}{U}{B}{R}{G}"), SourceIsSpellCondition.instance);
         staticText = "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast";
     }
 
     protected WUBRGInsteadEffect(final WUBRGInsteadEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override

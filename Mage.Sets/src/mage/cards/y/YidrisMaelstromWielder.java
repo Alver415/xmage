@@ -49,15 +49,17 @@ public final class YidrisMaelstromWielder extends CardImpl {
 
 class YidrisMaelstromWielderGainCascadeEffect extends ContinuousEffectImpl {
 
-    private final Ability cascadeAbility = new CascadeAbility();
+    private final Ability cascadeAbility;
 
     public YidrisMaelstromWielderGainCascadeEffect() {
         super(Duration.EndOfTurn, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.AddAbility);
+        this.cascadeAbility = new CascadeAbility();
         staticText = "as you cast spells from your hand this turn, they gain cascade";
     }
 
     private YidrisMaelstromWielderGainCascadeEffect(final YidrisMaelstromWielderGainCascadeEffect effect) {
         super(effect);
+        this.cascadeAbility = effect.cascadeAbility.copy();
     }
 
     @Override

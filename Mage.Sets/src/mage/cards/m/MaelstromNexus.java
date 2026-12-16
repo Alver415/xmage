@@ -45,15 +45,17 @@ public final class MaelstromNexus extends CardImpl {
 
 class MaelstromNexusGainCascadeFirstSpellEffect extends ContinuousEffectImpl {
 
-    private final Ability cascadeAbility = new CascadeAbility();
+    private final Ability cascadeAbility;
 
     public MaelstromNexusGainCascadeFirstSpellEffect() {
         super(Duration.WhileOnBattlefield, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.AddAbility);
+        this.cascadeAbility = new CascadeAbility();
         staticText = "The first spell you cast each turn has cascade";
     }
 
     private MaelstromNexusGainCascadeFirstSpellEffect(final MaelstromNexusGainCascadeFirstSpellEffect effect) {
         super(effect);
+        this.cascadeAbility = effect.cascadeAbility.copy();
     }
 
     @Override

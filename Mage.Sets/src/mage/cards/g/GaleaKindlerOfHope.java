@@ -121,19 +121,21 @@ class GaleaKindlerOfHopeEffect extends ContinuousEffectImpl {
 
     private final MageObjectReference spellRef;
     private final MageObjectReference permRef;
-    private final Ability ability = new EntersBattlefieldAttachToTarget()
-            .setTriggerPhrase("When this Equipment enters, ");
+    private final Ability ability;
 
     GaleaKindlerOfHopeEffect(Spell spell, Game game) {
         super(Duration.Custom, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.Benefit);
         this.spellRef = new MageObjectReference(spell, game);
         this.permRef = new MageObjectReference(spell.getMainCard(), game, 1);
+        this.ability = new EntersBattlefieldAttachToTarget()
+                .setTriggerPhrase("When this Equipment enters, ");
     }
 
     private GaleaKindlerOfHopeEffect(final GaleaKindlerOfHopeEffect effect) {
         super(effect);
         this.spellRef = effect.spellRef;
         this.permRef = effect.permRef;
+        this.ability = effect.ability.copy();
     }
 
     @Override

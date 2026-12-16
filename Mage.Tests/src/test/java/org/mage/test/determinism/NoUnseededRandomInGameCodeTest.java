@@ -100,6 +100,21 @@ public class NoUnseededRandomInGameCodeTest {
                         + "game comes first, and must not take ids from that game.");
     }
 
+    // instance fields initialized with abilities, effects or tokens: the initializer runs again in the copy
+    // constructor, so every copy of the game state (saveState at each priority, rollbacks, replays) would get a
+    // new object with new ids instead of a copy of the original
+    private static final Pattern INSTANCE_FIELD_WITH_ID = Pattern.compile(
+            "^    (private|protected|public) (?!static )(final )?[A-Za-z<>?, ]+ \\w+ *= *new (?!Filter)\\w*(Ability|Effect|Token)(<[^>]*>)?\\("
+    );
+
+    @Test
+    public void test_InstanceFieldsAreCopiedNotRecreated() throws IOException {
+        assertNoMatches(INSTANCE_FIELD_WITH_ID, Collections.emptyList(),
+                "Fields with abilities, effects or tokens must be set in the constructor and copied in the copy "
+                        + "constructor (this.field = other.field.copy()), not set by a field initializer: that runs "
+                        + "again for every copy of the game and makes a different object with new ids.");
+    }
+
     private static void assertNoMatches(Pattern forbidden, List<String> excluded, String message) throws IOException {
         List<String> violations = new ArrayList<>();
         int scannedFiles = 0;

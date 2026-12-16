@@ -49,15 +49,17 @@ public final class ConspiracyUnraveler extends CardImpl {
 // Inspired by WUBRGInsteadEffect
 class ConspiracyUnravelerInsteadEffect extends ContinuousEffectImpl {
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(new CollectEvidenceCost(10), SourceIsSpellCondition.instance);
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     ConspiracyUnravelerInsteadEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(new CollectEvidenceCost(10), SourceIsSpellCondition.instance);
         staticText = "You may collect evidence 10 rather than pay the mana cost for spells that you cast";
     }
 
     protected ConspiracyUnravelerInsteadEffect(final ConspiracyUnravelerInsteadEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override

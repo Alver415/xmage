@@ -46,6 +46,9 @@ public final class TwinGameCheck {
     // "-Dxmage.determinismCheck.fullStacks=true": record whole creation stacks (slow, for digging into one test)
     private static final boolean FULL_STACKS = Boolean.getBoolean(PROPERTY + ".fullStacks");
     private static final Path REPORT = Paths.get("target", "determinism-report.txt");
+    // ids made by AI deliberation (not by a rules action the AI started): a replay doesn't run the AI, so it
+    // wouldn't make them, and every later id would differ
+    private static final Path AI_IDS_REPORT = Paths.get("target", "determinism-ai-ids.txt");
     private static final int MAX_DIFF_LINES = 12;
 
     /**
@@ -55,11 +58,21 @@ public final class TwinGameCheck {
         final List<String> states = new ArrayList<>(); // fingerprint at each priority, then at the end
         final List<String> ids = new ArrayList<>(); // creation stack of each id
         final List<String> randoms = new ArrayList<>(); // stack of each random draw
+        int aiIds; // see AI_IDS_REPORT
+        String firstAiId;
         String error;
 
         void startTracing(Game game) {
             ((GameImpl) game).setPriorityTracer(g -> states.add(fingerprint(g)));
-            game.getState().getIdGenerator().setTracer(n -> ids.add(creationStack()));
+            game.getState().getIdGenerator().setTracer(n -> {
+                ids.add(creationStack());
+                if (isMadeByAiDeliberation()) {
+                    aiIds++;
+                    if (firstAiId == null) {
+                        firstAiId = ids.get(ids.size() - 1);
+                    }
+                }
+            });
             game.getState().getRandom().setTracer(() -> randoms.add(creationStack()));
         }
 
@@ -122,6 +135,9 @@ public final class TwinGameCheck {
             return;
         }
         main.stopTracing(mainGame);
+        if (main.aiIds > 0) {
+            append(AI_IDS_REPORT, main.aiIds + " " + testName + " | " + main.firstAiId);
+        }
         Run run1 = play(copy1, startingPlayerId);
         Run run2 = play(copy2, startingPlayerId);
 
@@ -174,6 +190,29 @@ public final class TwinGameCheck {
             result += "\n" + idDifference;
         }
         return result;
+    }
+
+    // player methods that carry out a decision: ids below them belong to the rules, even when the AI called them
+    private static final List<String> RULES_ACTIONS = java.util.Arrays.asList(
+            "activateAbility", "cast", "playLand", "playManaAbility", "specialAction",
+            "declareAttacker", "declareBlocker", "triggerAbility"
+    );
+
+    /**
+     * True when the current id is being made by AI code itself (thinking, scoring, checking options), not by a
+     * rules action the AI carried out.
+     */
+    private static boolean isMadeByAiDeliberation() {
+        for (StackTraceElement frame : new Throwable().getStackTrace()) {
+            String className = frame.getClassName();
+            if (className.startsWith("mage.players.") && RULES_ACTIONS.contains(frame.getMethodName())) {
+                return false;
+            }
+            if (className.startsWith("mage.player.ai.") || className.startsWith("org.mage.test.player.TestComputerPlayer")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -273,14 +312,17 @@ public final class TwinGameCheck {
         return String.join("\n", res);
     }
 
-    private static synchronized void report(String status, String testName, String details) {
-        String text = status + " " + testName + " " + details;
+    private static void report(String status, String testName, String details) {
+        append(REPORT, status + " " + testName + " " + details);
+    }
+
+    private static synchronized void append(Path file, String text) {
         try {
-            Files.createDirectories(REPORT.getParent());
-            Files.write(REPORT, Collections.singletonList(text.trim()), StandardCharsets.UTF_8,
+            Files.createDirectories(file.getParent());
+            Files.write(file, Collections.singletonList(text.trim()), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
-            throw new IllegalStateException("Can't write determinism report " + REPORT.toAbsolutePath(), e);
+            throw new IllegalStateException("Can't write determinism report " + file.toAbsolutePath(), e);
         }
     }
 }

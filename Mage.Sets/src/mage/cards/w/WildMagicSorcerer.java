@@ -53,15 +53,17 @@ public final class WildMagicSorcerer extends CardImpl {
 
 class WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect extends ContinuousEffectImpl {
 
-    private final Ability cascadeAbility = new CascadeAbility();
+    private final Ability cascadeAbility;
 
     public WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect() {
         super(Duration.WhileOnBattlefield, Layer.AbilityAddingRemovingEffects_6, SubLayer.NA, Outcome.AddAbility);
+        this.cascadeAbility = new CascadeAbility();
         staticText = "The first spell you cast from exile each turn has cascade";
     }
 
     private WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect(final WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect effect) {
         super(effect);
+        this.cascadeAbility = effect.cascadeAbility.copy();
     }
 
     @Override

@@ -108,19 +108,21 @@ class BronzehideLionReturnEffect extends OneShotEffect {
 class BronzehideLionContinuousEffect extends ContinuousEffectImpl {
 
     private final int zoneChangeCounter;
-    private final Ability activatedAbility = new SimpleActivatedAbility(new GainAbilityAttachedEffect(
-            IndestructibleAbility.getInstance(), AttachmentType.AURA, Duration.EndOfTurn
-    ), new ManaCostsImpl<>("{G}{W}"));
+    private final Ability activatedAbility;
 
     BronzehideLionContinuousEffect(int zoneChangeCounter) {
         super(Duration.Custom, Outcome.Neutral);
         this.zoneChangeCounter = zoneChangeCounter;
+        this.activatedAbility = new SimpleActivatedAbility(new GainAbilityAttachedEffect(
+                IndestructibleAbility.getInstance(), AttachmentType.AURA, Duration.EndOfTurn
+        ), new ManaCostsImpl<>("{G}{W}"));
         dependencyTypes.add(DependencyType.AuraAddingRemoving);
     }
 
     private BronzehideLionContinuousEffect(final BronzehideLionContinuousEffect ability) {
         super(ability);
         this.zoneChangeCounter = ability.zoneChangeCounter;
+        this.activatedAbility = ability.activatedAbility.copy();
     }
 
     @Override

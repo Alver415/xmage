@@ -60,16 +60,18 @@ class KentaroTheSmilingCatCastingEffect extends ContinuousEffectImpl {
 		filterSamurai.add(SubType.SAMURAI.getPredicate());
 	}
 	
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(
-    		SourceIsSpellCondition.instance, null, filterSamurai, true, new ColorlessManaValue());
-	
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
+
     public KentaroTheSmilingCatCastingEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Benefit);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(
+                SourceIsSpellCondition.instance, null, filterSamurai, true, new ColorlessManaValue());
         staticText = "You may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value";
     }
-    
+
     private KentaroTheSmilingCatCastingEffect(final KentaroTheSmilingCatCastingEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override
