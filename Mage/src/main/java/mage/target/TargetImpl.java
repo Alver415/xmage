@@ -14,6 +14,7 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 
 import java.util.*;
 
@@ -350,6 +351,13 @@ public abstract class TargetImpl implements Target {
 
     @Override
     public void addTarget(UUID id, Ability source, Game game, boolean skipEvent) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            addTargetApplying(id, source, game, skipEvent);
+        }
+    }
+
+    private void addTargetApplying(UUID id, Ability source, Game game, boolean skipEvent) {
         //20100423 - 113.3
         if (getMaxNumberOfTargets() == 0 || targets.size() < getMaxNumberOfTargets()) {
             if (!targets.containsKey(id)) {
@@ -390,6 +398,13 @@ public abstract class TargetImpl implements Target {
 
     @Override
     public void addTarget(UUID id, int amount, Ability source, Game game, boolean skipEvent) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            addTargetApplying(id, amount, source, game, skipEvent);
+        }
+    }
+
+    private void addTargetApplying(UUID id, int amount, Ability source, Game game, boolean skipEvent) {
         if (targets.containsKey(id)) {
             amount += targets.get(id);
         }

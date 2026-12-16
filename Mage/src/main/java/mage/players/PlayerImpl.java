@@ -1085,7 +1085,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                                 " library (last one chosen will be bottommost)"));
                 target.setRequired(true);
                 while (cards.size() > 1 && this.canRespond()
-                        && this.choose(Outcome.Neutral, cards, target, source, game)) {
+                        && decisionMaker(game).choose(Outcome.Neutral, cards, target, source, game)) {
                     UUID targetObjectId = target.getFirstTarget();
                     if (targetObjectId == null) {
                         break;
@@ -1229,7 +1229,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 target.setRequired(true);
                 while (cards.size() > 1
                         && this.canRespond()
-                        && this.choose(Outcome.Neutral, cards, target, source, game)) {
+                        && decisionMaker(game).choose(Outcome.Neutral, cards, target, source, game)) {
                     UUID targetObjectId = target.getFirstTarget();
                     if (targetObjectId == null) {
                         break;
@@ -1353,6 +1353,13 @@ public abstract class PlayerImpl implements Player, Serializable {
      */
     @Override
     public boolean cast(SpellAbility originalAbility, Game game, boolean noMana, ApprovingObject approvingObject) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            return castApplying(originalAbility, game, noMana, approvingObject);
+        }
+    }
+
+    private boolean castApplying(SpellAbility originalAbility, Game game, boolean noMana, ApprovingObject approvingObject) {
         if (game == null || originalAbility == null) {
             return false;
         }
@@ -1440,6 +1447,13 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean playLand(Card card, Game game, boolean ignoreTiming) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            return playLandApplying(card, game, ignoreTiming);
+        }
+    }
+
+    private boolean playLandApplying(Card card, Game game, boolean ignoreTiming) {
         if (card == null) {
             return false;
         }
@@ -1562,7 +1576,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 choicePermitting.setMessage("Choose the permitting object");
                 choicePermitting.setKeyChoices(keyChoices);
                 if (canRespond()) {
-                    if (choose(Outcome.Neutral, choicePermitting, game)) {
+                    if (decisionMaker(game).choose(Outcome.Neutral, choicePermitting, game)) {
                         String choiceKey = choicePermitting.getChoiceKey();
                         if (choiceKey != null) {
                             choice = Integer.parseInt(choiceKey);
@@ -1700,6 +1714,13 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean activateAbility(ActivatedAbility ability, Game game) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            return activateAbilityApplying(ability, game);
+        }
+    }
+
+    private boolean activateAbilityApplying(ActivatedAbility ability, Game game) {
         if (ability == null) {
             return false;
         }
@@ -1784,6 +1805,13 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean triggerAbility(TriggeredAbility triggeredAbility, Game game) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            return triggerAbilityApplying(triggeredAbility, game);
+        }
+    }
+
+    private boolean triggerAbilityApplying(TriggeredAbility triggeredAbility, Game game) {
         if (triggeredAbility == null) {
             logger.warn("Null source in triggerAbility method");
             throw new IllegalArgumentException("source TriggeredAbility  must not be null");
@@ -2118,7 +2146,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                                 sb.append(')');
                                 filter.setMessage(sb.toString());
                                 Target target = new TargetPermanent(1, 1, filter, true);
-                                if (!this.chooseTarget(Outcome.Untap, target, ability, game)) {
+                                if (!decisionMaker(game).chooseTarget(Outcome.Untap, target, ability, game)) {
                                     // player canceled, go on with the next effect (if no other effect available, this effect will be active again)
                                     playerCanceledSelection = true;
                                     break;
@@ -2949,6 +2977,13 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public void declareAttacker(UUID attackerId, UUID defenderId, Game game, boolean allowUndo) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            declareAttackerApplying(attackerId, defenderId, game, allowUndo);
+        }
+    }
+
+    private void declareAttackerApplying(UUID attackerId, UUID defenderId, Game game, boolean allowUndo) {
         if (allowUndo) {
             // TODO: allowUndo is smells bad, must be researched (what will be restored on allowUndo = false and why there are so diff usage), 2024-01-16
             setStoredBookmark(game.bookmarkState()); // makes it possible to UNDO a declared attacker with costs from e.g. Propaganda
@@ -2969,6 +3004,13 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public void declareBlocker(UUID defenderId, UUID blockerId, UUID attackerId, Game game, boolean allowUndo) {
+        // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            declareBlockerApplying(defenderId, blockerId, attackerId, game, allowUndo);
+        }
+    }
+
+    private void declareBlockerApplying(UUID defenderId, UUID blockerId, UUID attackerId, Game game, boolean allowUndo) {
         if (isHuman() && allowUndo) {
             setStoredBookmark(game.bookmarkState());
         }
@@ -3207,7 +3249,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
             boolean chosen;
             if (winnable) {
-                chosen = this.chooseUse(Outcome.Benefit, "Heads or tails?", "", "Heads", "Tails", source, game);
+                chosen = decisionMaker(game).chooseUse(Outcome.Benefit, "Heads or tails?", "", "Heads", "Tails", source, game);
                 game.informPlayers(getLogName() + " chose " + CardUtil.booleanToFlipName(chosen));
             } else {
                 chosen = false;
@@ -3227,7 +3269,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     game.informPlayers(getLogName() + " flipped " + CardUtil.booleanToFlipName(tempFlip));
                 }
                 if (canChooseHeads && canChooseTails) {
-                    event.setResult(chooseUse(Outcome.Benefit, "Choose which flip to keep",
+                    event.setResult(decisionMaker(game).chooseUse(Outcome.Benefit, "Choose which flip to keep",
                             (event.isWinnable() ? "(You called " + event.getChosenName() + ")" : null),
                             "Heads", "Tails", source, game
                     ));
@@ -3342,7 +3384,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         choice.setMessage("Choose which die roll result to keep (the rest will be ignored)");
         choice.setChoices(choices.stream().sorted().map(Object::toString).collect(Collectors.toSet()));
 
-        this.choose(Outcome.Neutral, choice, game);
+        decisionMaker(game).choose(Outcome.Neutral, choice, game);
         Object defaultChoice = choices.iterator().next();
         return choices.stream()
                 .filter(o -> o.toString().equals(choice.getChoice()))
@@ -3360,7 +3402,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 if (numSides == 6
                         && result == 3
                         && game.replaceEvent(GameEvent.getEvent(GameEvent.EventType.REPLACE_ROLLED_DIE, source.getControllerId(), source, source.getControllerId()))
-                        && chooseUse(Outcome.Neutral, "Re-roll the 3?", source, game)) {
+                        && decisionMaker(game).chooseUse(Outcome.Neutral, "Re-roll the 3?", source, game)) {
                     result = rollDieResult(numSides, game);
                 }
                 return result;
@@ -3548,7 +3590,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             final Choice choice = new ChoiceImpl(true);
             choice.setMessage("Choose which die roll result to keep (the rest will be ignored)");
             choice.setChoices(dieRolls.stream().map(RollDieResult::getPlanarResult).map(PlanarDieRollResult::toString).collect(Collectors.toSet()));
-            this.choose(Outcome.Neutral, choice, game);
+            decisionMaker(game).choose(Outcome.Neutral, choice, game);
             final RollDieResult chosen = dieRolls.stream()
                     .filter(o -> o.getPlanarResult().toString().equals(choice.getChoice()))
                     .findFirst()
@@ -5037,7 +5079,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             String lookMessage = "Look at " + card.getIdName();
             String lookYes = "Yes, look at the card";
             String lookNo = "No, play/activate the card/ability";
-            if (chooseUse(Outcome.Benefit, lookMessage, "", lookYes, lookNo, null, game)) {
+            if (decisionMaker(game).chooseUse(Outcome.Benefit, lookMessage, "", lookYes, lookNo, null, game)) {
                 Cards cards = new CardsImpl(card);
                 this.lookAtCards(getName() + " - " + card.getIdName() + " - "
                         + CardUtil.sdf.format(System.currentTimeMillis()), cards, game);
@@ -5654,7 +5696,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             TargetCard target = new TargetCard(0, cards.size(), Zone.LIBRARY,
                     new FilterCard("card" + (cards.size() == 1 ? "" : "s")
                             + " to PUT on the BOTTOM of your library (Scry)"));
-            chooseTarget(Outcome.Benefit, cards, target, source, game);
+            decisionMaker(game).chooseTarget(Outcome.Benefit, cards, target, source, game);
             putCardsOnBottomOfLibrary(new CardsImpl(target.getTargets()), game, source, true);
             if (!target.getTargets().isEmpty()) {
                 game.fireEvent(GameEvent.getEvent(
@@ -5684,7 +5726,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             TargetCard target = new TargetCard(0, cards.size(), Zone.LIBRARY,
                     new FilterCard("card" + (cards.size() == 1 ? "" : "s")
                             + " to PUT into your GRAVEYARD (Surveil)"));
-            chooseTarget(Outcome.Benefit, cards, target, source, game);
+            decisionMaker(game).chooseTarget(Outcome.Benefit, cards, target, source, game);
             Cards cardsToMove = new CardsImpl(target.getTargets());
             if (!cardsToMove.isEmpty()) {
                 Set<Card> movedCards = moveCardsToGraveyardWithInfo(cardsToMove.getCards(game), source, game, Zone.LIBRARY);
@@ -5824,7 +5866,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             boolean mustChoose = currentBearer == null || !(currentBearer.isCreature(game));
             boolean choosing = mustChoose;
             if (!mustChoose) {
-                choosing = chooseUse(Outcome.Neutral, "Choose a new Ring-bearer?", null, game);
+                choosing = decisionMaker(game).chooseUse(Outcome.Neutral, "Choose a new Ring-bearer?", null, game);
             }
 
             if (choosing) {
@@ -5880,5 +5922,15 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public Player getRealPlayer() {
         return this;
+    }
+
+    /**
+     * Who makes a decision that a player method needs along the way (scry, untap, coin flips...): the object the
+     * game holds for this player when it wraps this one (RecordingPlayer, a test player), so such decisions are
+     * recorded and replayed like any other; else this player.
+     */
+    protected Player decisionMaker(Game game) {
+        Player inGame = game.getPlayer(getId());
+        return inGame != null && inGame != this && inGame.getRealPlayer() == this ? inGame : this;
     }
 }

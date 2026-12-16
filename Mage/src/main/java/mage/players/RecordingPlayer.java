@@ -1,0 +1,1589 @@
+package mage.players;
+
+import mage.util.ObjectIds;
+
+/**
+ * Wraps a player of a game to separate its decisions from the rules, for deterministic replay.
+ * <p>
+ * Decision methods (priority, choose..., playMana, selectAttackers...) run with the game's ids suspended: whatever
+ * a player (AI search, scoring, UI checks) makes while deciding must not use up the game's ids, because a replay
+ * feeds the recorded decisions back without running that code. Applying a decision (activating an ability,
+ * declaring an attacker, adding a target...) switches back to the game's ids (see ObjectIds.useGame), since a
+ * replay applies decisions the same way.
+ * <p>
+ * Everything else is delegated unchanged. Most of this class is generated from the Player interface: when the
+ * interface changes, add the new methods the same way (decisions inside a suspend scope).
+ */
+public class RecordingPlayer implements Player {
+
+    // off until replay is complete: -Dxmage.recordDecisions=true wraps every player added to a game
+    private static final boolean ENABLED = Boolean.getBoolean("xmage.recordDecisions");
+
+    private final Player delegate;
+
+    public static boolean isEnabled() {
+        return ENABLED;
+    }
+
+    /**
+     * The wrapped player, or the player itself if it isn't wrapped.
+     */
+    public static Player unwrap(Player player) {
+        return player instanceof RecordingPlayer ? ((RecordingPlayer) player).delegate : player;
+    }
+
+    public RecordingPlayer(Player delegate) {
+        if (delegate instanceof RecordingPlayer) {
+            throw new IllegalArgumentException("Player is already wrapped: " + delegate.getName());
+        }
+        this.delegate = delegate;
+    }
+
+    public Player getDelegate() {
+        return delegate;
+    }
+
+    @Override
+    public RecordingPlayer copy() {
+        return new RecordingPlayer(delegate.copy());
+    }
+
+    @Override
+    public Player getRealPlayer() {
+        return delegate.getRealPlayer();
+    }
+
+    @Override
+    public void restore(Player player) {
+        delegate.restore(player instanceof RecordingPlayer ? ((RecordingPlayer) player).delegate : player);
+    }
+
+    @Override
+    public String toString() {
+        return delegate.toString();
+    }
+
+    @Override
+    public void abort() {
+        delegate.abort();
+    }
+
+    @Override
+    public void abortReset() {
+        delegate.abortReset();
+    }
+
+    @Override
+    public boolean activateAbility(mage.abilities.ActivatedAbility p0, mage.game.Game p1) {
+        return delegate.activateAbility(p0, p1);
+    }
+
+    @Override
+    public void addAbility(mage.abilities.Ability p0) {
+        delegate.addAbility(p0);
+    }
+
+    @Override
+    public boolean addAttachment(java.util.UUID p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.addAttachment(p0, p1, p2);
+    }
+
+    @Override
+    public void addAvailableTriggeredMana(java.util.List<mage.Mana> p0) {
+        delegate.addAvailableTriggeredMana(p0);
+    }
+
+    @Override
+    public void addCommanderId(java.util.UUID p0) {
+        delegate.addCommanderId(p0);
+    }
+
+    @Override
+    public boolean addCounters(mage.counters.Counter p0, java.util.UUID p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.addCounters(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void addDesignation(mage.designations.Designation p0) {
+        delegate.addDesignation(p0);
+    }
+
+    @Override
+    public void addPayLifeCostRestriction(mage.players.Player.PayLifeCostRestriction p0) {
+        delegate.addPayLifeCostRestriction(p0);
+    }
+
+    @Override
+    public void addPermissionToShowHandCards(java.util.UUID p0) {
+        delegate.addPermissionToShowHandCards(p0);
+    }
+
+    @Override
+    public void addPhyrexianToColors(mage.filter.FilterMana p0) {
+        delegate.addPhyrexianToColors(p0);
+    }
+
+    @Override
+    public void addPlayerToRequestedHandList(java.util.UUID p0, java.util.UUID p1) {
+        delegate.addPlayerToRequestedHandList(p0, p1);
+    }
+
+    @Override
+    public boolean addTargets(mage.abilities.Ability p0, mage.game.Game p1) {
+        return delegate.addTargets(p0, p1);
+    }
+
+    @Override
+    public int announceX(int p0, int p1, java.lang.String p2, mage.game.Game p3, mage.abilities.Ability p4, boolean p5) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.announceX(p0, p1, p2, p3, p4, p5);
+        }
+    }
+
+    @Override
+    public boolean autoLoseGame() {
+        return delegate.autoLoseGame();
+    }
+
+    @Override
+    public void becomesActivePlayer() {
+        delegate.becomesActivePlayer();
+    }
+
+    @Override
+    public void beginTurn(mage.game.Game p0) {
+        delegate.beginTurn(p0);
+    }
+
+    @Override
+    public boolean canBeTargetedBy(mage.MageObject p0, java.util.UUID p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.canBeTargetedBy(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean canJoinTable(mage.game.Table p0) {
+        return delegate.canJoinTable(p0);
+    }
+
+    @Override
+    public boolean canLose(mage.game.Game p0) {
+        return delegate.canLose(p0);
+    }
+
+    @Override
+    public boolean canLoseByZeroOrLessLife() {
+        return delegate.canLoseByZeroOrLessLife();
+    }
+
+    @Override
+    public boolean canPayLifeCost(mage.abilities.Ability p0) {
+        return delegate.canPayLifeCost(p0);
+    }
+
+    @Override
+    public boolean canPaySacrificeCost(mage.game.permanent.Permanent p0, mage.abilities.Ability p1, java.util.UUID p2, mage.game.Game p3) {
+        return delegate.canPaySacrificeCost(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean canPlayLand() {
+        return delegate.canPlayLand();
+    }
+
+    @Override
+    public boolean canPlotFromTopOfLibrary() {
+        return delegate.canPlotFromTopOfLibrary();
+    }
+
+    @Override
+    public boolean canRespond() {
+        return delegate.canRespond();
+    }
+
+    @Override
+    public boolean cast(mage.abilities.SpellAbility p0, mage.game.Game p1, boolean p2, mage.ApprovingObject p3) {
+        return delegate.cast(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean choose(mage.constants.Outcome p0, mage.cards.Cards p1, mage.target.TargetCard p2, mage.abilities.Ability p3, mage.game.Game p4) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.choose(p0, p1, p2, p3, p4);
+        }
+    }
+
+    @Override
+    public boolean choose(mage.constants.Outcome p0, mage.choices.Choice p1, mage.game.Game p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.choose(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public boolean choose(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.choose(p0, p1, p2, p3);
+        }
+    }
+
+    @Override
+    public boolean choose(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3, java.util.Map<java.lang.String, java.io.Serializable> p4) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.choose(p0, p1, p2, p3, p4);
+        }
+    }
+
+    @Override
+    public mage.abilities.SpellAbility chooseAbilityForCast(mage.cards.Card p0, mage.game.Game p1, boolean p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseAbilityForCast(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public mage.abilities.ActivatedAbility chooseLandOrSpellAbility(mage.cards.Card p0, mage.game.Game p1, boolean p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseLandOrSpellAbility(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public mage.abilities.Mode chooseMode(mage.abilities.Modes p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseMode(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public boolean chooseMulligan(mage.game.Game p0) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseMulligan(p0);
+        }
+    }
+
+    @Override
+    public boolean choosePile(mage.constants.Outcome p0, java.lang.String p1, java.util.List<? extends mage.cards.Card> p2, java.util.List<? extends mage.cards.Card> p3, mage.game.Game p4) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.choosePile(p0, p1, p2, p3, p4);
+        }
+    }
+
+    @Override
+    public int chooseReplacementEffect(java.util.Map<java.lang.String, java.lang.String> p0, java.util.Map<java.lang.String, mage.MageObject> p1, mage.game.Game p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseReplacementEffect(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public void chooseRingBearer(mage.game.Game p0) {
+        delegate.chooseRingBearer(p0);
+    }
+
+    @Override
+    public boolean chooseTarget(mage.constants.Outcome p0, mage.cards.Cards p1, mage.target.TargetCard p2, mage.abilities.Ability p3, mage.game.Game p4) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseTarget(p0, p1, p2, p3, p4);
+        }
+    }
+
+    @Override
+    public boolean chooseTarget(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseTarget(p0, p1, p2, p3);
+        }
+    }
+
+    @Override
+    public boolean chooseTargetAmount(mage.constants.Outcome p0, mage.target.TargetAmount p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseTargetAmount(p0, p1, p2, p3);
+        }
+    }
+
+    @Override
+    public mage.abilities.TriggeredAbility chooseTriggeredAbility(java.util.List<mage.abilities.TriggeredAbility> p0, mage.game.Game p1) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseTriggeredAbility(p0, p1);
+        }
+    }
+
+    @Override
+    public boolean chooseUse(mage.constants.Outcome p0, java.lang.String p1, java.lang.String p2, java.lang.String p3, java.lang.String p4, mage.abilities.Ability p5, mage.game.Game p6) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseUse(p0, p1, p2, p3, p4, p5, p6);
+        }
+    }
+
+    @Override
+    public boolean chooseUse(mage.constants.Outcome p0, java.lang.String p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.chooseUse(p0, p1, p2, p3);
+        }
+    }
+
+    @Override
+    public void cleanUpOnMatchEnd() {
+        delegate.cleanUpOnMatchEnd();
+    }
+
+    @Override
+    public void clearCastSourceIdManaCosts() {
+        delegate.clearCastSourceIdManaCosts();
+    }
+
+    @Override
+    public void concede(mage.game.Game p0) {
+        delegate.concede(p0);
+    }
+
+    @Override
+    public void construct(mage.game.tournament.Tournament p0, mage.cards.decks.Deck p1) {
+        delegate.construct(p0, p1);
+    }
+
+    @Override
+    public boolean controlPlayersTurn(mage.game.Game p0, java.util.UUID p1, java.lang.String p2) {
+        return delegate.controlPlayersTurn(p0, p1, p2);
+    }
+
+    @Override
+    public int damage(int p0, java.util.UUID p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.damage(p0, p1, p2, p3);
+    }
+
+    @Override
+    public int damage(int p0, java.util.UUID p1, mage.abilities.Ability p2, mage.game.Game p3, boolean p4, boolean p5) {
+        return delegate.damage(p0, p1, p2, p3, p4, p5);
+    }
+
+    @Override
+    public int damage(int p0, java.util.UUID p1, mage.abilities.Ability p2, mage.game.Game p3, boolean p4, boolean p5, java.util.List<java.util.UUID> p6) {
+        return delegate.damage(p0, p1, p2, p3, p4, p5, p6);
+    }
+
+    @Override
+    public int damage(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.damage(p0, p1, p2);
+    }
+
+    @Override
+    public void declareAttacker(java.util.UUID p0, java.util.UUID p1, mage.game.Game p2, boolean p3) {
+        delegate.declareAttacker(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void declareBlocker(java.util.UUID p0, java.util.UUID p1, java.util.UUID p2, mage.game.Game p3) {
+        delegate.declareBlocker(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void declareBlocker(java.util.UUID p0, java.util.UUID p1, java.util.UUID p2, mage.game.Game p3, boolean p4) {
+        delegate.declareBlocker(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public void decreaseSpeed(mage.game.Game p0) {
+        delegate.decreaseSpeed(p0);
+    }
+
+    @Override
+    public boolean discard(mage.cards.Card p0, boolean p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.discard(p0, p1, p2, p3);
+    }
+
+    @Override
+    public mage.cards.Cards discard(int p0, boolean p1, boolean p2, mage.abilities.Ability p3, mage.game.Game p4) {
+        return delegate.discard(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public mage.cards.Cards discard(int p0, int p1, boolean p2, mage.abilities.Ability p3, mage.game.Game p4) {
+        return delegate.discard(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public mage.cards.Cards discard(mage.cards.Cards p0, boolean p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.discard(p0, p1, p2, p3);
+    }
+
+    @Override
+    public mage.cards.Card discardOne(boolean p0, boolean p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.discardOne(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void discardToMax(mage.game.Game p0) {
+        delegate.discardToMax(p0);
+    }
+
+    @Override
+    public mage.players.Player.SurveilResult doSurveil(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.doSurveil(p0, p1, p2);
+    }
+
+    @Override
+    public int drawCards(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.drawCards(p0, p1, p2);
+    }
+
+    @Override
+    public int drawCards(int p0, mage.abilities.Ability p1, mage.game.Game p2, mage.game.events.GameEvent p3) {
+        return delegate.drawCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void drew(mage.game.Game p0) {
+        delegate.drew(p0);
+    }
+
+    @Override
+    public void endOfTurn(mage.game.Game p0) {
+        delegate.endOfTurn(p0);
+    }
+
+    @Override
+    public void exchangeLife(mage.players.Player p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        delegate.exchangeLife(p0, p1, p2);
+    }
+
+    @Override
+    public boolean flipCoin(mage.abilities.Ability p0, mage.game.Game p1, boolean p2) {
+        return delegate.flipCoin(p0, p1, p2);
+    }
+
+    @Override
+    public boolean flipCoinResult(mage.game.Game p0) {
+        return delegate.flipCoinResult(p0);
+    }
+
+    @Override
+    public java.util.List<java.lang.Boolean> flipCoins(mage.abilities.Ability p0, mage.game.Game p1, int p2, boolean p3) {
+        return delegate.flipCoins(p0, p1, p2, p3);
+    }
+
+    @Override
+    public int gainLife(int p0, mage.game.Game p1, mage.abilities.Ability p2) {
+        return delegate.gainLife(p0, p1, p2);
+    }
+
+    @Override
+    public mage.abilities.Abilities<mage.abilities.Ability> getAbilities() {
+        return delegate.getAbilities();
+    }
+
+    @Override
+    public java.util.List<mage.abilities.costs.AlternativeSourceCosts> getAlternativeSourceCosts() {
+        return delegate.getAlternativeSourceCosts();
+    }
+
+    @Override
+    public int getAmount(int p0, int p1, java.lang.String p2, mage.abilities.Ability p3, mage.game.Game p4) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.getAmount(p0, p1, p2, p3, p4);
+        }
+    }
+
+    @Override
+    public java.util.List<java.util.UUID> getAttachments() {
+        return delegate.getAttachments();
+    }
+
+    @Override
+    public java.util.List<mage.game.permanent.Permanent> getAvailableAttackers(java.util.UUID p0, mage.game.Game p1) {
+        return delegate.getAvailableAttackers(p0, p1);
+    }
+
+    @Override
+    public java.util.List<mage.game.permanent.Permanent> getAvailableAttackers(mage.game.Game p0) {
+        return delegate.getAvailableAttackers(p0);
+    }
+
+    @Override
+    public java.util.List<mage.game.permanent.Permanent> getAvailableBlockers(mage.game.Game p0) {
+        return delegate.getAvailableBlockers(p0);
+    }
+
+    @Override
+    public java.util.List<java.util.List<mage.Mana>> getAvailableTriggeredMana() {
+        return delegate.getAvailableTriggeredMana();
+    }
+
+    @Override
+    public int getBufferTimeLeft() {
+        return delegate.getBufferTimeLeft();
+    }
+
+    @Override
+    public java.util.Map<java.util.UUID, java.util.Map<mage.MageIdentifier, mage.abilities.costs.Costs<mage.abilities.costs.Cost>>> getCastSourceIdCosts() {
+        return delegate.getCastSourceIdCosts();
+    }
+
+    @Override
+    public java.util.Map<java.util.UUID, java.util.Map<mage.MageIdentifier, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost>>> getCastSourceIdManaCosts() {
+        return delegate.getCastSourceIdManaCosts();
+    }
+
+    @Override
+    public java.util.Map<java.util.UUID, java.util.Set<mage.MageIdentifier>> getCastSourceIdWithAlternateMana() {
+        return delegate.getCastSourceIdWithAlternateMana();
+    }
+
+    @Override
+    public java.util.Set<java.util.UUID> getCommandersIds() {
+        return delegate.getCommandersIds();
+    }
+
+    @Override
+    public mage.players.net.UserData getControllingPlayersUserData(mage.game.Game p0) {
+        return delegate.getControllingPlayersUserData(p0);
+    }
+
+    @Override
+    public mage.counters.Counters getCountersAsCopy() {
+        return delegate.getCountersAsCopy();
+    }
+
+    @Override
+    public int getCountersCount(java.lang.String p0) {
+        return delegate.getCountersCount(p0);
+    }
+
+    @Override
+    public int getCountersCount(mage.counters.CounterType p0) {
+        return delegate.getCountersCount(p0);
+    }
+
+    @Override
+    public int getCountersTotalCount() {
+        return delegate.getCountersTotalCount();
+    }
+
+    @Override
+    public java.util.List<mage.designations.Designation> getDesignations() {
+        return delegate.getDesignations();
+    }
+
+    @Override
+    public mage.game.Graveyard getGraveyard() {
+        return delegate.getGraveyard();
+    }
+
+    @Override
+    public mage.cards.Cards getHand() {
+        return delegate.getHand();
+    }
+
+    @Override
+    public java.util.UUID getId() {
+        return delegate.getId();
+    }
+
+    @Override
+    public mage.constants.AbilityType getJustActivatedType() {
+        return delegate.getJustActivatedType();
+    }
+
+    @Override
+    public int getLandsPerTurn() {
+        return delegate.getLandsPerTurn();
+    }
+
+    @Override
+    public int getLandsPlayed() {
+        return delegate.getLandsPlayed();
+    }
+
+    @Override
+    public mage.players.Library getLibrary() {
+        return delegate.getLibrary();
+    }
+
+    @Override
+    public int getLife() {
+        return delegate.getLife();
+    }
+
+    @Override
+    public java.lang.String getLogName() {
+        return delegate.getLogName();
+    }
+
+    @Override
+    public mage.abilities.mana.ManaOptions getManaAvailable(mage.game.Game p0) {
+        return delegate.getManaAvailable(p0);
+    }
+
+    @Override
+    public mage.players.ManaPool getManaPool() {
+        return delegate.getManaPool();
+    }
+
+    @Override
+    public mage.game.match.MatchPlayer getMatchPlayer() {
+        return delegate.getMatchPlayer();
+    }
+
+    @Override
+    public int getMaxAttackedBy() {
+        return delegate.getMaxAttackedBy();
+    }
+
+    @Override
+    public int getMaxHandSize() {
+        return delegate.getMaxHandSize();
+    }
+
+    @Override
+    public java.util.List<java.lang.Integer> getMultiAmount(mage.constants.Outcome p0, java.util.List<java.lang.String> p1, int p2, int p3, int p4, mage.constants.MultiAmountType p5, mage.game.Game p6) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.getMultiAmount(p0, p1, p2, p3, p4, p5, p6);
+        }
+    }
+
+    @Override
+    public java.util.List<java.lang.Integer> getMultiAmountWithIndividualConstraints(mage.constants.Outcome p0, java.util.List<mage.util.MultiAmountMessage> p1, int p2, int p3, mage.constants.MultiAmountType p4, mage.game.Game p5) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.getMultiAmountWithIndividualConstraints(p0, p1, p2, p3, p4, p5);
+        }
+    }
+
+    @Override
+    public java.lang.String getName() {
+        return delegate.getName();
+    }
+
+    @Override
+    public boolean getPassedAllTurns() {
+        return delegate.getPassedAllTurns();
+    }
+
+    @Override
+    public boolean getPassedTurn() {
+        return delegate.getPassedTurn();
+    }
+
+    @Override
+    public boolean getPassedUntilEndOfTurn() {
+        return delegate.getPassedUntilEndOfTurn();
+    }
+
+    @Override
+    public boolean getPassedUntilEndStepBeforeMyTurn() {
+        return delegate.getPassedUntilEndStepBeforeMyTurn();
+    }
+
+    @Override
+    public boolean getPassedUntilNextMain() {
+        return delegate.getPassedUntilNextMain();
+    }
+
+    @Override
+    public boolean getPassedUntilStackResolved() {
+        return delegate.getPassedUntilStackResolved();
+    }
+
+    @Override
+    public java.util.EnumSet<mage.players.Player.PayLifeCostRestriction> getPayLifeCostRestrictions() {
+        return delegate.getPayLifeCostRestrictions();
+    }
+
+    @Override
+    public mage.filter.FilterMana getPhyrexianColors() {
+        return delegate.getPhyrexianColors();
+    }
+
+    @Override
+    public java.util.List<mage.abilities.ActivatedAbility> getPlayable(mage.game.Game p0, boolean p1) {
+        return delegate.getPlayable(p0, p1);
+    }
+
+    @Override
+    public java.util.Map<java.util.UUID, mage.abilities.ActivatedAbility> getPlayableActivatedAbilities(mage.MageObject p0, mage.constants.Zone p1, mage.game.Game p2) {
+        return delegate.getPlayableActivatedAbilities(p0, p1, p2);
+    }
+
+    @Override
+    public mage.players.PlayableObjectsList getPlayableObjects(mage.game.Game p0, mage.constants.Zone p1) {
+        return delegate.getPlayableObjects(p0, p1);
+    }
+
+    @Override
+    public java.util.List<mage.abilities.Ability> getPlayableOptions(mage.abilities.Ability p0, mage.game.Game p1) {
+        return delegate.getPlayableOptions(p0, p1);
+    }
+
+    @Override
+    public java.util.Set<java.util.UUID> getPlayersUnderYourControl() {
+        return delegate.getPlayersUnderYourControl();
+    }
+
+    @Override
+    public int getPriorityTimeLeft() {
+        return delegate.getPriorityTimeLeft();
+    }
+
+    @Override
+    public mage.constants.RangeOfInfluence getRange() {
+        return delegate.getRange();
+    }
+
+    @Override
+    public mage.game.permanent.Permanent getRingBearer(mage.game.Game p0) {
+        return delegate.getRingBearer(p0);
+    }
+
+    @Override
+    public mage.cards.Cards getSideboard() {
+        return delegate.getSideboard();
+    }
+
+    @Override
+    public int getSpeed() {
+        return delegate.getSpeed();
+    }
+
+    @Override
+    public int getStartingDeckSize() {
+        return delegate.getStartingDeckSize();
+    }
+
+    @Override
+    public int getStoredBookmark() {
+        return delegate.getStoredBookmark();
+    }
+
+    @Override
+    public boolean getStrictChooseMode() {
+        return delegate.getStrictChooseMode();
+    }
+
+    @Override
+    public java.util.UUID getTurnControlledBy() {
+        return delegate.getTurnControlledBy();
+    }
+
+    @Override
+    public java.util.List<java.util.UUID> getTurnControllers() {
+        return delegate.getTurnControllers();
+    }
+
+    @Override
+    public int getTurns() {
+        return delegate.getTurns();
+    }
+
+    @Override
+    public mage.players.net.UserData getUserData() {
+        return delegate.getUserData();
+    }
+
+    @Override
+    public java.util.Set<java.util.UUID> getUsersAllowedToSeeHandCards() {
+        return delegate.getUsersAllowedToSeeHandCards();
+    }
+
+    @Override
+    public boolean hasDesignation(mage.designations.DesignationType p0) {
+        return delegate.hasDesignation(p0);
+    }
+
+    @Override
+    public boolean hasDrew() {
+        return delegate.hasDrew();
+    }
+
+    @Override
+    public boolean hasIdleTimeout() {
+        return delegate.hasIdleTimeout();
+    }
+
+    @Override
+    public boolean hasLeft() {
+        return delegate.hasLeft();
+    }
+
+    @Override
+    public boolean hasLost() {
+        return delegate.hasLost();
+    }
+
+    @Override
+    public boolean hasOpponent(java.util.UUID p0, mage.game.Game p1) {
+        return delegate.hasOpponent(p0, p1);
+    }
+
+    @Override
+    public boolean hasPlayerInRange(java.util.UUID p0) {
+        return delegate.hasPlayerInRange(p0);
+    }
+
+    @Override
+    public boolean hasProtectionFrom(mage.MageObject p0, mage.game.Game p1) {
+        return delegate.hasProtectionFrom(p0, p1);
+    }
+
+    @Override
+    public boolean hasQuit() {
+        return delegate.hasQuit();
+    }
+
+    @Override
+    public boolean hasReachedNextTurnAfterLeaving() {
+        return delegate.hasReachedNextTurnAfterLeaving();
+    }
+
+    @Override
+    public boolean hasTimerTimeout() {
+        return delegate.hasTimerTimeout();
+    }
+
+    @Override
+    public boolean hasUserPermissionToSeeHand(java.util.UUID p0) {
+        return delegate.hasUserPermissionToSeeHand(p0);
+    }
+
+    @Override
+    public boolean hasWon() {
+        return delegate.hasWon();
+    }
+
+    @Override
+    public void idleTimeout(mage.game.Game p0) {
+        delegate.idleTimeout(p0);
+    }
+
+    @Override
+    public void increaseSpeed(mage.game.Game p0) {
+        delegate.increaseSpeed(p0);
+    }
+
+    @Override
+    public void incrementLandsPlayed() {
+        delegate.incrementLandsPlayed();
+    }
+
+    @Override
+    public void init(mage.game.Game p0) {
+        delegate.init(p0);
+    }
+
+    @Override
+    public void initLife(int p0) {
+        delegate.initLife(p0);
+    }
+
+    @Override
+    public void initSpeed(mage.game.Game p0) {
+        delegate.initSpeed(p0);
+    }
+
+    @Override
+    public void initStartingDeckSize() {
+        delegate.initStartingDeckSize();
+    }
+
+    @Override
+    public boolean isCanGainLife() {
+        return delegate.isCanGainLife();
+    }
+
+    @Override
+    public boolean isCanLoseLife() {
+        return delegate.isCanLoseLife();
+    }
+
+    @Override
+    public boolean isComputer() {
+        return delegate.isComputer();
+    }
+
+    @Override
+    public boolean isDrawsFromBottom() {
+        return delegate.isDrawsFromBottom();
+    }
+
+    @Override
+    public boolean isDrawsOnOpponentsTurn() {
+        return delegate.isDrawsOnOpponentsTurn();
+    }
+
+    @Override
+    public boolean isFastFailInTestMode() {
+        return delegate.isFastFailInTestMode();
+    }
+
+    @Override
+    public boolean isGameUnderControl() {
+        return delegate.isGameUnderControl();
+    }
+
+    @Override
+    public boolean isHuman() {
+        return delegate.isHuman();
+    }
+
+    @Override
+    public boolean isInGame() {
+        return delegate.isInGame();
+    }
+
+    @Override
+    public boolean isInPayManaMode() {
+        return delegate.isInPayManaMode();
+    }
+
+    @Override
+    public boolean isLifeTotalCanChange() {
+        return delegate.isLifeTotalCanChange();
+    }
+
+    @Override
+    public boolean isPassed() {
+        return delegate.isPassed();
+    }
+
+    @Override
+    public boolean isPlayerAllowedToRequestHand(java.util.UUID p0, java.util.UUID p1) {
+        return delegate.isPlayerAllowedToRequestHand(p0, p1);
+    }
+
+    @Override
+    public boolean isTestMode() {
+        return delegate.isTestMode();
+    }
+
+    @Override
+    public boolean isTopCardRevealed() {
+        return delegate.isTopCardRevealed();
+    }
+
+    @Override
+    public void leave() {
+        delegate.leave();
+    }
+
+    @Override
+    public void lookAtAllLibraries(mage.abilities.Ability p0, mage.game.Game p1) {
+        delegate.lookAtAllLibraries(p0, p1);
+    }
+
+    @Override
+    public void lookAtCards(java.lang.String p0, mage.cards.Card p1, mage.game.Game p2) {
+        delegate.lookAtCards(p0, p1, p2);
+    }
+
+    @Override
+    public void lookAtCards(java.lang.String p0, mage.cards.Cards p1, mage.game.Game p2) {
+        delegate.lookAtCards(p0, p1, p2);
+    }
+
+    @Override
+    public void lookAtCards(mage.abilities.Ability p0, java.lang.String p1, mage.cards.Cards p2, mage.game.Game p3) {
+        delegate.lookAtCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean lookAtFaceDownCard(mage.cards.Card p0, mage.game.Game p1, int p2) {
+        return delegate.lookAtFaceDownCard(p0, p1, p2);
+    }
+
+    @Override
+    public int loseAllCounters(java.lang.String p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.loseAllCounters(p0, p1, p2);
+    }
+
+    @Override
+    public int loseAllCounters(mage.abilities.Ability p0, mage.game.Game p1) {
+        return delegate.loseAllCounters(p0, p1);
+    }
+
+    @Override
+    public void loseCounters(java.lang.String p0, int p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        delegate.loseCounters(p0, p1, p2, p3);
+    }
+
+    @Override
+    public int loseLife(int p0, mage.game.Game p1, mage.abilities.Ability p2, boolean p3) {
+        return delegate.loseLife(p0, p1, p2, p3);
+    }
+
+    @Override
+    public int loseLife(int p0, mage.game.Game p1, mage.abilities.Ability p2, boolean p3, java.util.UUID p4) {
+        return delegate.loseLife(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public boolean lost(mage.game.Game p0) {
+        return delegate.lost(p0);
+    }
+
+    @Override
+    public void lostForced(mage.game.Game p0) {
+        delegate.lostForced(p0);
+    }
+
+    @Override
+    public mage.cards.Cards millCards(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.millCards(p0, p1, p2);
+    }
+
+    @Override
+    public boolean moveCardToCommandWithInfo(mage.cards.Card p0, mage.abilities.Ability p1, mage.game.Game p2, mage.constants.Zone p3) {
+        return delegate.moveCardToCommandWithInfo(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCardToExileWithInfo(mage.cards.Card p0, java.util.UUID p1, java.lang.String p2, mage.abilities.Ability p3, mage.game.Game p4, mage.constants.Zone p5, boolean p6) {
+        return delegate.moveCardToExileWithInfo(p0, p1, p2, p3, p4, p5, p6);
+    }
+
+    @Override
+    public boolean moveCardToGraveyardWithInfo(mage.cards.Card p0, mage.abilities.Ability p1, mage.game.Game p2, mage.constants.Zone p3) {
+        return delegate.moveCardToGraveyardWithInfo(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCardToHandWithInfo(mage.cards.Card p0, mage.abilities.Ability p1, mage.game.Game p2, boolean p3) {
+        return delegate.moveCardToHandWithInfo(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCardToLibraryWithInfo(mage.cards.Card p0, mage.abilities.Ability p1, mage.game.Game p2, mage.constants.Zone p3, boolean p4, boolean p5) {
+        return delegate.moveCardToLibraryWithInfo(p0, p1, p2, p3, p4, p5);
+    }
+
+    @Override
+    public boolean moveCards(java.util.Set<? extends mage.cards.Card> p0, mage.constants.Zone p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.moveCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCards(java.util.Set<? extends mage.cards.Card> p0, mage.constants.Zone p1, mage.abilities.Ability p2, mage.game.Game p3, boolean p4, boolean p5, boolean p6, java.util.List<java.util.UUID> p7) {
+        return delegate.moveCards(p0, p1, p2, p3, p4, p5, p6, p7);
+    }
+
+    @Override
+    public boolean moveCards(mage.cards.Card p0, mage.constants.Zone p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.moveCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCards(mage.cards.Card p0, mage.constants.Zone p1, mage.abilities.Ability p2, mage.game.Game p3, boolean p4, boolean p5, boolean p6, java.util.List<java.util.UUID> p7) {
+        return delegate.moveCards(p0, p1, p2, p3, p4, p5, p6, p7);
+    }
+
+    @Override
+    public boolean moveCards(mage.cards.Cards p0, mage.constants.Zone p1, mage.abilities.Ability p2, mage.game.Game p3) {
+        return delegate.moveCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCardsToExile(java.util.Set<? extends mage.cards.Card> p0, mage.abilities.Ability p1, mage.game.Game p2, boolean p3, java.util.UUID p4, java.lang.String p5) {
+        return delegate.moveCardsToExile(p0, p1, p2, p3, p4, p5);
+    }
+
+    @Override
+    public boolean moveCardsToExile(mage.cards.Card p0, mage.abilities.Ability p1, mage.game.Game p2, boolean p3, java.util.UUID p4, java.lang.String p5) {
+        return delegate.moveCardsToExile(p0, p1, p2, p3, p4, p5);
+    }
+
+    @Override
+    public java.util.Set<mage.cards.Card> moveCardsToGraveyardWithInfo(java.util.Set<? extends mage.cards.Card> p0, mage.abilities.Ability p1, mage.game.Game p2, mage.constants.Zone p3) {
+        return delegate.moveCardsToGraveyardWithInfo(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean moveCardsToHandWithInfo(mage.cards.Cards p0, mage.abilities.Ability p1, mage.game.Game p2, boolean p3) {
+        return delegate.moveCardsToHandWithInfo(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void pass(mage.game.Game p0) {
+        delegate.pass(p0);
+    }
+
+    @Override
+    public void phasing(mage.game.Game p0) {
+        delegate.phasing(p0);
+    }
+
+    @Override
+    public void pickCard(java.util.List<mage.cards.Card> p0, mage.cards.decks.Deck p1, mage.game.draft.Draft p2) {
+        delegate.pickCard(p0, p1, p2);
+    }
+
+    @Override
+    public boolean playCard(mage.cards.Card p0, mage.game.Game p1, boolean p2, mage.ApprovingObject p3) {
+        return delegate.playCard(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean playLand(mage.cards.Card p0, mage.game.Game p1, boolean p2) {
+        return delegate.playLand(p0, p1, p2);
+    }
+
+    @Override
+    public boolean playMana(mage.abilities.Ability p0, mage.abilities.costs.mana.ManaCost p1, java.lang.String p2, mage.game.Game p3) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.playMana(p0, p1, p2, p3);
+        }
+    }
+
+    @Override
+    public mage.players.Player prepareControllableProxy(mage.players.Player p0) {
+        return delegate.prepareControllableProxy(p0);
+    }
+
+    @Override
+    public boolean priority(mage.game.Game p0) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return delegate.priority(p0);
+        }
+    }
+
+    @Override
+    public boolean putCardOnTopXOfLibrary(mage.cards.Card p0, mage.game.Game p1, mage.abilities.Ability p2, int p3, boolean p4) {
+        return delegate.putCardOnTopXOfLibrary(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public boolean putCardsOnBottomOfLibrary(mage.cards.Card p0, mage.game.Game p1, mage.abilities.Ability p2) {
+        return delegate.putCardsOnBottomOfLibrary(p0, p1, p2);
+    }
+
+    @Override
+    public boolean putCardsOnBottomOfLibrary(mage.cards.Cards p0, mage.game.Game p1, mage.abilities.Ability p2, boolean p3) {
+        return delegate.putCardsOnBottomOfLibrary(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean putCardsOnTopOfLibrary(mage.cards.Card p0, mage.game.Game p1, mage.abilities.Ability p2, boolean p3) {
+        return delegate.putCardsOnTopOfLibrary(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean putCardsOnTopOfLibrary(mage.cards.Cards p0, mage.game.Game p1, mage.abilities.Ability p2, boolean p3) {
+        return delegate.putCardsOnTopOfLibrary(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean putCardsOnTopXOfLibrary(mage.cards.Cards p0, mage.game.Game p1, mage.abilities.Ability p2, int p3, boolean p4) {
+        return delegate.putCardsOnTopXOfLibrary(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public boolean putInGraveyard(mage.cards.Card p0, mage.game.Game p1) {
+        return delegate.putInGraveyard(p0, p1);
+    }
+
+    @Override
+    public void quit(mage.game.Game p0) {
+        delegate.quit(p0);
+    }
+
+    @Override
+    public boolean removeAttachment(mage.game.permanent.Permanent p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.removeAttachment(p0, p1, p2);
+    }
+
+    @Override
+    public boolean removeFromBattlefield(mage.game.permanent.Permanent p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.removeFromBattlefield(p0, p1, p2);
+    }
+
+    @Override
+    public boolean removeFromGraveyard(mage.cards.Card p0, mage.game.Game p1) {
+        return delegate.removeFromGraveyard(p0, p1);
+    }
+
+    @Override
+    public boolean removeFromHand(mage.cards.Card p0, mage.game.Game p1) {
+        return delegate.removeFromHand(p0, p1);
+    }
+
+    @Override
+    public boolean removeFromLibrary(mage.cards.Card p0, mage.game.Game p1) {
+        return delegate.removeFromLibrary(p0, p1);
+    }
+
+    @Override
+    public void reset() {
+        delegate.reset();
+    }
+
+    @Override
+    public void resetLandsPlayed() {
+        delegate.resetLandsPlayed();
+    }
+
+    @Override
+    public void resetOtherTurnsControlled() {
+        delegate.resetOtherTurnsControlled();
+    }
+
+    @Override
+    public void resetPassed() {
+        delegate.resetPassed();
+    }
+
+    @Override
+    public void resetPlayerPassedActions() {
+        delegate.resetPlayerPassedActions();
+    }
+
+    @Override
+    public void resetStoredBookmark(mage.game.Game p0) {
+        delegate.resetStoredBookmark(p0);
+    }
+
+    @Override
+    public mage.game.GameState restoreState(int p0, java.lang.String p1, mage.game.Game p2) {
+        return delegate.restoreState(p0, p1, p2);
+    }
+
+    @Override
+    public mage.game.GameState restoreStateKeepingStack(int p0, java.lang.String p1, mage.game.Game p2) {
+        return delegate.restoreStateKeepingStack(p0, p1, p2);
+    }
+
+    @Override
+    public void revealCards(java.lang.String p0, mage.cards.Cards p1, mage.game.Game p2) {
+        delegate.revealCards(p0, p1, p2);
+    }
+
+    @Override
+    public void revealCards(java.lang.String p0, mage.cards.Cards p1, mage.game.Game p2, boolean p3) {
+        delegate.revealCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void revealCards(mage.abilities.Ability p0, java.lang.String p1, mage.cards.Cards p2, mage.game.Game p3) {
+        delegate.revealCards(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void revealCards(mage.abilities.Ability p0, java.lang.String p1, mage.cards.Cards p2, mage.game.Game p3, boolean p4) {
+        delegate.revealCards(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public void revealCards(mage.abilities.Ability p0, mage.cards.Cards p1, mage.game.Game p2) {
+        delegate.revealCards(p0, p1, p2);
+    }
+
+    @Override
+    public void revokePermissionToSeeHandCards() {
+        delegate.revokePermissionToSeeHandCards();
+    }
+
+    @Override
+    public java.util.List<java.lang.Integer> rollDice(mage.constants.Outcome p0, mage.abilities.Ability p1, mage.game.Game p2, int p3, int p4, int p5) {
+        return delegate.rollDice(p0, p1, p2, p3, p4, p5);
+    }
+
+    @Override
+    public int rollDice(mage.constants.Outcome p0, mage.abilities.Ability p1, mage.game.Game p2, int p3) {
+        return delegate.rollDice(p0, p1, p2, p3);
+    }
+
+    @Override
+    public int rollDieResult(int p0, mage.game.Game p1) {
+        return delegate.rollDieResult(p0, p1);
+    }
+
+    @Override
+    public mage.constants.PlanarDieRollResult rollPlanarDie(mage.constants.Outcome p0, mage.abilities.Ability p1, mage.game.Game p2, int p3, int p4) {
+        return delegate.rollPlanarDie(p0, p1, p2, p3, p4);
+    }
+
+    @Override
+    public mage.constants.PlanarDieRollResult rollPlanarDie(mage.constants.Outcome p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.rollPlanarDie(p0, p1, p2);
+    }
+
+    @Override
+    public boolean scry(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.scry(p0, p1, p2);
+    }
+
+    @Override
+    public boolean searchLibrary(mage.target.common.TargetCardInLibrary p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.searchLibrary(p0, p1, p2);
+    }
+
+    @Override
+    public boolean searchLibrary(mage.target.common.TargetCardInLibrary p0, mage.abilities.Ability p1, mage.game.Game p2, java.util.UUID p3) {
+        return delegate.searchLibrary(p0, p1, p2, p3);
+    }
+
+    @Override
+    public boolean seekCard(mage.filter.FilterCard p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.seekCard(p0, p1, p2);
+    }
+
+    @Override
+    public int seekCards(java.util.List<mage.filter.FilterCard> p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.seekCards(p0, p1, p2);
+    }
+
+    @Override
+    public void selectAttackers(mage.game.Game p0, java.util.UUID p1) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            delegate.selectAttackers(p0, p1);
+        }
+    }
+
+    @Override
+    public void selectBlockers(mage.abilities.Ability p0, mage.game.Game p1, java.util.UUID p2) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            delegate.selectBlockers(p0, p1, p2);
+        }
+    }
+
+    @Override
+    public void sendPlayerAction(mage.constants.PlayerAction p0, mage.game.Game p1, java.lang.Object p2) {
+        delegate.sendPlayerAction(p0, p1, p2);
+    }
+
+    @Override
+    public void setAllowBadMoves(boolean p0) {
+        delegate.setAllowBadMoves(p0);
+    }
+
+    @Override
+    public void setBufferTimeLeft(int p0) {
+        delegate.setBufferTimeLeft(p0);
+    }
+
+    @Override
+    public void setCanGainLife(boolean p0) {
+        delegate.setCanGainLife(p0);
+    }
+
+    @Override
+    public void setCanLoseLife(boolean p0) {
+        delegate.setCanLoseLife(p0);
+    }
+
+    @Override
+    public void setCastSourceIdWithAlternateMana(java.util.UUID p0, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost> p1, mage.abilities.costs.Costs<mage.abilities.costs.Cost> p2, mage.MageIdentifier p3) {
+        delegate.setCastSourceIdWithAlternateMana(p0, p1, p2, p3);
+    }
+
+    @Override
+    public void setCastSourceIdWithAlternateMana(java.util.UUID p0, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost> p1, mage.abilities.costs.Costs<mage.abilities.costs.Cost> p2) {
+        delegate.setCastSourceIdWithAlternateMana(p0, p1, p2);
+    }
+
+    @Override
+    public void setDrawsFromBottom(boolean p0) {
+        delegate.setDrawsFromBottom(p0);
+    }
+
+    @Override
+    public void setDrawsOnOpponentsTurn(boolean p0) {
+        delegate.setDrawsOnOpponentsTurn(p0);
+    }
+
+    @Override
+    public void setFastFailInTestMode(boolean p0) {
+        delegate.setFastFailInTestMode(p0);
+    }
+
+    @Override
+    public void setGameUnderYourControl(mage.game.Game p0, boolean p1) {
+        delegate.setGameUnderYourControl(p0, p1);
+    }
+
+    @Override
+    public void setGameUnderYourControl(mage.game.Game p0, boolean p1, boolean p2) {
+        delegate.setGameUnderYourControl(p0, p1, p2);
+    }
+
+    @Override
+    public void setJustActivatedType(mage.constants.AbilityType p0) {
+        delegate.setJustActivatedType(p0);
+    }
+
+    @Override
+    public void setLandsPerTurn(int p0) {
+        delegate.setLandsPerTurn(p0);
+    }
+
+    @Override
+    public void setLife(int p0, mage.game.Game p1, mage.abilities.Ability p2) {
+        delegate.setLife(p0, p1, p2);
+    }
+
+    @Override
+    public void setLifeTotalCanChange(boolean p0) {
+        delegate.setLifeTotalCanChange(p0);
+    }
+
+    @Override
+    public void setLoseByZeroOrLessLife(boolean p0) {
+        delegate.setLoseByZeroOrLessLife(p0);
+    }
+
+    @Override
+    public void setMatchPlayer(mage.game.match.MatchPlayer p0) {
+        delegate.setMatchPlayer(p0);
+    }
+
+    @Override
+    public void setMaxAttackedBy(int p0) {
+        delegate.setMaxAttackedBy(p0);
+    }
+
+    @Override
+    public void setMaxHandSize(int p0) {
+        delegate.setMaxHandSize(p0);
+    }
+
+    @Override
+    public void setPayManaMode(boolean p0) {
+        delegate.setPayManaMode(p0);
+    }
+
+    @Override
+    public void setPlotFromTopOfLibrary(boolean p0) {
+        delegate.setPlotFromTopOfLibrary(p0);
+    }
+
+    @Override
+    public void setPriorityTimeLeft(int p0) {
+        delegate.setPriorityTimeLeft(p0);
+    }
+
+    @Override
+    public void setReachedNextTurnAfterLeaving(boolean p0) {
+        delegate.setReachedNextTurnAfterLeaving(p0);
+    }
+
+    @Override
+    public void setResponseBoolean(java.lang.Boolean p0) {
+        delegate.setResponseBoolean(p0);
+    }
+
+    @Override
+    public void setResponseInteger(java.lang.Integer p0) {
+        delegate.setResponseInteger(p0);
+    }
+
+    @Override
+    public void setResponseManaType(java.util.UUID p0, mage.constants.ManaType p1) {
+        delegate.setResponseManaType(p0, p1);
+    }
+
+    @Override
+    public void setResponseString(java.lang.String p0) {
+        delegate.setResponseString(p0);
+    }
+
+    @Override
+    public void setResponseUUID(java.util.UUID p0) {
+        delegate.setResponseUUID(p0);
+    }
+
+    @Override
+    public void setStoredBookmark(int p0) {
+        delegate.setStoredBookmark(p0);
+    }
+
+    @Override
+    public void setTechnicalResult(boolean p0) {
+        delegate.setTechnicalResult(p0);
+    }
+
+    @Override
+    public void setTestMode(boolean p0) {
+        delegate.setTestMode(p0);
+    }
+
+    @Override
+    public void setTopCardRevealed(boolean p0) {
+        delegate.setTopCardRevealed(p0);
+    }
+
+    @Override
+    public void setTurnControlledBy(java.util.UUID p0) {
+        delegate.setTurnControlledBy(p0);
+    }
+
+    @Override
+    public void setUserData(mage.players.net.UserData p0) {
+        delegate.setUserData(p0);
+    }
+
+    @Override
+    public boolean shuffleCardsToLibrary(mage.cards.Card p0, mage.game.Game p1, mage.abilities.Ability p2) {
+        return delegate.shuffleCardsToLibrary(p0, p1, p2);
+    }
+
+    @Override
+    public boolean shuffleCardsToLibrary(mage.cards.Cards p0, mage.game.Game p1, mage.abilities.Ability p2) {
+        return delegate.shuffleCardsToLibrary(p0, p1, p2);
+    }
+
+    @Override
+    public void shuffleLibrary(mage.abilities.Ability p0, mage.game.Game p1) {
+        delegate.shuffleLibrary(p0, p1);
+    }
+
+    @Override
+    public void sideboard(mage.game.match.Match p0, mage.cards.decks.Deck p1) {
+        delegate.sideboard(p0, p1);
+    }
+
+    @Override
+    public void signalPlayerCheat() {
+        delegate.signalPlayerCheat();
+    }
+
+    @Override
+    public void signalPlayerConcede(boolean p0) {
+        delegate.signalPlayerConcede(p0);
+    }
+
+    @Override
+    public void skip() {
+        delegate.skip();
+    }
+
+    @Override
+    public boolean surveil(int p0, mage.abilities.Ability p1, mage.game.Game p2) {
+        return delegate.surveil(p0, p1, p2);
+    }
+
+    @Override
+    public void timerTimeout(mage.game.Game p0) {
+        delegate.timerTimeout(p0);
+    }
+
+    @Override
+    public boolean triggerAbility(mage.abilities.TriggeredAbility p0, mage.game.Game p1) {
+        return delegate.triggerAbility(p0, p1);
+    }
+
+    @Override
+    public void untap(mage.game.Game p0) {
+        delegate.untap(p0);
+    }
+
+    @Override
+    public void updateRange(mage.game.Game p0) {
+        delegate.updateRange(p0);
+    }
+
+    @Override
+    public void useDeck(mage.cards.decks.Deck p0, mage.game.Game p1) {
+        delegate.useDeck(p0, p1);
+    }
+
+    @Override
+    public void won(mage.game.Game p0) {
+        delegate.won(p0);
+    }
+
+}

@@ -3,6 +3,7 @@ package org.mage.test.determinism;
 import mage.game.Game;
 import mage.game.GameFingerprint;
 import mage.game.GameImpl;
+import mage.players.RecordingPlayer;
 import mage.util.ObjectIds;
 import mage.util.RandomUtil;
 import org.junit.Assert;
@@ -58,6 +59,7 @@ public final class TwinGameCheck {
         final List<String> states = new ArrayList<>(); // fingerprint at each priority, then at the end
         final List<String> ids = new ArrayList<>(); // creation stack of each id
         final List<String> randoms = new ArrayList<>(); // stack of each random draw
+        final java.util.Map<String, String> suspendedIds = new java.util.HashMap<>(); // id prefix -> creation stack
         int aiIds; // see AI_IDS_REPORT
         String firstAiId;
         String error;
@@ -74,12 +76,15 @@ public final class TwinGameCheck {
                 }
             });
             game.getState().getRandom().setTracer(() -> randoms.add(creationStack()));
+            // random ids made inside decisions: harmless unless one ends up in the game state
+            ObjectIds.setSuspendedTracer(id -> suspendedIds.putIfAbsent(id.toString().substring(0, 8), creationStack()));
         }
 
         void stopTracing(Game game) {
             ((GameImpl) game).setPriorityTracer(null);
             game.getState().getIdGenerator().setTracer(null);
             game.getState().getRandom().setTracer(null);
+            ObjectIds.setSuspendedTracer(null);
             states.add(fingerprint(game));
         }
     }
@@ -104,8 +109,8 @@ public final class TwinGameCheck {
             return null;
         }
         boolean scriptedRollback = game.getPlayers().values().stream()
-                .filter(TestPlayer.class::isInstance)
-                .flatMap(player -> ((TestPlayer) player).getActions().stream())
+                .map(RecordingPlayer::unwrap).filter(TestPlayer.class::isInstance)
+                .flatMap(player -> ((TestPlayer) RecordingPlayer.unwrap(player)).getActions().stream())
                 .anyMatch(action -> action.getAction().startsWith("playerAction:Rollback"));
         if (scriptedRollback) {
             // after a rollback the test framework adds the next script to the main game's players only
@@ -160,9 +165,9 @@ public final class TwinGameCheck {
         run.startTracing(game);
         // test players keep a static counter of pre-game priorities, used up by the previous run
         game.getPlayers().values().stream()
-                .filter(TestPlayer.class::isInstance)
+                .map(RecordingPlayer::unwrap).filter(TestPlayer.class::isInstance)
                 .findFirst()
-                .ifPresent(player -> ((TestPlayer) player).setInitialTurns(0));
+                .ifPresent(player -> ((TestPlayer) RecordingPlayer.unwrap(player)).setInitialTurns(0));
         RandomUtil.setSeed(aiSeed);
         try {
             game.start(startingPlayerId);
@@ -189,7 +194,18 @@ public final class TwinGameCheck {
         if (idDifference != null) {
             result += "\n" + idDifference;
         }
-        return result;
+        // ids in the difference that were made while ids were suspended (inside a player's decision)
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b[0-9a-f]{8}\\b").matcher(result);
+        java.util.Set<String> shown = new java.util.HashSet<>();
+        StringBuilder suspended = new StringBuilder();
+        while (m.find()) {
+            String prefix = m.group();
+            String stack = a.suspendedIds.containsKey(prefix) ? a.suspendedIds.get(prefix) : b.suspendedIds.get(prefix);
+            if (stack != null && shown.add(prefix) && shown.size() <= 3) {
+                suspended.append("\nsuspended id ").append(prefix).append(": ").append(stack);
+            }
+        }
+        return result + suspended;
     }
 
     // player methods that carry out a decision: ids below them belong to the rules, even when the AI called them
@@ -205,7 +221,8 @@ public final class TwinGameCheck {
     private static boolean isMadeByAiDeliberation() {
         for (StackTraceElement frame : new Throwable().getStackTrace()) {
             String className = frame.getClassName();
-            if (className.startsWith("mage.players.") && RULES_ACTIONS.contains(frame.getMethodName())) {
+            if ((className.startsWith("mage.players.") && RULES_ACTIONS.contains(frame.getMethodName()))
+                    || (className.startsWith("mage.target.") && frame.getMethodName().equals("addTarget"))) {
                 return false;
             }
             if (className.startsWith("mage.player.ai.") || className.startsWith("org.mage.test.player.TestComputerPlayer")) {

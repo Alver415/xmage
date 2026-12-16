@@ -31,6 +31,7 @@ import mage.player.ai.ComputerPlayer7;
 import mage.player.ai.ComputerPlayerMCTS;
 import mage.players.ManaPool;
 import mage.players.Player;
+import mage.players.RecordingPlayer;
 import mage.server.game.GameSessionPlayer;
 import mage.util.CardUtil;
 import mage.util.DebugUtil;
@@ -200,7 +201,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
         stopAtStep = PhaseStep.UNTAP;
 
         for (Player player : currentGame.getPlayers().values()) {
-            TestPlayer testPlayer = (TestPlayer) player;
+            TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
             getCommands(testPlayer).clear();
             getLibraryCards(testPlayer).clear();
             getHandCards(testPlayer).clear();
@@ -208,7 +209,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
             getGraveCards(testPlayer).clear();
             getExiledCards(testPlayer).clear();
             // Reset the turn counter for tests
-            ((TestPlayer) player).setInitialTurns(0);
+            ((TestPlayer) RecordingPlayer.unwrap(player)).setInitialTurns(0);
         }
 
         gameOptions = new GameOptions();
@@ -266,8 +267,8 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
         int maxTurn = 1;
         int maxPhase = 0;
         for (Player player : currentGame.getPlayers().values()) {
-            if (player instanceof TestPlayer) {
-                TestPlayer testPlayer = (TestPlayer) player;
+            if (RecordingPlayer.unwrap(player) instanceof TestPlayer) {
+                TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
                 for (PlayerAction action : testPlayer.getActions()) {
                     assertTrue("Wrong turn in action " + action.getTurnNum(), action.getTurnNum() >= 1);
                     int curTurn = action.getTurnNum();
@@ -286,8 +287,8 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
         // check commands order
         for (Player player : currentGame.getPlayers().values()) {
             if (true) break; // TODO: delete/comment and fix all failed tests
-            if (player instanceof TestPlayer) {
-                TestPlayer testPlayer = (TestPlayer) player;
+            if (RecordingPlayer.unwrap(player) instanceof TestPlayer) {
+                TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
                 int lastActionIndex = 0;
                 PlayerAction lastAction = null;
                 for (PlayerAction currentAction : testPlayer.getActions()) {
@@ -312,7 +313,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
             }
             // add cards to game
             for (Player player : currentGame.getPlayers().values()) {
-                TestPlayer testPlayer = (TestPlayer) player;
+                TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
                 currentGame.cheat(testPlayer.getId(), getCommands(testPlayer));
                 currentGame.cheat(testPlayer.getId(), getLibraryCards(testPlayer), getHandCards(testPlayer),
                         getBattlefieldCards(testPlayer), getGraveCards(testPlayer), getCommandCards(testPlayer),
@@ -814,7 +815,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
                     // add to all players
                     String aliasId = player.generateAliasName(aliasName, useAliasMultiNames, i + 1);
                     Card finalNewCard = newCard;
-                    currentGame.getPlayers().values().forEach(pl -> ((TestPlayer) pl).addAlias(aliasId, finalNewCard.getId()));
+                    currentGame.getPlayers().values().forEach(pl -> ((TestPlayer) RecordingPlayer.unwrap(pl)).addAlias(aliasId, finalNewCard.getId()));
                 }
             }
         } else {
@@ -828,7 +829,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
                 if (!aliasName.isEmpty()) {
                     // add to all players
                     String aliasId = player.generateAliasName(aliasName, useAliasMultiNames, i + 1);
-                    currentGame.getPlayers().values().forEach(pl -> ((TestPlayer) pl).addAlias(aliasId, newCard.getId()));
+                    currentGame.getPlayers().values().forEach(pl -> ((TestPlayer) RecordingPlayer.unwrap(pl)).addAlias(aliasId, newCard.getId()));
                 }
             }
         }
@@ -1736,7 +1737,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
      */
     private void assertAllCommandsUsed() throws AssertionError {
         for (Player player : currentGame.getPlayers().values()) {
-            TestPlayer testPlayer = (TestPlayer) player;
+            TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
 
             if (testPlayer.isSkipAllNextChooseCommands()) {
                 Assert.fail(testPlayer.getName() + " used skip next choose commands, but game do not call any choose dialog after it. Skip must be removed after debug.");
@@ -2539,7 +2540,7 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
     }
 
     private boolean isObjectHaveTargetNameOrAlias(Player player, MageObject object, String nameOrAlias) {
-        TestPlayer testPlayer = (TestPlayer) player;
+        TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(player);
         if (player != null) { // TODO: remove null check and replace all null-player calls in tests by player
             return testPlayer.hasObjectTargetNameOrAlias(object, nameOrAlias);
         } else {

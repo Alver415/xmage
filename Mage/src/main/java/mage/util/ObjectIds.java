@@ -2,6 +2,7 @@ package mage.util;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -19,6 +20,10 @@ public final class ObjectIds {
 
     private static final ThreadLocal<IdGenerator> CURRENT = new ThreadLocal<>();
 
+    // installed by suspend(): random ids, but known to be inside a game (see setSuspendedTracer)
+    private static final IdGenerator SUSPENDED = new IdGenerator(0);
+    private static final ThreadLocal<Consumer<UUID>> SUSPENDED_TRACER = new ThreadLocal<>();
+
     private ObjectIds() {
     }
 
@@ -33,7 +38,15 @@ public final class ObjectIds {
 
     public static UUID newId() {
         IdGenerator generator = CURRENT.get();
-        return generator == null ? UUID.randomUUID() : generator.next();
+        if (generator == null || generator == SUSPENDED) {
+            UUID id = UUID.randomUUID();
+            Consumer<UUID> tracer = generator == SUSPENDED ? SUSPENDED_TRACER.get() : null;
+            if (tracer != null) {
+                tracer.accept(id);
+            }
+            return id;
+        }
+        return generator.next();
     }
 
     /**
@@ -87,17 +100,39 @@ public final class ObjectIds {
     }
 
     /**
+     * The game's own ids on this thread until the scope is closed: for applying a player's decision (activating an
+     * ability, declaring an attacker, adding a target...), which may be called from inside a decision that runs
+     * with ids suspended (see mage.players.RecordingPlayer). A replay applies decisions the same way, so applying
+     * must always take ids from the game.
+     */
+    public static Scope useGame(mage.game.Game game) {
+        return use(game.getState().getIdGenerator());
+    }
+
+    /**
      * Random ids on this thread until the scope is closed, for non-rules work on the game thread.
      */
     public static Scope suspend() {
-        return use(null);
+        return use(SUSPENDED);
+    }
+
+    /**
+     * Debugging and tests: called on this thread with every id made while suspended (null to stop).
+     */
+    public static void setSuspendedTracer(Consumer<UUID> tracer) {
+        if (tracer == null) {
+            SUSPENDED_TRACER.remove();
+        } else {
+            SUSPENDED_TRACER.set(tracer);
+        }
     }
 
     /**
      * True when ids are currently deterministic on this thread.
      */
     public static boolean isActive() {
-        return CURRENT.get() != null;
+        IdGenerator generator = CURRENT.get();
+        return generator != null && generator != SUSPENDED;
     }
 
     private static void set(IdGenerator generator) {

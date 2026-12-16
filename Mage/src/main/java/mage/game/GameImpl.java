@@ -69,6 +69,7 @@ import mage.game.turn.Turn;
 import mage.game.turn.TurnMod;
 import mage.players.Player;
 import mage.players.PlayerList;
+import mage.players.RecordingPlayer;
 import mage.players.Players;
 import mage.target.Target;
 import mage.target.TargetCard;
@@ -434,6 +435,9 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void addPlayer(Player player, Deck deck) {
+        if (RecordingPlayer.isEnabled() && !(player instanceof RecordingPlayer)) {
+            player = new RecordingPlayer(player);
+        }
         player.useDeck(deck, this);
         state.addPlayer(player);
         initPlayerDefaultWatchers(player.getId());

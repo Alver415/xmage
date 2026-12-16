@@ -60,6 +60,7 @@ import mage.target.*;
 import mage.target.common.*;
 import mage.util.CardUtil;
 import mage.util.MultiAmountMessage;
+import mage.util.ObjectIds;
 import mage.watchers.common.AttackedOrBlockedThisCombatWatcher;
 
 /**
@@ -612,6 +613,26 @@ public class TestPlayer implements Player {
 
     @Override
     public boolean priority(Game game) {
+        // scripted commands (cheats, runCode, concede, activations) act on the game like replayed commands, so they
+        // use the game's ids even inside a recorded decision; only the AI's own thinking is suspended (aiPriority)
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+            return priorityScripted(game);
+        }
+    }
+
+    private boolean canActivateQuietly(ActivatedAbility ability, Game game) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) { // a query: must not use the game's ids
+            return ability.canActivate(this.getId(), game).canActivate();
+        }
+    }
+
+    private boolean aiPriority(Game game) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return computerPlayer.priority(game);
+        }
+    }
+
+    private boolean priorityScripted(Game game) {
         boolean oldControl = AIRealGameSimulation;
         if (AIPlayer) {
             // full AI control
@@ -684,7 +705,10 @@ public class TestPlayer implements Player {
                     String command = action.getAction();
                     command = command.substring(command.indexOf(ACTIVATE_MANA) + ACTIVATE_MANA.length());
                     String[] groups = command.split("\\$");
-                    List<MageObject> manaObjects = computerPlayer.getAvailableManaProducers(game);
+                    List<MageObject> manaObjects;
+                    try (ObjectIds.Scope ignored = ObjectIds.suspend()) { // a query: must not use the game's ids
+                        manaObjects = computerPlayer.getAvailableManaProducers(game);
+                    }
 
                     for (MageObject mageObject : manaObjects) {
                         if (mageObject instanceof Permanent) {
@@ -716,11 +740,14 @@ public class TestPlayer implements Player {
                             }
                         }
                     }
-                    List<Permanent> manaPermsWithCost = computerPlayer.getAvailableManaProducersWithCost(game);
+                    List<Permanent> manaPermsWithCost;
+                    try (ObjectIds.Scope ignored = ObjectIds.suspend()) { // a query: must not use the game's ids
+                        manaPermsWithCost = computerPlayer.getAvailableManaProducersWithCost(game);
+                    }
                     for (Permanent perm : manaPermsWithCost) {
                         for (ActivatedManaAbilityImpl manaAbility : perm.getAbilities().getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, this.getId(), game)) {
                             if (hasAbilityTargetNameOrAlias(game, manaAbility, groups[0])
-                                    && manaAbility.canActivate(this.getId(), game).canActivate()) {
+                                    && canActivateQuietly(manaAbility, game)) {
                                 Ability newManaAbility = manaAbility.copy();
                                 computerPlayer.activateAbility((ActivatedAbility) newManaAbility, game);
                                 actions.remove(action);
@@ -798,7 +825,7 @@ public class TestPlayer implements Player {
                     if (command.startsWith(AI_COMMAND_PLAY_PRIORITY)) {
                         boolean needEmptyStack = Boolean.parseBoolean(command.split(AI_PARAM_DELIMETER)[1]);
                         changeAIControl(game, true);
-                        computerPlayer.priority(game);
+                        aiPriority(game);
                         if (!needEmptyStack || game.getStack().isEmpty()) {
                             changeAIControl(game, false);
                             actions.remove(action);
@@ -814,7 +841,7 @@ public class TestPlayer implements Player {
                         PhaseStep endStep = PhaseStep.fromString(command.split(AI_PARAM_DELIMETER)[1]);
                         changeAIControl(game, true); // enable AI
                         AIRealGameControlUntil = endStep; // disable on end step
-                        computerPlayer.priority(game);
+                        aiPriority(game);
                         actions.remove(action);
                         // remove AI's pass, so runtime/check commands can be executed in same priority
                         // aiPlayStep can cause double priority call, but it's better to have workable checkXXX commands
@@ -1204,7 +1231,7 @@ public class TestPlayer implements Player {
         Map<UUID, ArrayList<PlayerAction>> rollbackBlock = rollbackActions.get(rollbackBlockNumber);
         if (rollbackBlock != null && !rollbackBlock.isEmpty()) {
             for (Map.Entry<UUID, ArrayList<PlayerAction>> entry : rollbackBlock.entrySet()) {
-                TestPlayer testPlayer = (TestPlayer) game.getPlayer(entry.getKey());
+                TestPlayer testPlayer = (TestPlayer) RecordingPlayer.unwrap(game.getPlayer(entry.getKey()));
                 if (testPlayer != null) {
                     // Add the actions at the start of the action list
                     int pos = 0;
@@ -1219,7 +1246,7 @@ public class TestPlayer implements Player {
 
     private void tryToPlayPriority(Game game) {
         if (AIPlayer || AIRealGameSimulation) {
-            computerPlayer.priority(game);
+            aiPriority(game);
         } else {
             computerPlayer.pass(game);
         }
@@ -1903,9 +1930,9 @@ public class TestPlayer implements Player {
         for (UUID playerID : game.getPlayers().keySet()) {
             Player player = game.getPlayer(playerID);
             // Has to be a TestPlayer to get a list of actions
-            if (player instanceof TestPlayer) {
+            if (RecordingPlayer.unwrap(player) instanceof TestPlayer) {
                 // Check each player trying to attack or block on this turn
-                for (PlayerAction playerAction : ((TestPlayer) player).getActions()) {
+                for (PlayerAction playerAction : ((TestPlayer) RecordingPlayer.unwrap(player)).getActions()) {
                     String action = playerAction.getAction();
                     boolean currentPlayersTurn = playerID.equals(this.getId());
                     String playerName = player.getName();
@@ -2779,6 +2806,12 @@ public class TestPlayer implements Player {
     public boolean chooseUse(Outcome outcome, String message, String secondMessage, String trueText, String falseText, Ability source, Game game) {
         if (message != null && message.equals("Scry 1?")) {
             return false;
+        }
+        // engine prompts that tests never script (the flip result is set with setFlipCoinResult instead):
+        // the computer player answers them, as it did before they were routed through the test player
+        if (message != null && (message.equals("Heads or tails?") || message.equals("Choose which flip to keep")
+                || message.equals("Choose a new Ring-bearer?"))) {
+            return computerPlayer.chooseUse(outcome, message, secondMessage, trueText, falseText, source, game);
         }
         assertAliasSupportInChoices(false);
         if (!choices.isEmpty()) {
