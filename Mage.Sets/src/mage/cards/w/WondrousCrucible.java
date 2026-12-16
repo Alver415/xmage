@@ -18,7 +18,6 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -74,7 +73,7 @@ class WondrousCrucibleEffect extends OneShotEffect {
             return false;
         }
         player.millCards(2, source, game);
-        Card card = RandomUtil.randomFromCollection(
+        Card card = game.getRandom().randomFromCollection(
                 player.getGraveyard().getCards(StaticFilters.FILTER_CARD_NON_LAND, game)
         );
         if (card == null) {

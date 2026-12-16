@@ -31,7 +31,6 @@ import mage.target.common.TargetCardInLibrary;
 import mage.target.common.TargetCreaturePermanent;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 /**
  * @author TheElk801
@@ -150,7 +149,7 @@ class ThroneOfTheDeadThreeEffect extends OneShotEffect {
                 card = null;
                 break;
             case 1:
-                card = RandomUtil.randomFromCollection(cards.getCards(StaticFilters.FILTER_CARD_CREATURE, game));
+                card = game.getRandom().randomFromCollection(cards.getCards(StaticFilters.FILTER_CARD_CREATURE, game));
                 break;
             default:
                 TargetCardInLibrary target = new TargetCardInLibrary(StaticFilters.FILTER_CARD_CREATURE);

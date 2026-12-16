@@ -20,7 +20,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetControlledCreaturePermanent;
-import mage.util.RandomUtil;
 
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -132,7 +131,7 @@ class ContractualSafeguardSecondEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                chosenType = RandomUtil.randomFromCollection(counterTypes);
+                chosenType = game.getRandom().randomFromCollection(counterTypes);
                 break;
             case 2:
                 Iterator<String> iterator = counterTypes.iterator();

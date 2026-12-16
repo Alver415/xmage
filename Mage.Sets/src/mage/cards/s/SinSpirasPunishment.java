@@ -9,7 +9,6 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.targetpointer.FixedTarget;
-import mage.util.RandomUtil;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldOrAttacksSourceTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
@@ -78,7 +77,7 @@ class SinSpirasPunishmentEffect extends OneShotEffect {
         boolean repeat = true;
         while (repeat) {
             // Exile a permanent card from your graveyard at random
-            Card card = RandomUtil.randomFromCollection(player.getGraveyard().getCards(StaticFilters.FILTER_CARD_PERMANENT, game));
+            Card card = game.getRandom().randomFromCollection(player.getGraveyard().getCards(StaticFilters.FILTER_CARD_PERMANENT, game));
             if (card == null) {
                 return true;
             }

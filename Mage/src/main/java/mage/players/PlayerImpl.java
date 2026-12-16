@@ -67,7 +67,6 @@ import mage.target.common.TargetControlledCreaturePermanent;
 import mage.target.common.TargetDiscard;
 import mage.util.CardUtil;
 import mage.util.GameLog;
-import mage.util.RandomUtil;
 
 /**
  * Server: basic player implementation, shared for human and AI
@@ -1072,7 +1071,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (!anyOrder) {
                 // random order
                 List<UUID> ids = new ArrayList<>(cards);
-                Collections.shuffle(ids, RandomUtil.getRandom());
+                Collections.shuffle(ids, game.getRandom());
                 for (UUID id : ids) {
                     moveObjectToLibrary(id, source, game, false);
                 }
@@ -1215,7 +1214,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (!anyOrder) {
                 // random order
                 List<UUID> ids = new ArrayList<>(cards);
-                Collections.shuffle(ids, RandomUtil.getRandom());
+                Collections.shuffle(ids, game.getRandom());
                 for (UUID id : ids) {
                     moveObjectToLibrary(id, source, game, true);
                 }
@@ -1962,7 +1961,7 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public void shuffleLibrary(Ability source, Game game) {
         if (!game.replaceEvent(GameEvent.getEvent(GameEvent.EventType.SHUFFLE_LIBRARY, playerId, source, playerId))) {
-            this.library.shuffle();
+            this.library.shuffle(game.getRandom());
             if (!game.isSimulation()) {
                 game.informPlayers(getLogName() + "'s library is shuffled" + CardUtil.getSourceLogName(game, source));
             }
@@ -3100,7 +3099,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     .filter(card -> !soughtCards.contains(card.getId()))
                     .filter(card -> filter.match(card, getId(), source, game))
                     .collect(Collectors.toSet());
-            Card card = RandomUtil.randomFromCollection(cards);
+            Card card = game.getRandom().randomFromCollection(cards);
             if (card != null) {
                 soughtCards.add(card);
             }
@@ -3253,7 +3252,7 @@ public abstract class PlayerImpl implements Player, Serializable {
      */
     @Override
     public boolean flipCoinResult(Game game) {
-        return RandomUtil.nextBoolean();
+        return game.getRandom().nextBoolean();
     }
 
     private static final class RollDieResult {
@@ -3284,7 +3283,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public int rollDieResult(int sides, Game game) {
-        return RandomUtil.nextInt(sides) + 1;
+        return game.getRandom().nextInt(sides) + 1;
     }
 
     /**

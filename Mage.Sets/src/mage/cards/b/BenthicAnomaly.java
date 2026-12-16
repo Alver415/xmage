@@ -21,7 +21,6 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -107,7 +106,7 @@ class BenthicAnomalyEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                permanent = RandomUtil.randomFromCollection(permanents);
+                permanent = game.getRandom().randomFromCollection(permanents);
                 break;
             default:
                 FilterPermanent filter = new FilterPermanent("a creature to create a copy of");

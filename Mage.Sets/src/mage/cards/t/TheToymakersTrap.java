@@ -14,7 +14,6 @@ import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.common.TargetOpponent;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -79,7 +78,7 @@ class TheToymakersTrapEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                number = RandomUtil.randomFromCollection(choices);
+                number = game.getRandom().randomFromCollection(choices);
                 break;
             default:
                 Choice choice = new ChoiceImpl(true);

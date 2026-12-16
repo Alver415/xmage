@@ -60,7 +60,6 @@ import mage.target.*;
 import mage.target.common.*;
 import mage.util.CardUtil;
 import mage.util.MultiAmountMessage;
-import mage.util.RandomUtil;
 import mage.watchers.common.AttackedOrBlockedThisCombatWatcher;
 
 /**
@@ -3722,7 +3721,7 @@ public class TestPlayer implements Player {
         this.chooseStrictModeFailed("flip coin result", game, "Use setFlipCoinResult to set it up in unit tests");
 
         // implementation from PlayerImpl:
-        return RandomUtil.nextBoolean();
+        return game.getRandom().nextBoolean();
     }
 
     @Override
@@ -3743,7 +3742,7 @@ public class TestPlayer implements Player {
         this.chooseStrictModeFailed("die roll result", game, "Use setDieRollResult to set it up in unit tests");
 
         // implementation from PlayerImpl:
-        return RandomUtil.nextInt(sides) + 1;
+        return game.getRandom().nextInt(sides) + 1;
     }
 
     @Override

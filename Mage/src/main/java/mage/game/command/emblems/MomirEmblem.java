@@ -21,7 +21,6 @@ import mage.game.command.Emblem;
 import mage.game.permanent.token.Token;
 import mage.game.permanent.token.custom.CreatureToken;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 import mage.util.functions.CopyTokenFunction;
 
 import java.util.List;
@@ -89,7 +88,7 @@ class MomirEffect extends OneShotEffect {
         // search for a random non custom set creature
         Token token = null;
         while (!options.isEmpty()) {
-            int index = RandomUtil.nextInt(options.size());
+            int index = game.getRandom().nextInt(options.size());
             ExpansionSet expansionSet = Sets.findSet(options.get(index).getSetCode());
             if (expansionSet == null || !expansionSet.getSetType().isEternalLegal()) {
                 options.remove(index);

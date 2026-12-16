@@ -14,7 +14,6 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.*;
 
@@ -487,7 +486,7 @@ public abstract class TargetImpl implements Target {
 
                 // add valid random target one by one
                 while (!randomPossibleTargets.isEmpty()) {
-                    UUID possibleTarget = RandomUtil.randomFromCollection(randomPossibleTargets);
+                    UUID possibleTarget = game.getRandom().randomFromCollection(randomPossibleTargets);
                     if (this.canTarget(playerId, possibleTarget, source, game) && !this.contains(possibleTarget)) {
                         this.addTarget(possibleTarget, source, game);
                         randomPossibleTargets.remove(possibleTarget);

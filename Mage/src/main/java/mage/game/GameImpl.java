@@ -162,6 +162,7 @@ public abstract class GameImpl implements Game {
 
     private boolean scopeRelevant = false; // replacement effects: used to indicate that currently applied replacement effects have to check for scope relevance (614.12 13/01/18)
     private boolean saveGame = false; // replay code, not done
+    private long randomSeed; // start seed of state's GameRandom, see setRandomSeed
     private int priorityTime; // Match time limit (per player). Set at the start of the match and only goes down.
     private int bufferTime; // Buffer time before priority time starts going down. Buffer time is refreshed every time the timer starts.
     private final int startingLife;
@@ -192,6 +193,8 @@ public abstract class GameImpl implements Game {
         this.mulligan = mulligan;
         this.attackOption = attackOption;
         this.state = new GameState();
+        // still seeded from the global random, so RandomUtil.setSeed before game creation also fixes the game
+        setRandomSeed(RandomUtil.newGameSeed());
         this.startingLife = startingLife;
         this.startingHandSize = startingHandSize;
         this.executingRollback = false;
@@ -259,6 +262,7 @@ public abstract class GameImpl implements Game {
 
         this.scopeRelevant = game.scopeRelevant;
         this.saveGame = game.saveGame;
+        this.randomSeed = game.randomSeed;
         this.priorityTime = game.priorityTime;
         this.bufferTime = game.bufferTime;
         this.startingLife = game.startingLife;
@@ -1045,6 +1049,17 @@ public abstract class GameImpl implements Game {
     }
 
     @Override
+    public long getRandomSeed() {
+        return randomSeed;
+    }
+
+    @Override
+    public void setRandomSeed(long seed) {
+        this.randomSeed = seed;
+        state.getRandom().setSeed(seed);
+    }
+
+    @Override
     public int bookmarkState() {
         saveState(true);
         if (logger.isTraceEnabled()) {
@@ -1466,7 +1481,7 @@ public abstract class GameImpl implements Game {
 
         // 20180408 - 901.5
         if (gameOptions.planeChase) {
-            Plane plane = Plane.createRandomPlane();
+            Plane plane = Plane.createRandomPlane(getRandom());
             plane.setControllerId(startingPlayerId);
             addPlane(plane, startingPlayerId);
             state.setPlaneChase(this, gameOptions.planeChase);
@@ -1611,7 +1626,7 @@ public abstract class GameImpl implements Game {
         UUID[] players = getPlayers().keySet().toArray(new UUID[0]);
         UUID playerId;
         while (!hasEnded()) {
-            playerId = players[RandomUtil.nextInt(players.length)]; // test game
+            playerId = players[getRandom().nextInt(players.length)]; // test game
             Player player = getPlayer(playerId);
             if (player != null && player.canRespond()) {
                 informPlayers(state.getPlayer(playerId).getLogName() + " won the toss");
@@ -1711,7 +1726,7 @@ public abstract class GameImpl implements Game {
                 decidedBy = "random";
             }
         }
-        Player winner = candidates.isEmpty() ? null : candidates.get(RandomUtil.nextInt(candidates.size()));
+        Player winner = candidates.isEmpty() ? null : candidates.get(getRandom().nextInt(candidates.size()));
 
         // skip game events, e.g. replacement effects
         if (winner != null) {
@@ -3743,7 +3758,7 @@ public abstract class GameImpl implements Game {
             for (Player aplayer : state.getPlayers().values()) {
                 if (!aplayer.hasLeft() && !addedAgain) {
                     addedAgain = true;
-                    Plane plane = Plane.createRandomPlane();
+                    Plane plane = Plane.createRandomPlane(getRandom());
                     plane.setControllerId(aplayer.getId());
                     addPlane(plane, aplayer.getId());
                 }

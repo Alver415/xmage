@@ -21,7 +21,6 @@ import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetCardInYourGraveyard;
 import mage.target.common.TargetCreatureOrPlaneswalker;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -103,7 +102,7 @@ class InventiveIterationEffect extends OneShotEffect {
                 player.drawCards(1, source, game);
                 return true;
             case 1:
-                card = RandomUtil.randomFromCollection(
+                card = game.getRandom().randomFromCollection(
                         player.getGraveyard().getCards(StaticFilters.FILTER_CARD_ARTIFACT, game)
                 );
                 break;

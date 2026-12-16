@@ -19,7 +19,6 @@ import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.players.Player;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -77,7 +76,7 @@ class StormOfMemoriesEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        Card card = RandomUtil.randomFromCollection(player.getGraveyard().getCards(filter, game));
+        Card card = game.getRandom().randomFromCollection(player.getGraveyard().getCards(filter, game));
         if (card == null) {
             return false;
         }

@@ -23,7 +23,6 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.AbilityPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.util.RandomUtil;
 import mage.watchers.common.AttackedThisTurnWatcher;
 
 import java.util.Objects;
@@ -112,7 +111,7 @@ class MetzaliTowerOfTriumphDestroyEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Permanent permanent = RandomUtil.randomFromCollection(
+        Permanent permanent = game.getRandom().randomFromCollection(
                 game.getState()
                         .getWatcher(AttackedThisTurnWatcher.class)
                         .getAttackedThisTurnCreatures()

@@ -16,7 +16,6 @@ import mage.game.events.GameEvent;
 import mage.game.stack.StackObject;
 import mage.target.Target;
 import mage.target.targetpointer.FixedTarget;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -140,7 +139,7 @@ class GripOfChaosEffect extends OneShotEffect {
                 possibleTargets.remove(stackObject.getId());
             }
             if (!possibleTargets.isEmpty()) {
-                UUID newTargetId = RandomUtil.randomFromCollection(possibleTargets);
+                UUID newTargetId = game.getRandom().randomFromCollection(possibleTargets);
                 target.remove(oldTargetId);
                 target.add(newTargetId, game);
             }

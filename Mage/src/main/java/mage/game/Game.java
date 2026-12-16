@@ -38,6 +38,7 @@ import mage.players.Player;
 import mage.players.PlayerList;
 import mage.players.Players;
 import mage.util.Copyable;
+import mage.util.GameRandom;
 import mage.util.MessageToClient;
 import mage.util.MultiAmountMessage;
 import mage.util.functions.CopyApplier;
@@ -296,6 +297,26 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     Combat getCombat();
 
     GameState getState();
+
+    /**
+     * Rules-level random source: shuffles, coin flips, die rolls, "at random" choices.
+     * Never use it for AI decision making, see {@link GameRandom}.
+     */
+    default GameRandom getRandom() {
+        return getState().getRandom();
+    }
+
+    /**
+     * Seed the game's random source was started with: the same seed and the same player decisions
+     * play out the same game.
+     */
+    long getRandomSeed();
+
+    /**
+     * Restart the game's random source from the given seed. Only meaningful before the game starts
+     * (or in tests), otherwise it changes the outcome of everything random that follows.
+     */
+    void setRandomSeed(long seed);
 
     String getWinner();
 

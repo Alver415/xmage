@@ -6,7 +6,6 @@ import mage.abilities.Ability;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
-import mage.util.RandomUtil;
 import mage.util.ThreadLocalStringBuilder;
 
 import java.io.Serializable;
@@ -89,7 +88,7 @@ public class CardsImpl extends LinkedHashSet<UUID> implements Cards, Serializabl
                 .filter(Card.class::isInstance)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        return (Card) RandomUtil.randomFromCollection(cardsForRandomPick);
+        return (Card) game.getRandom().randomFromCollection(cardsForRandomPick);
     }
 
     @Override

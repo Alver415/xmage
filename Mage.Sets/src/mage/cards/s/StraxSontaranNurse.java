@@ -28,7 +28,6 @@ import mage.filter.predicate.permanent.ControllerIdPredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -94,7 +93,7 @@ class StraxSontaranNurseEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Player player = game.getPlayer(RandomUtil.randomFromCollection(
+        Player player = game.getPlayer(game.getRandom().randomFromCollection(
                 game.getState().getPlayersInRange(source.getControllerId(), game, true)
         ));
         if (player == null) {

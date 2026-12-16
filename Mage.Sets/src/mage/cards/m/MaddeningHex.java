@@ -18,7 +18,6 @@ import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.TargetPlayer;
 import mage.target.targetpointer.FixedTarget;
-import mage.util.RandomUtil;
 
 import java.util.Set;
 import java.util.UUID;
@@ -142,7 +141,7 @@ class MaddeningHexEffect extends OneShotEffect {
             player.removeAttachment(permanent, source, game);
         }
 
-        Player opponent = game.getPlayer(RandomUtil.randomFromCollection(opponents));
+        Player opponent = game.getPlayer(game.getRandom().randomFromCollection(opponents));
         if (opponent == null) {
             return true;
         }

@@ -7,6 +7,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
+ * JVM-wide random source for code outside of games (boosters, drafts, deck building, UI) and for AI decisions.
+ * <p>
+ * Rules code inside a game must use {@link mage.game.Game#getRandom()} instead, see {@link GameRandom}.
+ * <p>
  * Created by IGOUDT on 5-9-2016.
  */
 public final class RandomUtil {
@@ -14,6 +18,13 @@ public final class RandomUtil {
     private static final Random random = new Random(); // thread safe with seed support
 
     private RandomUtil() {
+    }
+
+    /**
+     * Start seed for a new game's {@link GameRandom}: the only place where a game's randomness comes from here.
+     */
+    public static long newGameSeed() {
+        return random.nextLong();
     }
 
     public static Random getRandom() {

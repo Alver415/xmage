@@ -20,12 +20,12 @@ import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.game.Game;
 import mage.game.events.ZoneChangeEvent;
-import mage.util.RandomUtil;
 import mage.util.SubTypes;
 
 import java.lang.reflect.Constructor;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 
 /**
@@ -317,8 +317,8 @@ public abstract class Plane extends CommandObjectImpl {
         return createPlane(planeType);
     }
 
-    public static Plane createRandomPlane() {
-        int pick = RandomUtil.nextInt(Planes.values().length);
+    public static Plane createRandomPlane(Random random) {
+        int pick = random.nextInt(Planes.values().length);
         Planes planeType = Planes.values()[pick];
         return createPlane(planeType);
     }

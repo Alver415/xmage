@@ -19,7 +19,6 @@ import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetPermanentSameController;
 import mage.target.targetpointer.FixedTarget;
-import mage.util.RandomUtil;
 
 import java.util.List;
 import java.util.Objects;
@@ -106,7 +105,7 @@ class TrialOfAgonyEffect extends OneShotEffect {
                 player.choose(outcome, target, source, game);
                 toDamage = game.getPermanent(target.getFirstTarget());
                 permanents.remove(toDamage);
-                cantBlock = RandomUtil.randomFromCollection(permanents);
+                cantBlock = game.getRandom().randomFromCollection(permanents);
         }
         if (toDamage != null) {
             toDamage.damage(5, source, game);

@@ -13,6 +13,7 @@ import mage.game.combat.CombatGroup;
 import mage.player.ai.MCTSPlayer.NextAction;
 import mage.players.Player;
 import mage.players.PlayerImpl;
+import mage.util.RandomUtil;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import org.apache.log4j.Logger;
@@ -306,14 +307,14 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
                 int handSize = newPlayer.getHand().size();
                 newPlayer.getLibrary().addAll(newPlayer.getHand().getCards(mcts), mcts);
                 newPlayer.getHand().clear();
-                newPlayer.getLibrary().shuffle();
+                newPlayer.getLibrary().shuffle(RandomUtil.getRandom());
                 for (int i = 0; i < handSize; i++) {
                     Card card = newPlayer.getLibrary().drawFromTop(mcts);
                     card.setZone(Zone.HAND, mcts);
                     newPlayer.getHand().add(card);
                 }
             } else {
-                newPlayer.getLibrary().shuffle();
+                newPlayer.getLibrary().shuffle(RandomUtil.getRandom());
             }
             mcts.getState().getPlayers().put(copyPlayer.getId(), newPlayer);
         }

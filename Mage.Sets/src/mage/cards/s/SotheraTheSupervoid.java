@@ -25,7 +25,6 @@ import mage.target.TargetPermanent;
 import mage.target.common.TargetCardInExile;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -154,7 +153,7 @@ class SotheraTheSupervoidReturnEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                card = RandomUtil.randomFromCollection(exileZone.getCards(StaticFilters.FILTER_CARD_CREATURE, game));
+                card = game.getRandom().randomFromCollection(exileZone.getCards(StaticFilters.FILTER_CARD_CREATURE, game));
                 break;
             default:
                 TargetCard target = new TargetCardInExile(StaticFilters.FILTER_CARD_CREATURE, exileZone.getId());

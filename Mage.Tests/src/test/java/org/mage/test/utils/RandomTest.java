@@ -17,6 +17,7 @@ import mage.game.TwoPlayerDuel;
 import mage.game.mulligan.MulliganType;
 import mage.player.human.HumanPlayer;
 import mage.players.Player;
+import mage.util.GameRandom;
 import mage.util.RandomUtil;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -95,9 +96,8 @@ public class RandomTest {
         List<Card> cards = Arrays.asList(islandWithHash(ownerId, 1), islandWithHash(ownerId, 0));
         game.loadCards(new LinkedHashSet<>(cards), ownerId);
 
-        RandomUtil.setSeed(123);
-        int index = RandomUtil.nextInt(cards.size());
-        RandomUtil.setSeed(123);
+        int index = new GameRandom(123).nextInt(cards.size());
+        game.setRandomSeed(123);
         Assert.assertSame(cards.get(index), new CardsImpl(cards).getRandom(game));
     }
 
@@ -195,7 +195,7 @@ public class RandomTest {
             for (int x = 0; x < weight; x++) {
                 for (int y = 0; y < height; y++) {
                     // shuffle, search card position and draw
-                    player.getLibrary().shuffle();
+                    player.getLibrary().shuffle(game.getRandom());
                     int cardPos = player.getLibrary().getCardPosition(cardId);
                     //image.setRGB(x, y, cardPos < halfIndex ? Color.white.getRGB() : Color.black.getRGB());
                     image.setRGB(x, y, new Color(colorMult * cardPos, colorMult * cardPos, colorMult * cardPos).getRGB());

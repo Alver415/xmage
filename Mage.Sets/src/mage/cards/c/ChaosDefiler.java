@@ -18,7 +18,6 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 
 import java.util.HashSet;
 import java.util.Objects;
@@ -101,7 +100,7 @@ class ChaosDefilerEffect extends OneShotEffect {
             permanents.add(game.getPermanent(target.getFirstTarget()));
         }
         permanents.removeIf(Objects::isNull);
-        Permanent permanent = RandomUtil.randomFromCollection(permanents);
+        Permanent permanent = game.getRandom().randomFromCollection(permanents);
         return permanent != null && permanent.destroy(source, game);
     }
 }

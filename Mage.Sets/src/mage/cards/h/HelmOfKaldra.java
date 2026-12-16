@@ -23,7 +23,6 @@ import mage.game.permanent.Permanent;
 import mage.game.permanent.token.KaldraToken;
 import mage.game.permanent.token.Token;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -114,7 +113,7 @@ class HelmOfKaldraEffect extends OneShotEffect {
             case 0:
                 return true;
             case 1:
-                permanent = RandomUtil.randomFromCollection(permanents);
+                permanent = game.getRandom().randomFromCollection(permanents);
                 break;
             default:
                 FilterPermanent filter = new FilterPermanent();

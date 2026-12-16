@@ -23,7 +23,6 @@ import mage.game.stack.Spell;
 import mage.game.stack.StackObject;
 import mage.players.Player;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 import mage.util.functions.StackObjectCopyApplier;
 
 import java.util.*;
@@ -119,7 +118,7 @@ class FrontlineHeroismEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                permanent = RandomUtil.randomFromCollection(permanents);
+                permanent = game.getRandom().randomFromCollection(permanents);
                 break;
             default:
                 FilterPermanent filter = new FilterPermanent("token to target with the copied spell");

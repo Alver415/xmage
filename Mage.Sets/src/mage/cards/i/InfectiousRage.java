@@ -19,7 +19,6 @@ import mage.players.Player;
 import mage.util.CardUtil;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCreaturePermanent;
-import mage.util.RandomUtil;
 
 import java.util.List;
 import java.util.UUID;
@@ -96,7 +95,7 @@ class InfectiousRageReattachEffect extends OneShotEffect {
             game.informPlayers("No valid creatures for " + auraCard.getLogName() + "to enchant.");
             return false;
         }
-        Permanent creature = RandomUtil.randomFromCollection(permanents);
+        Permanent creature = game.getRandom().randomFromCollection(permanents);
         if (creature == null) {
             return false;
         }

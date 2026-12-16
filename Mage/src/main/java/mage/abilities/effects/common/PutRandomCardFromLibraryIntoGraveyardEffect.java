@@ -8,7 +8,6 @@ import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
 import mage.players.Player;
-import mage.util.RandomUtil;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -51,7 +50,7 @@ public class PutRandomCardFromLibraryIntoGraveyardEffect extends OneShotEffect {
                 .filter(card -> filter.match(card, getId(), source, game))
                 .collect(Collectors.toSet());
 
-        Card card = RandomUtil.randomFromCollection(cards);
+        Card card = game.getRandom().randomFromCollection(cards);
         if (card == null) {
             return false;
         }

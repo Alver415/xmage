@@ -103,7 +103,7 @@ class ExposeTheCulpritEffect extends OneShotEffect {
                     }
             ).filter(Objects::nonNull).collect(Collectors.toList());
             if (controller.moveCards(new HashSet<>(cardsToCloak), Zone.EXILED, source, game)) {
-                Collections.shuffle(cardsToCloak);
+                Collections.shuffle(cardsToCloak, game.getRandom());
                 game.informPlayers(controller.getLogName() + " shuffles the face-down pile");
                 game.processAction();
                 ManifestEffect.doManifestCards(game, source, controller, new LinkedHashSet<>(cardsToCloak), true);

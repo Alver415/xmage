@@ -13,7 +13,6 @@ import mage.target.TargetCard;
 import mage.target.common.TargetCardInExile;
 import mage.target.common.TargetOpponent;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.Set;
 import java.util.UUID;
@@ -69,7 +68,7 @@ class PlarggAndNassariEffect extends OneShotEffect {
     private static Player getOpponent(Player controller, Ability source, Game game) {
         Set<UUID> opponents = game.getOpponents(controller.getId());
         if (opponents.size() < 2) {
-            return game.getPlayer(RandomUtil.randomFromCollection(opponents));
+            return game.getPlayer(game.getRandom().randomFromCollection(opponents));
         }
         TargetOpponent target = new TargetOpponent(true);
         controller.choose(Outcome.Neutral, target, source, game);

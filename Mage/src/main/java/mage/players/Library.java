@@ -4,7 +4,6 @@ import mage.cards.Card;
 import mage.constants.Zone;
 import mage.filter.FilterCard;
 import mage.game.Game;
-import mage.util.RandomUtil;
 
 import java.io.Serializable;
 import java.util.*;
@@ -34,10 +33,10 @@ public class Library implements Serializable {
     /**
      * Don't use this directly. Use <player.shuffleLibrary(game)> instead.
      */
-    public void shuffle() {
+    public void shuffle(Random random) {
         UUID[] shuffled = library.toArray(new UUID[0]);
         for (int n = shuffled.length - 1; n > 0; n--) {
-            int r = RandomUtil.nextInt(n + 1);
+            int r = random.nextInt(n + 1);
             UUID temp = shuffled[n];
             shuffled[n] = shuffled[r];
             shuffled[r] = temp;

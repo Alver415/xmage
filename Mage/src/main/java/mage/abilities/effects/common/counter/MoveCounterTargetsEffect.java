@@ -11,7 +11,6 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.targetpointer.EachTargetPointer;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -66,7 +65,7 @@ public class MoveCounterTargetsEffect extends OneShotEffect {
                 case 0:
                     return false;
                 case 1:
-                    typeToRemove = CounterType.findByName(RandomUtil.randomFromCollection(types));
+                    typeToRemove = CounterType.findByName(game.getRandom().randomFromCollection(types));
                     break;
                 default:
                     Player player = game.getPlayer(source.getControllerId());

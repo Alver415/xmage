@@ -22,7 +22,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.Target;
 import mage.target.TargetPermanent;
-import mage.util.RandomUtil;
 
 import java.util.*;
 
@@ -172,7 +171,7 @@ class CamouflageEffect extends ContinuousRuleModifyingEffectImpl {
                         if (available.isEmpty()) {
                             break;
                         }
-                        int randomAttacker = RandomUtil.nextInt(available.size());
+                        int randomAttacker = game.getRandom().nextInt(available.size());
                         Permanent attacker = available.get(randomAttacker);
                         if (attacker != null) {
                             available.remove(randomAttacker);

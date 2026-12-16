@@ -22,7 +22,6 @@ import mage.target.TargetImpl;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCardInLibrary;
 import mage.target.targetpointer.FixedTargets;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -159,7 +158,7 @@ class GilgameshMasterAtArmsAttachEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                return samurai.addAttachment(RandomUtil.randomFromCollection(permanents).getId(), source, game);
+                return samurai.addAttachment(game.getRandom().randomFromCollection(permanents).getId(), source, game);
             default:
                 break;
         }

@@ -25,7 +25,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCardInLibrary;
-import mage.util.RandomUtil;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -131,7 +130,7 @@ class TheCavesOfAndrozaniEffect extends OneShotEffect {
                 case 0:
                     continue;
                 case 1:
-                    counterType = CounterType.findByName(RandomUtil.randomFromCollection(counterTypes));
+                    counterType = CounterType.findByName(game.getRandom().randomFromCollection(counterTypes));
                     break;
                 default:
                     Choice choice = new ChoiceImpl(true);

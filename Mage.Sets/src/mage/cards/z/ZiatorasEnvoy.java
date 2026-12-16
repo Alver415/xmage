@@ -13,7 +13,6 @@ import mage.filter.predicate.mageobject.ManaValuePredicate;
 import mage.game.Game;
 import mage.players.Player;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.HashSet;
 import java.util.Iterator;
@@ -103,7 +102,7 @@ class ZiatorasEnvoyEffect extends OneShotEffect {
             )) {
                 switch (landSet.size()) {
                     case 1:
-                        land = RandomUtil.randomFromCollection(landSet);
+                        land = game.getRandom().randomFromCollection(landSet);
                         break;
                     case 2:
                         Iterator<Card> iterator = landSet.iterator();

@@ -34,6 +34,7 @@ import mage.players.Players;
 import mage.target.Target;
 import mage.util.CardUtil;
 import mage.util.Copyable;
+import mage.util.GameRandom;
 import mage.util.ThreadLocalStringBuilder;
 import mage.watchers.Watcher;
 import mage.watchers.Watchers;
@@ -120,7 +121,11 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     private int applyEffectsCounter; // Upcounting number of each applyEffects execution
 
+    // rules-level randomness, part of the state so copies and rollbacks keep games deterministic (see GameRandom)
+    private GameRandom random;
+
     public GameState() {
+        random = new GameRandom(0); // seeded by the owning game, see GameImpl.setRandomSeed
         players = new Players();
         playerList = new PlayerList();
         turn = new Turn();
@@ -186,6 +191,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.copiedCards.putAll(state.copiedCards);
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.applyEffectsCounter = state.applyEffectsCounter;
+        this.random = state.random.copy();
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay.addAll(state.commandersToStay);
@@ -292,6 +298,9 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.copiedCards = state.copiedCards;
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.applyEffectsCounter = state.applyEffectsCounter;
+        // copy: a turn rollback restores from a stored state and then re-saves it, so the generator must not be shared
+        // (undo restores it too, so cancelling an action can't be used to re-roll random results)
+        this.random = state.random.copy();
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay = state.commandersToStay;
@@ -316,6 +325,13 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     public void clearLeftPlayersGames() {
         leftPlayersGames.clear();
+    }
+
+    /**
+     * Rules-level random source of this game, see {@link GameRandom} for what may and may not use it.
+     */
+    public GameRandom getRandom() {
+        return random;
     }
 
     @Override

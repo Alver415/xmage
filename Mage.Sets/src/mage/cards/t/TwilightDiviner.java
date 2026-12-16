@@ -28,7 +28,6 @@ import mage.game.stack.Spell;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.target.targetpointer.FixedTargets;
-import mage.util.RandomUtil;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -157,7 +156,7 @@ class TwilightDivinerEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                permanent = RandomUtil.randomFromCollection(permanents);
+                permanent = game.getRandom().randomFromCollection(permanents);
                 break;
             default:
                 Player player = game.getPlayer(source.getControllerId());

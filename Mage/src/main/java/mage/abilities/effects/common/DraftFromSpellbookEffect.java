@@ -13,7 +13,6 @@ import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.players.Player;
-import mage.util.RandomUtil;
 
 import java.util.HashSet;
 import java.util.List;
@@ -50,7 +49,7 @@ public class DraftFromSpellbookEffect extends OneShotEffect {
         }
         Set<String> toSelect = new HashSet<>();
         while (toSelect.size() < 3) {
-            toSelect.add(RandomUtil.randomFromCollection(spellbook));
+            toSelect.add(game.getRandom().randomFromCollection(spellbook));
         }
         Choice choice = new ChoiceImpl(true, ChoiceHintType.CARD);
         choice.setMessage("Choose a card to draft");

@@ -265,7 +265,7 @@ public class MCTSNode {
                 int handSize = player.getHand().size();
                 player.getLibrary().addAll(player.getHand().getCards(game), game);
                 player.getHand().clear();
-                player.getLibrary().shuffle();
+                player.getLibrary().shuffle(RandomUtil.getRandom());
                 for (int i = 0; i < handSize; i++) {
                     Card card = player.getLibrary().drawFromTop(game);
                     card.setZone(Zone.HAND, game);
@@ -273,7 +273,7 @@ public class MCTSNode {
                 }
             }
             else {
-                player.getLibrary().shuffle();                
+                player.getLibrary().shuffle(RandomUtil.getRandom());                
             }
         }
     }

@@ -25,7 +25,6 @@ import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetControlledCreaturePermanent;
-import mage.util.RandomUtil;
 
 import java.util.List;
 import java.util.Objects;
@@ -106,7 +105,7 @@ class ZackFairEffect extends OneShotEffect {
             case 0:
                 return false;
             case 1:
-                equipment = RandomUtil.randomFromCollection(permanents);
+                equipment = game.getRandom().randomFromCollection(permanents);
                 break;
             default:
                 FilterPermanent filter = new FilterPermanent(
