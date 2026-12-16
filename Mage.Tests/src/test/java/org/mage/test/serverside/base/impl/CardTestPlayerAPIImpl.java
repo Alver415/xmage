@@ -39,6 +39,7 @@ import mage.utils.SystemUtil;
 import mage.view.GameView;
 import org.junit.Assert;
 import org.junit.Before;
+import org.mage.test.determinism.TwinGameCheck;
 import org.mage.test.player.PlayerAction;
 import org.mage.test.player.TestPlayer;
 import org.mage.test.serverside.base.CardTestAPI;
@@ -326,11 +327,16 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
         gameOptions.stopOnTurn = stopOnTurn;
         gameOptions.stopAtStep = stopAtStep;
         currentGame.setGameOptions(gameOptions);
+        TwinGameCheck twinGameCheck = TwinGameCheck.prepare(currentGame); // optional determinism check, see TwinGameCheck
         if (currentGame.isPaused()) {
             currentGame.resume();// needed if execute() is performed multiple times
         }
         currentGame.start(activePlayer.getId());
         currentGame.setGameStopped(true); // used for rollback handling
+        if (twinGameCheck != null) {
+            StackTraceElement caller = Thread.currentThread().getStackTrace()[2];
+            twinGameCheck.runTwinAndCompare(currentGame, activePlayer.getId(), getClass().getName() + "." + caller.getMethodName());
+        }
         long t2 = System.nanoTime();
         logger.debug("Winner: " + currentGame.getWinner());
         if (SHOW_EXECUTE_TIME_PER_TEST) {

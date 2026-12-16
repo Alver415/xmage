@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.EvasionAbility;
 import mage.abilities.MageSingleton;
@@ -15,7 +16,7 @@ import java.io.ObjectStreamException;
  */
 
 public class HorsemanshipAbility extends EvasionAbility implements MageSingleton {
-    private static final HorsemanshipAbility instance = new HorsemanshipAbility();
+    private static final HorsemanshipAbility instance = ObjectIds.createStatic(HorsemanshipAbility.class, HorsemanshipAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

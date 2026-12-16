@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class DeathtouchAbility extends StaticAbility implements MageSingleton {
     private static final DeathtouchAbility instance;
 
     static {
-        instance = new DeathtouchAbility();
+        instance = ObjectIds.createStatic(DeathtouchAbility.class, DeathtouchAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_DEATHTOUCH);
     }
 

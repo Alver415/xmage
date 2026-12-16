@@ -56,7 +56,7 @@ public final class TheRingEmblem extends Emblem {
     @Override
     public void setSourceObjectAndInitImage(MageObject sourceObject) {
         this.sourceObject = sourceObject;
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_THE_RING, null);
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_THE_RING, this.getId());
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());
             this.setUsesVariousArt(false);

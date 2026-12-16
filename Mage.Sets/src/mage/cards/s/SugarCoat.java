@@ -1,5 +1,6 @@
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import mage.ObjectColor;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
@@ -61,7 +62,7 @@ public final class SugarCoat extends CardImpl {
 // Based on MinimusContainmentEffect
 class SugarCoatEffect extends ContinuousEffectImpl {
 
-    private static final Ability ability = new FoodAbility();
+    private static final Ability ability = ObjectIds.createStatic("SugarCoat.ability", () -> new FoodAbility());
 
     SugarCoatEffect() {
         super(Duration.WhileOnBattlefield, Outcome.LoseAbility);

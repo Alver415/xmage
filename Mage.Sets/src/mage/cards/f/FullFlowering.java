@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
@@ -38,7 +39,7 @@ public final class FullFlowering extends CardImpl {
 
 class FullFloweringEffect extends OneShotEffect {
 
-    private static final Effect effect = new PopulateEffect();
+    private static final Effect effect = ObjectIds.createStatic("FullFlowering.effect", () -> new PopulateEffect());
 
     FullFloweringEffect() {
         super(Outcome.Benefit);

@@ -1,5 +1,6 @@
 package mage.cards.a;
 
+import mage.util.ObjectIds;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
@@ -116,7 +117,7 @@ class AstralDriftEffect extends OneShotEffect {
         if (permanent == null) {
             return true;
         }
-        UUID exileId = UUID.randomUUID();
+        UUID exileId = ObjectIds.newId();
         if (!controller.moveCardsToExile(permanent, source, game, true, exileId, sourceObject.getIdName())) {
             return true;
         }

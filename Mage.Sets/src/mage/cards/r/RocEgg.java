@@ -1,6 +1,7 @@
 
 package mage.cards.r;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.common.DiesSourceTriggeredAbility;
@@ -18,7 +19,7 @@ import mage.game.permanent.token.RocEggToken;
  */
 public final class RocEgg extends CardImpl {
 
-    private static RocEggToken rocEggToken = new RocEggToken();
+    private static RocEggToken rocEggToken = ObjectIds.createStatic("RocEgg.rocEggToken", () -> new RocEggToken());
 
     public RocEgg(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId, setInfo, new CardType[]{CardType.CREATURE}, "{2}{W}");

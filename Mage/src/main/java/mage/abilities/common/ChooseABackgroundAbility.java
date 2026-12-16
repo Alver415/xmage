@@ -1,5 +1,6 @@
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.effects.common.InfoEffect;
@@ -12,7 +13,7 @@ import java.io.ObjectStreamException;
  */
 public class ChooseABackgroundAbility extends StaticAbility implements MageSingleton {
 
-    private static final ChooseABackgroundAbility instance = new ChooseABackgroundAbility();
+    private static final ChooseABackgroundAbility instance = ObjectIds.createStatic(ChooseABackgroundAbility.class, ChooseABackgroundAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

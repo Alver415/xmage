@@ -1,5 +1,6 @@
 package mage.cards.v;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
@@ -107,7 +108,7 @@ class VraskaTheSilencerEffect extends OneShotEffect {
 class VraskaTheSilencerContinuousEffect extends ContinuousEffectImpl {
 
     private final MageObjectReference mor;
-    private static final Ability ability = new TreasureAbility(false);
+    private static final Ability ability = ObjectIds.createStatic("VraskaTheSilencer.ability", () -> new TreasureAbility(false));
 
     VraskaTheSilencerContinuousEffect(MageObjectReference mor) {
         super(Duration.WhileOnBattlefield, Outcome.Neutral);

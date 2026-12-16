@@ -10,25 +10,20 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Guard for deterministic games: rules code (cards and engine) must take randomness from
- * game.getRandom() (see mage.util.GameRandom), never from the JVM-wide RandomUtil or an unseeded source.
+ * Guard for deterministic games: rules code (cards and engine) must take
+ * - randomness from game.getRandom() (see mage.util.GameRandom), never from the JVM-wide RandomUtil or an unseeded source;
+ * - new object ids from ObjectIds.newId() (see mage.util.ObjectIds), never from UUID.randomUUID().
  * <p>
- * Code outside a game (boosters, drafts, tournaments, deck building) and AI decision making
- * legitimately use RandomUtil and are excluded below.
+ * Code outside a game (boosters, drafts, tournaments, deck building) and AI decision making are excluded below.
  */
 public class NoUnseededRandomInGameCodeTest {
-
-    private static final Pattern FORBIDDEN = Pattern.compile(
-            "RandomUtil\\.(nextInt|nextBoolean|nextDouble|randomFromCollection|getRandom)\\("
-                    + "|Collections\\.shuffle\\([^,()]+\\)" // shuffle without an explicit random source
-                    + "|new Random\\(|new SecureRandom\\(|Math\\.random\\(|ThreadLocalRandom\\."
-    );
 
     // rules code roots, relative to Mage.Tests
     private static final List<String> ROOTS = Arrays.asList(
@@ -36,14 +31,21 @@ public class NoUnseededRandomInGameCodeTest {
             "../Mage/src/main/java/mage/abilities",
             "../Mage/src/main/java/mage/cards",
             "../Mage/src/main/java/mage/choices",
+            "../Mage/src/main/java/mage/designations",
             "../Mage/src/main/java/mage/game",
             "../Mage/src/main/java/mage/players",
             "../Mage/src/main/java/mage/target"
     );
 
+    private static final Pattern UNSEEDED_RANDOM = Pattern.compile(
+            "RandomUtil\\.(nextInt|nextBoolean|nextDouble|randomFromCollection|getRandom)\\("
+                    + "|Collections\\.shuffle\\([^,()]+\\)" // shuffle without an explicit random source
+                    + "|new Random\\(|new SecureRandom\\(|Math\\.random\\(|ThreadLocalRandom\\."
+    );
+
     // outside of games, or AI-only: allowed to use RandomUtil (paths with forward slashes)
-    private static final List<String> EXCLUDED = Arrays.asList(
-            "Mage/src/main/java/mage/cards/repository/", // card/token database (token image picks are cosmetic)
+    private static final List<String> UNSEEDED_RANDOM_EXCLUDED = Arrays.asList(
+            "Mage/src/main/java/mage/cards/repository/", // card/token database (token images are picked from ids)
             "Mage/src/main/java/mage/cards/ExpansionSet.java", // boosters
             "Mage/src/main/java/mage/cards/Sets.java", // boosters
             "Mage/src/main/java/mage/game/draft/",
@@ -55,8 +57,50 @@ public class NoUnseededRandomInGameCodeTest {
             "Mage.Sets/src/mage/cards/m/MagesContest.java" // AI bid inside card code
     );
 
+    private static final Pattern RANDOM_ID = Pattern.compile("UUID\\.randomUUID\\(");
+
+    // ids of things that exist outside or before a game (paths with forward slashes)
+    private static final List<String> RANDOM_ID_EXCLUDED = Arrays.asList(
+            "Mage/src/main/java/mage/game/GameImpl.java", // the game's own id
+            "Mage/src/main/java/mage/game/Table.java",
+            "Mage/src/main/java/mage/game/Team.java",
+            "Mage/src/main/java/mage/game/draft/",
+            "Mage/src/main/java/mage/game/tournament/",
+            "Mage/src/main/java/mage/game/match/",
+            "Mage/src/main/java/mage/players/PlayerImpl.java" // players join tables before the game exists
+    );
+
     @Test
     public void test_RulesCodeUsesGameRandom() throws IOException {
+        assertNoMatches(UNSEEDED_RANDOM, UNSEEDED_RANDOM_EXCLUDED,
+                "Rules code must use game.getRandom() (deterministic, seeded per game), not unseeded random. "
+                        + "AI decisions and non-game code may use RandomUtil: add them to UNSEEDED_RANDOM_EXCLUDED with a reason.");
+    }
+
+    @Test
+    public void test_RulesCodeUsesDeterministicIds() throws IOException {
+        assertNoMatches(RANDOM_ID, RANDOM_ID_EXCLUDED,
+                "Rules code must create ids with ObjectIds.newId() (deterministic per game), not UUID.randomUUID(). "
+                        + "Constants shared by all games: ObjectIds.staticId or ObjectIds.createStatic. "
+                        + "Ids of things outside a game: add them to RANDOM_ID_EXCLUDED with a reason.");
+    }
+
+    // static fields holding objects with ids (filters have none): a class is initialized in whichever game uses it
+    // first, so a plain "new" there would take ids from that game's sequence
+    private static final Pattern STATIC_OBJECT_WITH_ID = Pattern.compile(
+            "^\\s+(private |protected |public )?static (final )?[A-Za-z<>?, ]+ \\w+ *= *new (?!Filter)\\w*"
+                    + "(Effect|Ability|Cost|Costs|CostsImpl|Token|Emblem|Mode|Modes|Card)(<[^>]*>)?\\("
+    );
+
+    @Test
+    public void test_StaticObjectsUseCreateStatic() throws IOException {
+        assertNoMatches(STATIC_OBJECT_WITH_ID, Collections.emptyList(),
+                "Static fields with abilities, effects, costs or tokens must be created with "
+                        + "ObjectIds.createStatic(\"Owner.field\", () -> new ...): class loading happens in whichever "
+                        + "game comes first, and must not take ids from that game.");
+    }
+
+    private static void assertNoMatches(Pattern forbidden, List<String> excluded, String message) throws IOException {
         List<String> violations = new ArrayList<>();
         int scannedFiles = 0;
         for (String root : ROOTS) {
@@ -68,7 +112,7 @@ public class NoUnseededRandomInGameCodeTest {
             }
             for (Path file : files) {
                 String unixPath = file.toString().replace('\\', '/');
-                if (EXCLUDED.stream().anyMatch(unixPath::contains)) {
+                if (excluded.stream().anyMatch(unixPath::contains)) {
                     continue;
                 }
                 scannedFiles++;
@@ -79,7 +123,7 @@ public class NoUnseededRandomInGameCodeTest {
                     if (code.startsWith("//") || code.startsWith("*")) {
                         continue;
                     }
-                    if (FORBIDDEN.matcher(line).find()) {
+                    if (forbidden.matcher(line).find()) {
                         violations.add(unixPath.replace("../", "") + ":" + (i + 1) + ": " + code);
                     }
                 }
@@ -87,9 +131,7 @@ public class NoUnseededRandomInGameCodeTest {
         }
         Assert.assertTrue("scanned too few files, wrong roots? " + scannedFiles, scannedFiles > 1000);
         if (!violations.isEmpty()) {
-            Assert.fail("Rules code must use game.getRandom() (deterministic, seeded per game), not unseeded random. "
-                    + "AI decisions and non-game code may use RandomUtil: add them to EXCLUDED with a reason.\n"
-                    + String.join("\n", violations));
+            Assert.fail(message + "\n" + String.join("\n", violations));
         }
     }
 }

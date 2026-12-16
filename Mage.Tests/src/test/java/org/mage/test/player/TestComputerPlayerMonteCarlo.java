@@ -28,6 +28,16 @@ public final class TestComputerPlayerMonteCarlo extends ComputerPlayerMCTS {
         super(name, range, skill);
     }
 
+    // game copies must keep the test overrides; the link is set by the copied TestPlayer
+    private TestComputerPlayerMonteCarlo(final TestComputerPlayerMonteCarlo player) {
+        super(player);
+    }
+
+    @Override
+    public TestComputerPlayerMonteCarlo copy() {
+        return new TestComputerPlayerMonteCarlo(this);
+    }
+
     public void setTestPlayerLink(TestPlayer testPlayerLink) {
         this.testPlayerLink = testPlayerLink;
     }

@@ -1,5 +1,6 @@
 package mage.cards.d;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
@@ -39,7 +40,7 @@ public final class DidntSayPlease extends CardImpl {
 
 class DidntSayPleaseEffect extends OneShotEffect {
 
-    private static final Effect effect = new CounterTargetEffect();
+    private static final Effect effect = ObjectIds.createStatic("DidntSayPlease.effect", () -> new CounterTargetEffect());
 
     DidntSayPleaseEffect() {
         super(Outcome.Benefit);

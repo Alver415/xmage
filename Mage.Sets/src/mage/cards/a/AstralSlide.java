@@ -1,5 +1,6 @@
 package mage.cards.a;
 
+import mage.util.ObjectIds;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.common.CycleAllTriggeredAbility;
@@ -61,7 +62,7 @@ class AstralSlideEffect extends OneShotEffect {
         if (controller != null && sourceObject != null) {
             Permanent permanent = game.getPermanent(getTargetPointer().getFirst(game, source));
             if (permanent != null) {
-                UUID exileId = UUID.randomUUID();
+                UUID exileId = ObjectIds.newId();
                 if (controller.moveCardsToExile(permanent, source, game, true, exileId, sourceObject.getIdName())) {
                     //create delayed triggered ability
                     Effect effect = new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false);

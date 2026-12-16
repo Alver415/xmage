@@ -1,5 +1,6 @@
 package mage.abilities;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageObject;
 import mage.Mana;
@@ -100,7 +101,7 @@ public abstract class AbilityImpl implements Ability {
     private Map<String, Object> costsTagMap = null;
 
     protected AbilityImpl(AbilityType abilityType, Zone zone) {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.originalId = id;
         this.abilityType = abilityType;
         this.zone = zone;
@@ -153,12 +154,29 @@ public abstract class AbilityImpl implements Ability {
         return id;
     }
 
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash (see MageObjectImpl.hashCode): iteration order of hash sets
+     * and maps with abilities must be the same when a game is replayed. Equals is still identity.
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID abilityId = getId();
+            int hash = abilityId == null ? 0 : abilityId.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
+    }
+
     @Override
     public void newId() {
         if (this instanceof MageSingleton) {
             return;
         }
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         getEffects().newId();
 
         for (Ability sub : getSubAbilities()) {
@@ -171,7 +189,7 @@ public abstract class AbilityImpl implements Ability {
         if (this instanceof MageSingleton) {
             return;
         }
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.originalId = id;
         getEffects().newId();
     }

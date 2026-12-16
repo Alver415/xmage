@@ -1,5 +1,6 @@
 package mage.game.stack;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageInt;
 import mage.MageObject;
@@ -43,8 +44,8 @@ public class StackAbility extends StackObjectImpl implements Ability {
 
     private static final List<CardType> emptyCardType = Collections.unmodifiableList(new ArrayList<>());
     private static final List<String> emptyString = Collections.unmodifiableList(new ArrayList<>());
-    private static final ManaCosts<ManaCost> emptyCost = new ManaCostsImpl<>();
-    private static final Costs<Cost> emptyCosts = new CostsImpl<>();
+    private static final ManaCosts<ManaCost> emptyCost = ObjectIds.createStatic("StackAbility.emptyCost", () -> new ManaCostsImpl<>());
+    private static final Costs<Cost> emptyCosts = ObjectIds.createStatic("StackAbility.emptyCosts", () -> new CostsImpl<>());
     private static final Abilities<Ability> emptyAbilites = new AbilitiesImpl<>();
 
     private final Ability ability;

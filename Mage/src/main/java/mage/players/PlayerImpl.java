@@ -67,6 +67,7 @@ import mage.target.common.TargetControlledCreaturePermanent;
 import mage.target.common.TargetDiscard;
 import mage.util.CardUtil;
 import mage.util.GameLog;
+import mage.util.ObjectIds;
 
 /**
  * Server: basic player implementation, shared for human and AI
@@ -3650,6 +3651,13 @@ public abstract class PlayerImpl implements Player, Serializable {
      */
     @Override
     public ManaOptions getManaAvailable(Game originalGame) {
+        // works on a simulation copy, objects made here never enter the game: keep them off the game's ids
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return getManaAvailableInner(originalGame);
+        }
+    }
+
+    private ManaOptions getManaAvailableInner(Game originalGame) {
         // workaround to fix a triggers list modification bug (game must be immutable on playable calculations)
         Game game = originalGame.createSimulationForPlayableCalc();
 
@@ -4382,6 +4390,13 @@ public abstract class PlayerImpl implements Player, Serializable {
      * @return
      */
     public List<ActivatedAbility> getPlayable(Game originalGame, boolean hidden, Zone fromZone, boolean hideDuplicatedAbilities) {
+        // works on a simulation copy and runs for the UI too (not while replaying): keep it off the game's ids
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return getPlayableInner(originalGame, hidden, fromZone, hideDuplicatedAbilities);
+        }
+    }
+
+    private List<ActivatedAbility> getPlayableInner(Game originalGame, boolean hidden, Zone fromZone, boolean hideDuplicatedAbilities) {
         List<ActivatedAbility> playable = new ArrayList<>();
         if (shouldSkipGettingPlayable(originalGame)) {
             return playable;

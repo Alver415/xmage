@@ -2,6 +2,7 @@
 
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.constants.Zone;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -19,7 +20,7 @@ public class ShroudAbility extends StaticAbility implements MageSingleton {
     private static final ShroudAbility instance;
 
     static {
-        instance = new ShroudAbility();
+        instance = ObjectIds.createStatic(ShroudAbility.class, ShroudAbility::new);
         instance.addIcon(
                 new CardIconImpl(CardIconType.ABILITY_HEXPROOF, "Shroud"));
     }

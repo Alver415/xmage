@@ -362,13 +362,15 @@ public enum TokenRepository {
     }
 
     /**
-     * Try to find random image info by related set code
+     * Try to find image info by related set code
      *
      * @param possibleList     all possible tokens e.g. by clas name
      * @param preferredSetCode primary set code for possible image (if not found then will use any set)
+     * @param imageFromId      object's id to choose between images (stable for the object, and the same on
+     *                         replays of a game), or null for a random image
      * @return
      */
-    private TokenInfo findPreferredTokenInfo(List<TokenInfo> possibleList, String preferredSetCode) {
+    private TokenInfo findPreferredTokenInfo(List<TokenInfo> possibleList, String preferredSetCode, UUID imageFromId) {
         // search by set code
         List<TokenInfo> needList = possibleList.stream()
                 .filter(info -> info.getSetCode().equals(preferredSetCode))
@@ -380,22 +382,35 @@ public enum TokenRepository {
         }
 
         // also will return diff image number for tokens
-        if (needList.size() > 0) {
-            return RandomUtil.randomFromCollection(needList);
-        } else {
+        if (needList.isEmpty()) {
             return null;
         }
+        return pickImage(needList, imageFromId);
     }
 
     /**
-     * Try to find random image info by related set code
+     * Same image for the same object id (no global random: it can't change between view updates or replays)
+     */
+    private static TokenInfo pickImage(List<TokenInfo> needList, UUID imageFromId) {
+        if (needList.size() == 1) {
+            return needList.get(0);
+        }
+        if (imageFromId == null) {
+            return RandomUtil.randomFromCollection(needList);
+        }
+        return needList.get(new Random(imageFromId.getLeastSignificantBits()).nextInt(needList.size()));
+    }
+
+    /**
+     * Try to find image info by related set code
      *
      * @param className        full class name of the token or other object
      * @param preferredSetCode primary set code for possible image (if not found then will use any set)
+     * @param imageFromId      object's id to choose between the set's images, or null for a random image
      * @return
      */
-    public TokenInfo findPreferredTokenInfoForClass(String className, String preferredSetCode) {
-        return findPreferredTokenInfo(TokenRepository.instance.getByClassName(className), preferredSetCode);
+    public TokenInfo findPreferredTokenInfoForClass(String className, String preferredSetCode, UUID imageFromId) {
+        return findPreferredTokenInfo(TokenRepository.instance.getByClassName(className), preferredSetCode, imageFromId);
     }
 
     /**
@@ -413,17 +428,8 @@ public enum TokenRepository {
         if (needList.isEmpty()) {
             return null;
         }
-        if (needList.size() == 1) {
-            return needList.get(0);
-        }
 
-        // workaround to find stable image from object's id (need for face down image generation)
-        if (randomFromId == null) {
-            return RandomUtil.randomFromCollection(needList);
-        } else {
-            // warning, do not use global random here (it can break it with same seed)
-            int itemIndex = new Random(randomFromId.getLeastSignificantBits()).nextInt(needList.size());
-            return needList.get(itemIndex);
-        }
+        // stable image from object's id (need for face down image generation)
+        return pickImage(needList, randomFromId);
     }
 }

@@ -53,6 +53,9 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
     public ComputerPlayerMCTS(final ComputerPlayerMCTS player) {
         super(player);
+        // settings must survive game copies (rollbacks), else the copied AI has no time to think
+        this.maxThinkTime = player.maxThinkTime;
+        this.poolSize = player.poolSize;
     }
 
     @Override

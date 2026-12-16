@@ -25,6 +25,7 @@ import mage.game.stack.StackObject;
 import mage.players.PlayableObjectsList;
 import mage.players.Player;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 import org.apache.log4j.Logger;
 
 import java.io.Serializable;
@@ -86,152 +87,156 @@ public class GameView implements Serializable {
         // );
         CREATED_COUNT.incrementAndGet();
 
-        Player createdForPlayer = null;
-        this.priorityTime = game.getPriorityTime();
-        this.bufferTime = game.getBufferTime();
+        // views are not part of the rules and are not built while replaying: keep them off the game's ids (see ObjectIds)
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
 
-        for (Player player : state.getPlayers().values()) {
-            PlayerView playerView = new PlayerView(player, state, game, createdForPlayerId, watcherUserId);
-            players.add(playerView);
-            if (player.getId().equals(createdForPlayerId)) {
-                createdForPlayer = player;
-                this.myPlayerId = player.getId();
-                this.myHand.putAll(new CardsView(game, player.getHand().getCards(game), createdForPlayerId));
-                state.getHelperEmblems().stream()
-                        .filter(emblem -> emblem.isControlledBy(player.getId()))
-                        .forEach(emblem -> {
-                            this.myHelperEmblems.put(emblem.getId(), new CardView(new EmblemView(emblem, game)));
-                        });
-            }
-        }
-        for (StackObject stackObject : state.getStack()) {
-            if (stackObject instanceof Spell) {
-                // Spell
-                Spell spell = (Spell) stackObject;
-                CardView spellView = new CardView(spell, game, CardUtil.canShowAsControlled(spell, createdForPlayerId));
-                spellView.paid = spell.getSpellAbility().getManaCostsToPay().isPaid();
-                stack.put(spell.getId(), spellView);
-            } else if (stackObject instanceof StackAbility) {
-                // Stack Ability
-                MageObject object = game.getObject(stackObject.getSourceId());
-                Card card = game.getCard(stackObject.getSourceId());
-                if (card == null && (object instanceof PermanentCard)) {
-                    card = ((PermanentCard) object).getCard();
+            Player createdForPlayer = null;
+            this.priorityTime = game.getPriorityTime();
+            this.bufferTime = game.getBufferTime();
+
+            for (Player player : state.getPlayers().values()) {
+                PlayerView playerView = new PlayerView(player, state, game, createdForPlayerId, watcherUserId);
+                players.add(playerView);
+                if (player.getId().equals(createdForPlayerId)) {
+                    createdForPlayer = player;
+                    this.myPlayerId = player.getId();
+                    this.myHand.putAll(new CardsView(game, player.getHand().getCards(game), createdForPlayerId));
+                    state.getHelperEmblems().stream()
+                            .filter(emblem -> emblem.isControlledBy(player.getId()))
+                            .forEach(emblem -> {
+                                this.myHelperEmblems.put(emblem.getId(), new CardView(new EmblemView(emblem, game)));
+                            });
                 }
-                if (card != null) {
-                    if (object != null) {
-                        if (object instanceof Permanent) {
-                            boolean controlled = ((Permanent) object).getControllerId().equals(createdForPlayerId);
-                            stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, new CardView(((Permanent) object), game, controlled, false)));
+            }
+            for (StackObject stackObject : state.getStack()) {
+                if (stackObject instanceof Spell) {
+                    // Spell
+                    Spell spell = (Spell) stackObject;
+                    CardView spellView = new CardView(spell, game, CardUtil.canShowAsControlled(spell, createdForPlayerId));
+                    spellView.paid = spell.getSpellAbility().getManaCostsToPay().isPaid();
+                    stack.put(spell.getId(), spellView);
+                } else if (stackObject instanceof StackAbility) {
+                    // Stack Ability
+                    MageObject object = game.getObject(stackObject.getSourceId());
+                    Card card = game.getCard(stackObject.getSourceId());
+                    if (card == null && (object instanceof PermanentCard)) {
+                        card = ((PermanentCard) object).getCard();
+                    }
+                    if (card != null) {
+                        if (object != null) {
+                            if (object instanceof Permanent) {
+                                boolean controlled = ((Permanent) object).getControllerId().equals(createdForPlayerId);
+                                stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, new CardView(((Permanent) object), game, controlled, false)));
+                            } else {
+                                stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, card.getName(), card, new CardView(card, game, false, false)));
+                            }
                         } else {
-                            stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, card.getName(), card, new CardView(card, game, false, false)));
+                            stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, "", card, new CardView(card, game)));
                         }
-                    } else {
-                        stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, "", card, new CardView(card, game)));
-                    }
-                    if (card.isTransformable()) {
-                        updateLatestCardView(game, card, stackObject.getId());
-                    }
-                    checkPaid(stackObject.getId(), (StackAbility) stackObject);
-                } else if (object != null) {
-                    if (object instanceof PermanentToken) {
-                        PermanentToken token = (PermanentToken) object;
-                        stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, token.getName(), token, new CardView(token, game)));
+                        if (card.isTransformable()) {
+                            updateLatestCardView(game, card, stackObject.getId());
+                        }
                         checkPaid(stackObject.getId(), (StackAbility) stackObject);
-                    } else if (object instanceof Emblem) {
-                        CardView cardView = new CardView(new EmblemView((Emblem) object, game));
-                        // Card sourceCard = (Card) ((Emblem) object).getSourceObject();
-                        stackObject.setName(object.getName());
-                        // ((StackAbility) stackObject).setExpansionSetCode(sourceCard.getExpansionSetCode());
-                        stack.put(stackObject.getId(),
-                                new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
-                        checkPaid(stackObject.getId(), ((StackAbility) stackObject));
-                    } else if (object instanceof Dungeon) {
-                        CardView cardView = new CardView(new DungeonView((Dungeon) object));
-                        stackObject.setName(object.getName());
-                        stack.put(stackObject.getId(),
-                                new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
-                        checkPaid(stackObject.getId(), ((StackAbility) stackObject));
-                    } else if (object instanceof Plane) {
-                        CardView cardView = new CardView(new PlaneView((Plane) object, game));
-                        stackObject.setName(object.getName());
-                        stack.put(stackObject.getId(),
-                                new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
-                        checkPaid(stackObject.getId(), ((StackAbility) stackObject));
-                    } else if (object instanceof Designation) {
-                        Designation designation = (Designation) game.getObject(object.getId());
-                        if (designation != null) {
-                            stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, designation.getName(), designation, new CardView(designation, (StackAbility) stackObject)));
+                    } else if (object != null) {
+                        if (object instanceof PermanentToken) {
+                            PermanentToken token = (PermanentToken) object;
+                            stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, token.getName(), token, new CardView(token, game)));
+                            checkPaid(stackObject.getId(), (StackAbility) stackObject);
+                        } else if (object instanceof Emblem) {
+                            CardView cardView = new CardView(new EmblemView((Emblem) object, game));
+                            // Card sourceCard = (Card) ((Emblem) object).getSourceObject();
+                            stackObject.setName(object.getName());
+                            // ((StackAbility) stackObject).setExpansionSetCode(sourceCard.getExpansionSetCode());
+                            stack.put(stackObject.getId(),
+                                    new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
+                            checkPaid(stackObject.getId(), ((StackAbility) stackObject));
+                        } else if (object instanceof Dungeon) {
+                            CardView cardView = new CardView(new DungeonView((Dungeon) object));
+                            stackObject.setName(object.getName());
+                            stack.put(stackObject.getId(),
+                                    new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
+                            checkPaid(stackObject.getId(), ((StackAbility) stackObject));
+                        } else if (object instanceof Plane) {
+                            CardView cardView = new CardView(new PlaneView((Plane) object, game));
+                            stackObject.setName(object.getName());
+                            stack.put(stackObject.getId(),
+                                    new StackAbilityView(game, (StackAbility) stackObject, object.getName(), object, cardView));
+                            checkPaid(stackObject.getId(), ((StackAbility) stackObject));
+                        } else if (object instanceof Designation) {
+                            Designation designation = (Designation) game.getObject(object.getId());
+                            if (designation != null) {
+                                stack.put(stackObject.getId(), new StackAbilityView(game, (StackAbility) stackObject, designation.getName(), designation, new CardView(designation, (StackAbility) stackObject)));
+                            } else {
+                                throw new IllegalArgumentException("Designation object not found: " + object + " - " + object.getClass().toString());
+                            }
+                        } else if (object instanceof StackAbility) {
+                            // the view must not change the game: this used to call newId() on the source ability,
+                            // re-identifying a live game object on every view refresh
+                            stack.put(stackObject.getId(), new CardView(stackObject, game));
+                            checkPaid(stackObject.getId(), ((StackAbility) stackObject));
                         } else {
-                            throw new IllegalArgumentException("Designation object not found: " + object + " - " + object.getClass().toString());
+                            throw new IllegalArgumentException("Object can't be cast to StackAbility: " + object + " - " + object.getClass().toString());
                         }
-                    } else if (object instanceof StackAbility) {
-                        StackAbility stackAbility = ((StackAbility) object);
-                        stackAbility.newId();
-                        stack.put(stackObject.getId(), new CardView(stackObject, game));
-                        checkPaid(stackObject.getId(), ((StackAbility) stackObject));
                     } else {
-                        throw new IllegalArgumentException("Object can't be cast to StackAbility: " + object + " - " + object.getClass().toString());
+                        // can happen if a player times out while ability is on the stack
+                        LOGGER.debug("Stack Object for stack ability not found: " + stackObject.getStackAbility().getRule());
                     }
-                } else {
-                    // can happen if a player times out while ability is on the stack
-                    LOGGER.debug("Stack Object for stack ability not found: " + stackObject.getStackAbility().getRule());
+                } else if (stackObject != null) {
+                    throw new IllegalArgumentException("Unknown type of StackObject: " + stackObject + " - " + stackObject.getClass().toString());
                 }
-            } else if (stackObject != null) {
-                throw new IllegalArgumentException("Unknown type of StackObject: " + stackObject + " - " + stackObject.getClass().toString());
             }
-        }
 
-        for (ExileZone exileZone : state.getExile().getExileZones()) {
-            exiles.add(new ExileView(exileZone, game, createdForPlayerId));
-        }
-        for (String name : state.getRevealed().keySet()) {
-            revealed.add(new RevealedView(name, state.getRevealed().get(name), game));
-        }
-        if (this.myPlayerId != null) {
-            for (String name : state.getLookedAt(this.myPlayerId).keySet()){
-                lookedAt.add(new LookedAtView(name, state.getLookedAt(this.myPlayerId).get(name), game));
+            for (ExileZone exileZone : state.getExile().getExileZones()) {
+                exiles.add(new ExileView(exileZone, game, createdForPlayerId));
             }
-        }
-        for (String name : state.getCompanion().keySet()) {
-            // Only show the companion window when the companion is still outside the game.
-            if (state.getCompanion().get(name).stream().anyMatch(cardId -> state.getZone(cardId) == Zone.OUTSIDE)) {
-                companion.add(new RevealedView(name, state.getCompanion().get(name), game));
+            for (String name : state.getRevealed().keySet()) {
+                revealed.add(new RevealedView(name, state.getRevealed().get(name), game));
             }
-        }
-        this.phase = state.getTurnPhaseType();
-        this.step = state.getTurnStepType();
-        this.turn = state.getTurnNum();
-        this.activePlayerId = state.getActivePlayerId();
-        if (state.getActivePlayerId() != null) {
-            this.activePlayerName = state.getPlayer(state.getActivePlayerId()).getName();
-        } else {
-            this.activePlayerName = "";
-        }
-        Player priorityPlayer = null;
-        if (state.getPriorityPlayerId() != null) {
-            priorityPlayer = state.getPlayer(state.getPriorityPlayerId());
-            this.priorityPlayerName = priorityPlayer != null ? priorityPlayer.getName() : "";
-        } else {
-            this.priorityPlayerName = "";
-        }
-        for (CombatGroup combatGroup : state.getCombat().getGroups()) {
-            combat.add(new CombatGroupView(combatGroup, game));
-        }
-        if (this.myPlayerId != null) { // no watcher
-            // has only to be set for active player with priority (e.g. pay mana by delve or Quenchable Fire special action)
-            if (priorityPlayer != null && createdForPlayer != null && createdForPlayer.isGameUnderControl()
-                    && (createdForPlayerId.equals(priorityPlayer.getId()) // player controls the turn
-                    || createdForPlayer.getPlayersUnderYourControl().contains(priorityPlayer.getId()))) { // player controls active players turn
-                this.special = !state.getSpecialActions().getControlledBy(priorityPlayer.getId(), priorityPlayer.isInPayManaMode()).isEmpty();
+            if (this.myPlayerId != null) {
+                for (String name : state.getLookedAt(this.myPlayerId).keySet()){
+                    lookedAt.add(new LookedAtView(name, state.getLookedAt(this.myPlayerId).get(name), game));
+                }
             }
-        } else {
-            this.special = false;
+            for (String name : state.getCompanion().keySet()) {
+                // Only show the companion window when the companion is still outside the game.
+                if (state.getCompanion().get(name).stream().anyMatch(cardId -> state.getZone(cardId) == Zone.OUTSIDE)) {
+                    companion.add(new RevealedView(name, state.getCompanion().get(name), game));
+                }
+            }
+            this.phase = state.getTurnPhaseType();
+            this.step = state.getTurnStepType();
+            this.turn = state.getTurnNum();
+            this.activePlayerId = state.getActivePlayerId();
+            if (state.getActivePlayerId() != null) {
+                this.activePlayerName = state.getPlayer(state.getActivePlayerId()).getName();
+            } else {
+                this.activePlayerName = "";
+            }
+            Player priorityPlayer = null;
+            if (state.getPriorityPlayerId() != null) {
+                priorityPlayer = state.getPlayer(state.getPriorityPlayerId());
+                this.priorityPlayerName = priorityPlayer != null ? priorityPlayer.getName() : "";
+            } else {
+                this.priorityPlayerName = "";
+            }
+            for (CombatGroup combatGroup : state.getCombat().getGroups()) {
+                combat.add(new CombatGroupView(combatGroup, game));
+            }
+            if (this.myPlayerId != null) { // no watcher
+                // has only to be set for active player with priority (e.g. pay mana by delve or Quenchable Fire special action)
+                if (priorityPlayer != null && createdForPlayer != null && createdForPlayer.isGameUnderControl()
+                        && (createdForPlayerId.equals(priorityPlayer.getId()) // player controls the turn
+                        || createdForPlayer.getPlayersUnderYourControl().contains(priorityPlayer.getId()))) { // player controls active players turn
+                    this.special = !state.getSpecialActions().getControlledBy(priorityPlayer.getId(), priorityPlayer.isInPayManaMode()).isEmpty();
+                }
+            } else {
+                this.special = false;
+            }
+            this.rollbackTurnsAllowed = game.getOptions().rollbackTurnsAllowed;
+            this.totalErrorsCount = game.getTotalErrorsCount();
+            this.totalEffectsCount = game.getTotalEffectsCount();
+            this.gameCycle = game.getState().getApplyEffectsCounter();
         }
-        this.rollbackTurnsAllowed = game.getOptions().rollbackTurnsAllowed;
-        this.totalErrorsCount = game.getTotalErrorsCount();
-        this.totalEffectsCount = game.getTotalEffectsCount();
-        this.gameCycle = game.getState().getApplyEffectsCounter();
     }
 
     private void checkPaid(UUID uuid, StackAbility stackAbility) {

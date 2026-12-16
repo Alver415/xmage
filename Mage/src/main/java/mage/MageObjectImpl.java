@@ -1,5 +1,6 @@
 package mage;
 
+import mage.util.ObjectIds;
 import mage.abilities.Abilities;
 import mage.abilities.AbilitiesImpl;
 import mage.abilities.Ability;
@@ -55,7 +56,7 @@ public abstract class MageObjectImpl implements MageObject {
     protected MageObject copyFrom; // copied card INFO (used to call original adjusters)
 
     public MageObjectImpl() {
-        this(UUID.randomUUID());
+        this(ObjectIds.newId());
     }
 
     public MageObjectImpl(UUID id) {
@@ -97,6 +98,24 @@ public abstract class MageObjectImpl implements MageObject {
     @Override
     public UUID getId() {
         return objectId;
+    }
+
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash, which differs on every run: game code keeps objects in hash
+     * sets and maps and acts in their iteration order, so that order must be the same when a game is replayed.
+     * Taken from the id on first use and kept, so it can't change while the object is in a set (equals is still identity).
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID id = getId();
+            int hash = id == null ? 0 : id.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
     }
 
     @Override

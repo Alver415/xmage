@@ -1,5 +1,6 @@
 package mage.cards.p;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.EntersBattlefieldAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -52,8 +53,8 @@ public final class PendantOfProsperity extends CardImpl {
 
 class PendantOfProsperityEffect extends OneShotEffect {
 
-    private static final Effect effect1 = new DrawCardSourceControllerEffect(1);
-    private static final Effect effect2 = new PutCardFromHandOntoBattlefieldEffect(StaticFilters.FILTER_CARD_LAND_A);
+    private static final Effect effect1 = ObjectIds.createStatic("PendantOfProsperity.effect1", () -> new DrawCardSourceControllerEffect(1));
+    private static final Effect effect2 = ObjectIds.createStatic("PendantOfProsperity.effect2", () -> new PutCardFromHandOntoBattlefieldEffect(StaticFilters.FILTER_CARD_LAND_A));
 
     PendantOfProsperityEffect() {
         super(Outcome.Benefit);

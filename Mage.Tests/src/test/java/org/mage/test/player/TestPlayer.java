@@ -153,6 +153,14 @@ public class TestPlayer implements Player {
         this.aliases.putAll(testPlayer.aliases);
         this.modes.addAll(testPlayer.modes);
         this.computerPlayer = testPlayer.computerPlayer.copy();
+        // the copy must call back this copy, not the original test player
+        if (this.computerPlayer instanceof TestComputerPlayer) {
+            ((TestComputerPlayer) this.computerPlayer).setTestPlayerLink(this);
+        } else if (this.computerPlayer instanceof TestComputerPlayer7) {
+            ((TestComputerPlayer7) this.computerPlayer).setTestPlayerLink(this);
+        } else if (this.computerPlayer instanceof TestComputerPlayerMonteCarlo) {
+            ((TestComputerPlayerMonteCarlo) this.computerPlayer).setTestPlayerLink(this);
+        }
         if (testPlayer.groupsForTargetHandling != null) {
             this.groupsForTargetHandling = testPlayer.groupsForTargetHandling.clone();
         }

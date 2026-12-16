@@ -1,6 +1,7 @@
 
 package mage.cards.b;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 import mage.abilities.Ability;
 import mage.abilities.costs.mana.ManaCostsImpl;
@@ -74,7 +75,7 @@ class BackslideEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Predicate pred = new PermanentIdPredicate(UUID.randomUUID());
+        Predicate pred = new PermanentIdPredicate(ObjectIds.newId());
         for (Target target : source.getTargets()) {
             for (UUID targetId : target.getTargets()) {
                 pred = Predicates.or(pred, new PermanentIdPredicate(targetId));

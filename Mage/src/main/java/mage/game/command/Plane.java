@@ -1,5 +1,6 @@
 package mage.game.command;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.ObjectColor;
@@ -33,7 +34,7 @@ import java.util.UUID;
  */
 public abstract class Plane extends CommandObjectImpl {
 
-    private static final ManaCosts emptyCost = new ManaCostsImpl<>();
+    private static final ManaCosts emptyCost = ObjectIds.createStatic("Plane.emptyCost", () -> new ManaCostsImpl<>());
 
     private Planes planeType = null;
 
@@ -69,7 +70,7 @@ public abstract class Plane extends CommandObjectImpl {
         this.sourceObject = null;
 
         // choose set code due source
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(this.getClass().getName(), null);
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(this.getClass().getName(), null, this.getId());
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());
             this.setUsesVariousArt(false);

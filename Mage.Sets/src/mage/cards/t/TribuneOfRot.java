@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
@@ -46,7 +47,7 @@ public final class TribuneOfRot extends CardImpl {
 
 class TribuneOfRotEffect extends OneShotEffect {
 
-    private static final Token token = new SaprolingToken();
+    private static final Token token = ObjectIds.createStatic("TribuneOfRot.token", () -> new SaprolingToken());
 
     TribuneOfRotEffect() {
         super(Outcome.PutCreatureInPlay);

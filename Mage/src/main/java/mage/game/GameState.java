@@ -35,6 +35,8 @@ import mage.target.Target;
 import mage.util.CardUtil;
 import mage.util.Copyable;
 import mage.util.GameRandom;
+import mage.util.IdGenerator;
+import mage.util.ObjectIds;
 import mage.util.ThreadLocalStringBuilder;
 import mage.watchers.Watcher;
 import mage.watchers.Watchers;
@@ -123,9 +125,12 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     // rules-level randomness, part of the state so copies and rollbacks keep games deterministic (see GameRandom)
     private GameRandom random;
+    // ids of objects created by the rules (see ObjectIds), part of the state so copies continue the same sequence
+    private IdGenerator idGenerator;
 
     public GameState() {
         random = new GameRandom(0); // seeded by the owning game, see GameImpl.setRandomSeed
+        idGenerator = new IdGenerator(0); // seeded by the owning game, see GameImpl constructor
         players = new Players();
         playerList = new PlayerList();
         turn = new Turn();
@@ -192,6 +197,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.applyEffectsCounter = state.applyEffectsCounter;
         this.random = state.random.copy();
+        this.idGenerator = state.idGenerator.copy();
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay.addAll(state.commandersToStay);
@@ -298,9 +304,12 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.copiedCards = state.copiedCards;
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.applyEffectsCounter = state.applyEffectsCounter;
-        // copy: a turn rollback restores from a stored state and then re-saves it, so the generator must not be shared
-        // (undo restores it too, so cancelling an action can't be used to re-roll random results)
-        this.random = state.random.copy();
+        // position only: a turn rollback restores from a stored state and then re-saves it, so the generator must not
+        // be shared (undo restores it too, so cancelling an action can't be used to re-roll random results)
+        this.random.setPosition(state.random);
+        // idGenerator is NOT restored: ids stay unique for the whole game. Objects created after the restored
+        // point can survive outside the state (game cards, LKI), and reusing their ids could mix them up with
+        // new objects. Still deterministic: the restore itself is part of the game's history.
         state.usePowerInsteadOfToughnessForDamageLethalityFilters.forEach((uuid, filter)
                 -> this.usePowerInsteadOfToughnessForDamageLethalityFilters.put(uuid, filter.copy()));
         this.commandersToStay = state.commandersToStay;
@@ -332,6 +341,20 @@ public class GameState implements Serializable, Copyable<GameState> {
      */
     public GameRandom getRandom() {
         return random;
+    }
+
+    /**
+     * Id source of objects created by this game's rules, see {@link ObjectIds}.
+     */
+    public IdGenerator getIdGenerator() {
+        return idGenerator;
+    }
+
+    /**
+     * Start a new id sequence. Only before the game creates any object, otherwise ids could repeat.
+     */
+    public void initIdGenerator(long seed) {
+        this.idGenerator = new IdGenerator(seed);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package mage.cards.r;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
@@ -40,7 +41,7 @@ public final class RedcapMelee extends CardImpl {
 
 class RedcapMeleeEffect extends OneShotEffect {
 
-    private static final Effect effect = new SacrificeControllerEffect(StaticFilters.FILTER_LAND, 1, "");
+    private static final Effect effect = ObjectIds.createStatic("RedcapMelee.effect", () -> new SacrificeControllerEffect(StaticFilters.FILTER_LAND, 1, ""));
 
     RedcapMeleeEffect() {
         super(Outcome.Damage);

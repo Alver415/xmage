@@ -1,5 +1,6 @@
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
@@ -49,7 +50,7 @@ class ShatterTheSkyEffect extends OneShotEffect {
         filter.add(new PowerPredicate(ComparisonType.MORE_THAN, 3));
     }
 
-    private static final Effect effect = new DestroyAllEffect(StaticFilters.FILTER_PERMANENT_CREATURE);
+    private static final Effect effect = ObjectIds.createStatic("ShatterTheSky.effect", () -> new DestroyAllEffect(StaticFilters.FILTER_PERMANENT_CREATURE));
 
     ShatterTheSkyEffect() {
         super(Outcome.Benefit);

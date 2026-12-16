@@ -1,5 +1,6 @@
 package mage.cards.k;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.SagaAbility;
 import mage.abilities.effects.Effect;
@@ -55,7 +56,7 @@ public final class KingNarfisBetrayal extends CardImpl {
 
 class KingNarfisBetrayalFirstEffect extends OneShotEffect {
 
-    private static final Effect millEffect = new MillCardsEachPlayerEffect(4, TargetController.EACH_PLAYER);
+    private static final Effect millEffect = ObjectIds.createStatic("KingNarfisBetrayal.millEffect", () -> new MillCardsEachPlayerEffect(4, TargetController.EACH_PLAYER));
     private static final FilterCard filter = new FilterCard("creature or planeswalker card from each graveyard");
 
     static {

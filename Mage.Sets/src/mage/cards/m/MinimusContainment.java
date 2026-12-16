@@ -1,5 +1,6 @@
 package mage.cards.m;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.ContinuousEffectImpl;
@@ -49,7 +50,7 @@ public final class MinimusContainment extends CardImpl {
 
 class MinimusContainmentEffect extends ContinuousEffectImpl {
 
-    private static final Ability ability = new TreasureAbility(false);
+    private static final Ability ability = ObjectIds.createStatic("MinimusContainment.ability", () -> new TreasureAbility(false));
 
     MinimusContainmentEffect() {
         super(Duration.WhileOnBattlefield, Outcome.LoseAbility);

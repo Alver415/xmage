@@ -1,6 +1,7 @@
 
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.constants.Zone;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -27,7 +28,7 @@ import java.io.ObjectStreamException;
  */
 public class WitherAbility extends StaticAbility implements MageSingleton {
 
-    private static final WitherAbility instance = new WitherAbility();
+    private static final WitherAbility instance = ObjectIds.createStatic(WitherAbility.class, WitherAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class VigilanceAbility extends StaticAbility implements MageSingleton {
     private static final VigilanceAbility instance;
 
     static {
-        instance = new VigilanceAbility();
+        instance = ObjectIds.createStatic(VigilanceAbility.class, VigilanceAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_VIGILANCE);
     }
 

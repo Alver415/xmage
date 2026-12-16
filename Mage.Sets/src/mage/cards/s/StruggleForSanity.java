@@ -1,6 +1,7 @@
 
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 import mage.MageObject;
 import mage.abilities.Ability;
@@ -71,9 +72,9 @@ class StruggleForSanityEffect extends OneShotEffect {
 
         Cards cardsLeft = new CardsImpl(targetPlayer.getHand());
         Cards exiledByController = new CardsImpl();
-        UUID exileZoneController = UUID.randomUUID();
+        UUID exileZoneController = ObjectIds.newId();
         Cards exiledByOpponent = new CardsImpl();
-        UUID exileZoneOpponent = UUID.randomUUID();
+        UUID exileZoneOpponent = ObjectIds.newId();
         boolean opponentsChoice = true;
         TargetCard target = new TargetCard(Zone.HAND, new FilterCard("a card to exile"));
         while (!cardsLeft.isEmpty()) {

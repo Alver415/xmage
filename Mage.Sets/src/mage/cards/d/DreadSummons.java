@@ -1,5 +1,6 @@
 package mage.cards.d;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
@@ -40,7 +41,7 @@ public final class DreadSummons extends CardImpl {
 
 class DreadSummonsEffect extends OneShotEffect {
 
-    private static final Token token = new ZombieToken();
+    private static final Token token = ObjectIds.createStatic("DreadSummons.token", () -> new ZombieToken());
 
     DreadSummonsEffect() {
         super(Outcome.PutCreatureInPlay);

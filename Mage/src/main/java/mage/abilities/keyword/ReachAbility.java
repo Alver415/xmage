@@ -1,6 +1,7 @@
 
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.constants.Zone;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -18,7 +19,7 @@ public class ReachAbility extends StaticAbility implements MageSingleton {
     private static final ReachAbility instance;
 
     static {
-        instance = new ReachAbility();
+        instance = ObjectIds.createStatic(ReachAbility.class, ReachAbility::new);
         instance.addIcon(
                 new CardIconImpl(CardIconType.ABILITY_REACH, "Reach"));
     }

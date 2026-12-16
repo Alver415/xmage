@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
@@ -100,7 +101,7 @@ class TheEternalWandererExileEffect extends OneShotEffect {
         if (controller != null && sourceObject != null) {
             Permanent permanent = game.getPermanent(getTargetPointer().getFirst(game, source));
             if (permanent != null) {
-                UUID exileId = UUID.randomUUID();
+                UUID exileId = ObjectIds.newId();
                 if (controller.moveCardsToExile(permanent, source, game, true, exileId, sourceObject.getIdName())) {
                     //create delayed triggered ability
                     Effect effect = new ReturnToBattlefieldUnderOwnerControlTargetEffect(false, false);

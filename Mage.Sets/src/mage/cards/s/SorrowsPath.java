@@ -1,5 +1,6 @@
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.BecomesTappedSourceTriggeredAbility;
@@ -130,7 +131,7 @@ class SorrowsPathSwitchBlockersEffect extends OneShotEffect {
                         .stream()
                         .map(permanent -> new MageObjectReference(permanent, game))
                         .forEach(morSet::add);
-                String key = UUID.randomUUID().toString();
+                String key = ObjectIds.newId().toString();
                 game.getState().setValue("becameBlocked_" + key, morSet);
                 game.fireEvent(GameEvent.getEvent(
                         GameEvent.EventType.BATCH_BLOCK_NONCOMBAT,

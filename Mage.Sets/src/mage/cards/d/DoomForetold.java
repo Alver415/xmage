@@ -1,5 +1,6 @@
 package mage.cards.d;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
 import mage.abilities.effects.Effect;
@@ -54,8 +55,8 @@ class DoomForetoldEffect extends OneShotEffect {
         filter.add(TokenPredicate.FALSE);
     }
 
-    private static final Effect effect1 = new CreateTokenEffect(new KnightToken());
-    private static final Effect effect2 = new SacrificeSourceEffect();
+    private static final Effect effect1 = ObjectIds.createStatic("DoomForetold.effect1", () -> new CreateTokenEffect(new KnightToken()));
+    private static final Effect effect2 = ObjectIds.createStatic("DoomForetold.effect2", () -> new SacrificeSourceEffect());
 
     DoomForetoldEffect() {
         super(Outcome.Benefit);

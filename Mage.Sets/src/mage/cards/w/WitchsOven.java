@@ -1,5 +1,6 @@
 package mage.cards.w;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -47,8 +48,8 @@ public final class WitchsOven extends CardImpl {
 
 class WitchsOvenEffect extends OneShotEffect {
 
-    private static final Effect effect1 = new CreateTokenEffect(new FoodToken(), 1);
-    private static final Effect effect2 = new CreateTokenEffect(new FoodToken(), 2);
+    private static final Effect effect1 = ObjectIds.createStatic("WitchsOven.effect1", () -> new CreateTokenEffect(new FoodToken(), 1));
+    private static final Effect effect2 = ObjectIds.createStatic("WitchsOven.effect2", () -> new CreateTokenEffect(new FoodToken(), 2));
 
     WitchsOvenEffect() {
         super(Outcome.Benefit);

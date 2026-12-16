@@ -1,5 +1,6 @@
 package mage.cards.i;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
@@ -42,7 +43,7 @@ public final class InvokeTheAncients extends CardImpl {
 
 class InvokeTheAncientsEffect extends OneShotEffect {
 
-    private static final Token token = new SpiritGreenToken();
+    private static final Token token = ObjectIds.createStatic("InvokeTheAncients.token", () -> new SpiritGreenToken());
     private static final Set<String> choices = new LinkedHashSet<>(Arrays.asList(
             "Vigilance", "Reach", "Trample"
     ));

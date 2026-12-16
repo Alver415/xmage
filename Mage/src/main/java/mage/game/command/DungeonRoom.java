@@ -1,5 +1,6 @@
 package mage.game.command;
 
+import mage.util.ObjectIds;
 import mage.abilities.TriggeredAbility;
 import mage.abilities.TriggeredAbilityImpl;
 import mage.abilities.effects.Effect;
@@ -28,7 +29,7 @@ public class DungeonRoom {
     private final RoomTriggeredAbility roomTriggeredAbility;
 
     public DungeonRoom(String name, Effect... effects) {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.name = name;
         roomTriggeredAbility = new RoomTriggeredAbility(this, effects);
     }

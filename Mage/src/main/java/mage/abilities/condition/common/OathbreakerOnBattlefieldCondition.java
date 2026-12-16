@@ -1,5 +1,6 @@
 package mage.abilities.condition.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.condition.Condition;
 import mage.cards.Card;
@@ -49,7 +50,7 @@ public class OathbreakerOnBattlefieldCondition implements Condition {
 
         if (compatibleList.isEmpty()) {
             // random id to disable condition
-            this.filter.add(new PermanentIdPredicate(UUID.randomUUID()));
+            this.filter.add(new PermanentIdPredicate(ObjectIds.newId()));
         } else {
             // oathbreaker on battlefield
             this.filter.add(Predicates.or(compatibleList));

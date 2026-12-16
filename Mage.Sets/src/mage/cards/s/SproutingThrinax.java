@@ -2,6 +2,7 @@
 
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.common.DiesSourceTriggeredAbility;
@@ -18,7 +19,7 @@ import mage.game.permanent.token.SaprolingToken;
  */
 public final class SproutingThrinax extends CardImpl {
 
-    private static SaprolingToken saprolingToken = new SaprolingToken();
+    private static SaprolingToken saprolingToken = ObjectIds.createStatic("SproutingThrinax.saprolingToken", () -> new SaprolingToken());
 
     public SproutingThrinax(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId,setInfo,new CardType[]{CardType.CREATURE},"{B}{R}{G}");

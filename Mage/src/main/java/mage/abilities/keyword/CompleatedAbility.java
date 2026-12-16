@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.constants.Zone;
@@ -14,7 +15,7 @@ public class CompleatedAbility extends StaticAbility implements MageSingleton {
     private static final CompleatedAbility instance;
 
     static {
-        instance = new CompleatedAbility();
+        instance = ObjectIds.createStatic(CompleatedAbility.class, CompleatedAbility::new);
     }
 
     private Object readResolve() throws ObjectStreamException {

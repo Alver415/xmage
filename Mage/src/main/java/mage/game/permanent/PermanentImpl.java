@@ -1,5 +1,6 @@
 package mage.game.permanent;
 
+import mage.util.ObjectIds;
 import mage.*;
 import mage.abilities.Abilities;
 import mage.abilities.AbilitiesImpl;
@@ -2382,7 +2383,7 @@ public abstract class PermanentImpl extends CardImpl implements Permanent {
             Set<MageObjectReference> morSet = new HashSet<>();
             morSet.add(new MageObjectReference(this, game));
             morSet.add(new MageObjectReference(fightTarget, game));
-            String data = UUID.randomUUID().toString();
+            String data = ObjectIds.newId().toString();
             game.getState().setValue("batchFight_" + data, morSet);
             game.fireEvent(GameEvent.getEvent(GameEvent.EventType.BATCH_FIGHT, getId(), source, source.getControllerId(), data, 0));
         }

@@ -1,6 +1,7 @@
 
 package mage.abilities.dynamicvalue.common;
 
+import mage.util.ObjectIds;
 import java.io.ObjectStreamException;
 import java.util.UUID;
 import mage.MageObject;
@@ -22,7 +23,7 @@ import mage.players.Player;
  */
 public class ParleyCount implements DynamicValue, MageSingleton {
 
-    private static final ParleyCount instance = new ParleyCount();
+    private static final ParleyCount instance = ObjectIds.createStatic(ParleyCount.class, ParleyCount::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

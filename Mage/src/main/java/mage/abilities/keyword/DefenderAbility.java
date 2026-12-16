@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class DefenderAbility extends StaticAbility implements MageSingleton {
     private static final DefenderAbility instance;
 
     static {
-        instance = new DefenderAbility();
+        instance = ObjectIds.createStatic(DefenderAbility.class, DefenderAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_DEFENDER);
     }
 

@@ -1,5 +1,6 @@
 package mage.game.turn;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.constants.PhaseStep;
 import mage.constants.TurnPhase;
@@ -83,7 +84,7 @@ public class TurnMod implements Serializable, Copyable<TurnMod> {
 
     public TurnMod(UUID playerId) {
         // TODO: delete
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.playerId = playerId;
     }
 

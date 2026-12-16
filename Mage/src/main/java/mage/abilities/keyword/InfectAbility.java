@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -35,7 +36,7 @@ public class InfectAbility extends StaticAbility implements MageSingleton {
     private static final InfectAbility instance;
 
     static {
-        instance = new InfectAbility();
+        instance = ObjectIds.createStatic(InfectAbility.class, InfectAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_INFECT);
     }
 

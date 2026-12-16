@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class FirstStrikeAbility extends StaticAbility implements MageSingleton {
     private static final FirstStrikeAbility instance;
 
     static {
-        instance = new FirstStrikeAbility();
+        instance = ObjectIds.createStatic(FirstStrikeAbility.class, FirstStrikeAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_FIRST_STRIKE);
     }
 

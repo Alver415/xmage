@@ -1,5 +1,6 @@
 package mage.cards.j;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.DealsCombatDamageToAPlayerTriggeredAbility;
@@ -74,7 +75,7 @@ class JeskaiInfiltratorEffect extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        UUID exileId = UUID.randomUUID();
+        UUID exileId = ObjectIds.newId();
         Permanent sourcePermanent = source.getSourcePermanentIfItStillExists(game);
         if (sourcePermanent != null) {
             controller.moveCardsToExile(sourcePermanent, source, game, false, exileId, "");

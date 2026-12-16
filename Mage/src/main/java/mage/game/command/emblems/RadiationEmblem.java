@@ -40,7 +40,7 @@ public class RadiationEmblem extends Emblem {
     @Override
     public void setSourceObjectAndInitImage(MageObject sourceObject) {
         this.sourceObject = sourceObject;
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_RADIATION, null);
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_RADIATION, this.getId());
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());
             this.setUsesVariousArt(false);

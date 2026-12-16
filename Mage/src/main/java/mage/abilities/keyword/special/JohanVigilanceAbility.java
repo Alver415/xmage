@@ -2,6 +2,7 @@
  
 package mage.abilities.keyword.special;
 
+import mage.util.ObjectIds;
 import mage.constants.Zone;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -14,7 +15,7 @@ import java.io.ObjectStreamException;
  */
 public class JohanVigilanceAbility extends StaticAbility implements MageSingleton { // special instance of "attacking doesn't cause this to tap" granted by Johan's ability
 
-    private static final JohanVigilanceAbility instance =  new JohanVigilanceAbility();
+    private static final JohanVigilanceAbility instance = ObjectIds.createStatic(JohanVigilanceAbility.class, JohanVigilanceAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

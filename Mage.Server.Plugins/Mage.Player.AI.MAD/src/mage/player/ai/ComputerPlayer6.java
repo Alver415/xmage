@@ -102,6 +102,9 @@ public class ComputerPlayer6 extends ComputerPlayer {
     public ComputerPlayer6(final ComputerPlayer6 player) {
         super(player);
         this.maxDepth = player.maxDepth;
+        // without these a copied AI (game copies, rollbacks) gets no time and no nodes to think, so it passes everything
+        this.maxNodes = player.maxNodes;
+        this.maxThinkTimeSecs = player.maxThinkTimeSecs;
         this.currentScore = player.currentScore;
         if (player.combat != null) {
             this.combat = player.combat.copy();

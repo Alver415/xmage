@@ -1,5 +1,6 @@
 package mage.cards.c;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.abilityword.StriveAbility;
 import mage.abilities.effects.OneShotEffect;
@@ -49,7 +50,7 @@ public final class CallTheCoppercoats extends CardImpl {
 
 class CallTheCoppercoatsEffect extends OneShotEffect {
 
-    private static final Token token = new HumanSoldierToken();
+    private static final Token token = ObjectIds.createStatic("CallTheCoppercoats.token", () -> new HumanSoldierToken());
 
     CallTheCoppercoatsEffect() {
         super(Outcome.Benefit);

@@ -1,5 +1,6 @@
 package mage.cards.p;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.abilities.Ability;
@@ -87,7 +88,7 @@ class PheliaExuberantShepherdExileEffect extends ExileTargetEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         MageObject sourceObject = source.getSourceObject(game);
-        this.exileId = UUID.randomUUID();
+        this.exileId = ObjectIds.newId();
         this.exileZone = sourceObject == null ? null : sourceObject.getIdName();
         // attempting to exile to the fresh exileId
         boolean didSomething = super.apply(game, source);

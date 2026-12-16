@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageInt;
 import mage.Mana;
@@ -186,7 +187,7 @@ class FireLordOzaiWatcher extends Watcher {
 
     static void storeCardInfo(Cards cards, Game game, Ability source) {
         FireLordOzaiWatcher watcher = game.getState().getWatcher(FireLordOzaiWatcher.class);
-        UUID token = UUID.randomUUID();
+        UUID token = ObjectIds.newId();
         watcher.tokenMap.computeIfAbsent(source.getControllerId(), x -> new HashMap<>());
         for (UUID cardId : cards) {
             watcher.tokenMap.get(source.getControllerId()).put(cardId, token);

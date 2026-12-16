@@ -1,6 +1,7 @@
 
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 
@@ -14,7 +15,7 @@ import mage.constants.Zone;
  */
 public class DamageAsThoughNotBlockedAbility extends StaticAbility implements MageSingleton {
 
-    private static final DamageAsThoughNotBlockedAbility instance =  new DamageAsThoughNotBlockedAbility();
+    private static final DamageAsThoughNotBlockedAbility instance = ObjectIds.createStatic(DamageAsThoughNotBlockedAbility.class, DamageAsThoughNotBlockedAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

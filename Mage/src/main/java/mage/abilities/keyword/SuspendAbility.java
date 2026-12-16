@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
@@ -201,7 +202,7 @@ public class SuspendAbility extends SpecialAction {
     public static UUID getSuspendExileId(UUID controllerId, Game game) {
         UUID exileId = (UUID) game.getState().getValue("SuspendExileId" + controllerId.toString());
         if (exileId == null) {
-            exileId = UUID.randomUUID();
+            exileId = ObjectIds.newId();
             game.getState().setValue("SuspendExileId" + controllerId, exileId);
         }
         return exileId;

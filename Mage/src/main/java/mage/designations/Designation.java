@@ -1,5 +1,6 @@
 package mage.designations;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.MageObjectImpl;
@@ -25,7 +26,7 @@ import java.util.UUID;
  */
 public abstract class Designation extends MageObjectImpl {
 
-    private static final ManaCostsImpl emptyCost = new ManaCostsImpl<>();
+    private static final ManaCostsImpl emptyCost = ObjectIds.createStatic("Designation.emptyCost", () -> new ManaCostsImpl<>());
 
     private final DesignationType designationType;
     private final boolean unique; // can a designation be added multiple times (false) or only once to an object (true)
@@ -38,7 +39,7 @@ public abstract class Designation extends MageObjectImpl {
     }
 
     public Designation(DesignationType designationType, boolean unique) {
-        super(UUID.randomUUID());
+        super(ObjectIds.newId());
         this.designationType = designationType;
         this.unique = unique;
         this.name = designationType.toString();

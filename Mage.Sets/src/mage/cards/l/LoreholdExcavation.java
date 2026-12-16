@@ -1,5 +1,6 @@
 package mage.cards.l;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfEndStepTriggeredAbility;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -55,7 +56,7 @@ public final class LoreholdExcavation extends CardImpl {
 
 class LoreholdExcavationEffect extends OneShotEffect {
 
-    private static final Effect effect = new DamagePlayersEffect(1, TargetController.OPPONENT);
+    private static final Effect effect = ObjectIds.createStatic("LoreholdExcavation.effect", () -> new DamagePlayersEffect(1, TargetController.OPPONENT));
 
     LoreholdExcavationEffect() {
         super(Outcome.Benefit);

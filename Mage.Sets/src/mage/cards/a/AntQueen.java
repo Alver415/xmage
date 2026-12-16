@@ -2,6 +2,7 @@
 
 package mage.cards.a;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 import mage.MageInt;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -20,7 +21,7 @@ import mage.game.permanent.token.InsectToken;
  */
 public final class AntQueen extends CardImpl {
 
-    private static InsectToken insectToken = new InsectToken();
+    private static InsectToken insectToken = ObjectIds.createStatic("AntQueen.insectToken", () -> new InsectToken());
 
     public AntQueen(UUID ownerId, CardSetInfo setInfo) {
         super(ownerId,setInfo,new CardType[]{CardType.CREATURE},"{3}{G}{G}");

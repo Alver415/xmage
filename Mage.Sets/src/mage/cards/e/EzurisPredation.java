@@ -1,6 +1,7 @@
 
 package mage.cards.e;
 
+import mage.util.ObjectIds;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
@@ -98,7 +99,7 @@ class EzurisPredationEffect extends OneShotEffect {
                         game.informPlayers(token.getLogName() + " fights " + opponentCreature.getLogName());
                     }
                 }
-                String data = UUID.randomUUID().toString();
+                String data = ObjectIds.newId().toString();
                 game.getState().setValue("batchFight_" + data, morSet);
                 game.fireEvent(GameEvent.getEvent(GameEvent.EventType.BATCH_FIGHT, getId(), source, source.getControllerId(), data, 0));
             }

@@ -4,6 +4,7 @@ import mage.abilities.Ability;
 import mage.constants.RangeOfInfluence;
 import mage.game.Game;
 import mage.player.ai.score.GameStateEvaluator2;
+import mage.util.ObjectIds;
 import org.apache.log4j.Logger;
 
 import java.util.Date;
@@ -111,6 +112,14 @@ public class ComputerPlayer7 extends ComputerPlayer6 {
     }
 
     protected void calculateActions(Game game) {
+        // AI thinking only (the chosen actions run later in act): a replay feeds recorded decisions back
+        // without thinking, so objects made here must not consume the game's ids (see ObjectIds)
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            calculateActionsInner(game);
+        }
+    }
+
+    private void calculateActionsInner(Game game) {
         if (!getNextAction(game)) {
             currentScore = GameStateEvaluator2.evaluate(playerId, game).getTotalScore();
             Game sim = createSimulation(game);

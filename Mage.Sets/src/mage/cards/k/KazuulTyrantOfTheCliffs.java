@@ -1,5 +1,6 @@
 package mage.cards.k;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.TriggeredAbilityImpl;
@@ -85,7 +86,7 @@ class KazuulTyrantOfTheCliffsTriggeredAbility extends TriggeredAbilityImpl {
 class KazuulTyrantOfTheCliffsEffect extends OneShotEffect {
 
     protected Cost cost;
-    private static OgreToken token = new OgreToken();
+    private static OgreToken token = ObjectIds.createStatic("KazuulTyrantOfTheCliffs.token", () -> new OgreToken());
 
     KazuulTyrantOfTheCliffsEffect(Cost cost) {
         super(Outcome.PutCreatureInPlay);

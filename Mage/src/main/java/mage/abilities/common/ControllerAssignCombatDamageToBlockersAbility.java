@@ -1,6 +1,7 @@
 
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 
@@ -14,7 +15,7 @@ import mage.constants.Zone;
  */
 public class ControllerAssignCombatDamageToBlockersAbility extends StaticAbility implements MageSingleton {
 
-    private static final ControllerAssignCombatDamageToBlockersAbility instance =  new ControllerAssignCombatDamageToBlockersAbility();
+    private static final ControllerAssignCombatDamageToBlockersAbility instance = ObjectIds.createStatic(ControllerAssignCombatDamageToBlockersAbility.class, ControllerAssignCombatDamageToBlockersAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

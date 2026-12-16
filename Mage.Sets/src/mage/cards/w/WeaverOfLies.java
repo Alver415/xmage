@@ -1,5 +1,6 @@
 package mage.cards.w;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.TurnedFaceUpSourceTriggeredAbility;
@@ -80,7 +81,7 @@ class WeaverOfLiesEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        Predicate pred = new PermanentIdPredicate(UUID.randomUUID());
+        Predicate pred = new PermanentIdPredicate(ObjectIds.newId());
         for (Target target : source.getTargets()) {
             for (UUID targetId : target.getTargets()) {
                 pred = Predicates.or(pred, new PermanentIdPredicate(targetId));

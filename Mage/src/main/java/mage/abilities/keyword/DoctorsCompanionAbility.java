@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.constants.Zone;
@@ -11,7 +12,7 @@ import java.io.ObjectStreamException;
  */
 public class DoctorsCompanionAbility extends StaticAbility implements MageSingleton {
 
-    private static final DoctorsCompanionAbility instance = new DoctorsCompanionAbility();
+    private static final DoctorsCompanionAbility instance = ObjectIds.createStatic(DoctorsCompanionAbility.class, DoctorsCompanionAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

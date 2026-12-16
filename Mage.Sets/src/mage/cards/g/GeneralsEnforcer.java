@@ -1,5 +1,6 @@
 package mage.cards.g;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -63,7 +64,7 @@ public final class GeneralsEnforcer extends CardImpl {
 
 class GeneralsEnforcerEffect extends OneShotEffect {
 
-    private static final Token token = new HumanSoldierToken();
+    private static final Token token = ObjectIds.createStatic("GeneralsEnforcer.token", () -> new HumanSoldierToken());
 
     GeneralsEnforcerEffect() {
         super(Outcome.Benefit);

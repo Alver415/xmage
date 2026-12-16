@@ -1,6 +1,7 @@
 
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import java.io.ObjectStreamException;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -14,7 +15,7 @@ import mage.constants.Zone;
 
 public class CanBeYourCommanderAbility extends StaticAbility implements MageSingleton {
 
-    private static final CanBeYourCommanderAbility instance =  new CanBeYourCommanderAbility();
+    private static final CanBeYourCommanderAbility instance = ObjectIds.createStatic(CanBeYourCommanderAbility.class, CanBeYourCommanderAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

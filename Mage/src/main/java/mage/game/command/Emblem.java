@@ -1,5 +1,6 @@
 package mage.game.command;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.ObjectColor;
@@ -30,7 +31,7 @@ import java.util.UUID;
  */
 public abstract class Emblem extends CommandObjectImpl {
 
-    private static final ManaCosts emptyCost = new ManaCostsImpl<>();
+    private static final ManaCosts emptyCost = ObjectIds.createStatic("Emblem.emptyCost", () -> new ManaCostsImpl<>());
 
     private UUID controllerId;
     protected MageObject sourceObject; // can be null
@@ -65,7 +66,8 @@ public abstract class Emblem extends CommandObjectImpl {
         // choose set code due source
         TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(
                 this.getClass().getName(),
-                this.sourceObject == null ? null : this.sourceObject.getExpansionSetCode()
+                this.sourceObject == null ? null : this.sourceObject.getExpansionSetCode(),
+                this.getId()
         );
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());

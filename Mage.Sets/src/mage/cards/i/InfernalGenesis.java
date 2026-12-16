@@ -1,5 +1,6 @@
 package mage.cards.i;
 
+import mage.util.ObjectIds;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
@@ -42,7 +43,7 @@ public final class InfernalGenesis extends CardImpl {
 
 class InfernalGenesisEffect extends OneShotEffect {
 
-    private static final Token token = new MinionToken();
+    private static final Token token = ObjectIds.createStatic("InfernalGenesis.token", () -> new MinionToken());
 
     InfernalGenesisEffect() {
         super(Outcome.PutCreatureInPlay);

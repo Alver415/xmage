@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import java.io.ObjectStreamException;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -11,7 +12,7 @@ import mage.constants.Zone;
  */
 public class CanBlockSpaceflightAbility extends StaticAbility implements MageSingleton {
 
-    private static final CanBlockSpaceflightAbility instance = new CanBlockSpaceflightAbility();
+    private static final CanBlockSpaceflightAbility instance = ObjectIds.createStatic(CanBlockSpaceflightAbility.class, CanBlockSpaceflightAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

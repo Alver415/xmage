@@ -1,5 +1,6 @@
 package mage.game.command;
 
+import mage.util.ObjectIds;
 import mage.game.permanent.token.TokenImpl;
 import mage.util.GameLog;
 
@@ -20,7 +21,7 @@ public abstract class CommandObjectImpl implements CommandObject {
     private int imageNumber;
 
     public CommandObjectImpl(String name) {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.name = name;
     }
 
@@ -37,6 +38,22 @@ public abstract class CommandObjectImpl implements CommandObject {
     @Override
     public UUID getId() {
         return this.id;
+    }
+
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash (see MageObjectImpl.hashCode). Equals is still identity.
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID commandId = getId();
+            int hash = commandId == null ? 0 : commandId.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
     }
 
     @Override
@@ -91,7 +108,7 @@ public abstract class CommandObjectImpl implements CommandObject {
 
     @Override
     public void assignNewId() {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
     }
 
     @Override

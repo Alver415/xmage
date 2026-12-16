@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.EvasionAbility;
 import mage.abilities.MageSingleton;
@@ -21,7 +22,7 @@ public class FlyingAbility extends EvasionAbility implements MageSingleton {
     private static final FlyingAbility instance;
 
     static {
-        instance = new FlyingAbility();
+        instance = ObjectIds.createStatic(FlyingAbility.class, FlyingAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_FLYING);
     }
 

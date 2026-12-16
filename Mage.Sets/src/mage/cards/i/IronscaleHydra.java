@@ -1,5 +1,6 @@
 package mage.cards.i;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleStaticAbility;
@@ -46,7 +47,7 @@ public final class IronscaleHydra extends CardImpl {
 
 class IronscaleHydraEffect extends PreventionEffectImpl {
 
-    private static final Effect effect = new AddCountersSourceEffect(CounterType.P1P1.createInstance());
+    private static final Effect effect = ObjectIds.createStatic("IronscaleHydra.effect", () -> new AddCountersSourceEffect(CounterType.P1P1.createInstance()));
 
     IronscaleHydraEffect() {
         super(Duration.WhileOnBattlefield, Integer.MAX_VALUE, true, false);

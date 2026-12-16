@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import mage.util.ObjectIds;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.common.CastOnlyDuringPhaseStepSourceAbility;
@@ -158,7 +159,7 @@ class FalseOrdersUnblockEffect extends OneShotEffect {
                         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CREATURE_BLOCKED, bandedId, source, null));
                     }
                 }
-                String key = UUID.randomUUID().toString();
+                String key = ObjectIds.newId().toString();
                 game.getState().setValue("becameBlocked_" + key, morSet);
                 game.fireEvent(GameEvent.getEvent(
                         GameEvent.EventType.BATCH_BLOCK_NONCOMBAT,

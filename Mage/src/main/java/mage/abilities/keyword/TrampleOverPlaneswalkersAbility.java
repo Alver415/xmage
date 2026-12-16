@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -16,7 +17,7 @@ public class TrampleOverPlaneswalkersAbility extends StaticAbility implements Ma
     private static final TrampleOverPlaneswalkersAbility instance;
 
     static {
-        instance = new TrampleOverPlaneswalkersAbility();
+        instance = ObjectIds.createStatic(TrampleOverPlaneswalkersAbility.class, TrampleOverPlaneswalkersAbility::new);
         instance.addIcon(new CardIconImpl(CardIconType.ABILITY_TRAMPLE, "Trample over planeswalkers"));
     }
 

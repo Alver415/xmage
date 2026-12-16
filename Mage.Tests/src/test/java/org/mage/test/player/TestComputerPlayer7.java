@@ -28,6 +28,16 @@ public final class TestComputerPlayer7 extends ComputerPlayer7 {
         super(name, range, skill);
     }
 
+    // game copies must keep the test overrides; the link is set by the copied TestPlayer
+    private TestComputerPlayer7(final TestComputerPlayer7 player) {
+        super(player);
+    }
+
+    @Override
+    public TestComputerPlayer7 copy() {
+        return new TestComputerPlayer7(this);
+    }
+
     public void setTestPlayerLink(TestPlayer testPlayerLink) {
         this.testPlayerLink = testPlayerLink;
     }

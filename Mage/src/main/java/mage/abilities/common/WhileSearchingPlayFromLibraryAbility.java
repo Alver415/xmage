@@ -1,6 +1,7 @@
 
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 
@@ -14,7 +15,7 @@ import mage.constants.Zone;
  */
 public class WhileSearchingPlayFromLibraryAbility extends StaticAbility implements MageSingleton {
 
-    private static final WhileSearchingPlayFromLibraryAbility instance =  new WhileSearchingPlayFromLibraryAbility();
+    private static final WhileSearchingPlayFromLibraryAbility instance = ObjectIds.createStatic(WhileSearchingPlayFromLibraryAbility.class, WhileSearchingPlayFromLibraryAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

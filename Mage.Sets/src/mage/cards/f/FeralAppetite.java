@@ -1,5 +1,6 @@
 package mage.cards.f;
 
+import mage.util.ObjectIds;
 import java.util.UUID;
 
 import mage.abilities.Ability;
@@ -70,7 +71,7 @@ public final class FeralAppetite extends CardImpl {
 
 class FeralAppetiteEffect extends OneShotEffect {
 
-    private static final Token token = new PestBlackGreenDiesToken();
+    private static final Token token = ObjectIds.createStatic("FeralAppetite.token", () -> new PestBlackGreenDiesToken());
 
     FeralAppetiteEffect() {
         super(Outcome.Benefit);

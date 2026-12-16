@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
@@ -39,7 +40,7 @@ public final class ThoughtCollapse extends CardImpl {
 
 class ThoughtCollapseEffect extends OneShotEffect {
 
-    private static final Effect effect = new CounterTargetEffect();
+    private static final Effect effect = ObjectIds.createStatic("ThoughtCollapse.effect", () -> new CounterTargetEffect());
 
     ThoughtCollapseEffect() {
         super(Outcome.Benefit);

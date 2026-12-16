@@ -2,6 +2,7 @@
 
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import java.io.ObjectStreamException;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -13,7 +14,7 @@ import mage.constants.Zone;
  */
 public class PhasingAbility extends StaticAbility implements MageSingleton {
 
-    private static final PhasingAbility instance =  new PhasingAbility();
+    private static final PhasingAbility instance = ObjectIds.createStatic(PhasingAbility.class, PhasingAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

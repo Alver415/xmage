@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.triggers.BeginningOfUpkeepTriggeredAbility;
@@ -93,7 +94,7 @@ class ThievingAmalgamManifestEffect extends OneShotEffect {
 
 class ThievingAmalgamLifeLossEffect extends OneShotEffect {
 
-    private static final Effect effect = new GainLifeEffect(2);
+    private static final Effect effect = ObjectIds.createStatic("ThievingAmalgam.effect", () -> new GainLifeEffect(2));
 
     ThievingAmalgamLifeLossEffect() {
         super(Outcome.Benefit);

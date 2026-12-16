@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.EvasionAbility;
 import mage.abilities.MageSingleton;
@@ -21,7 +22,7 @@ import mage.game.permanent.Permanent;
  */
 public class IntimidateAbility extends EvasionAbility implements MageSingleton {
 
-    private static final IntimidateAbility instance = new IntimidateAbility();
+    private static final IntimidateAbility instance = ObjectIds.createStatic(IntimidateAbility.class, IntimidateAbility::new);
 
     public static IntimidateAbility getInstance() {
         return instance;

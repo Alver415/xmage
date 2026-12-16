@@ -1,5 +1,6 @@
 package mage.abilities.costs;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.mana.ManaAbility;
 import mage.game.Game;
@@ -34,7 +35,7 @@ public abstract class VariableCostImpl implements Cost, VariableCost {
      *                   from your graveyard")
      */
     public VariableCostImpl(VariableCostType costType, String xText, String actionText) {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.costType = costType;
         this.paid = false;
         this.targets = null; // rare usage, must be null by default for performance optimization

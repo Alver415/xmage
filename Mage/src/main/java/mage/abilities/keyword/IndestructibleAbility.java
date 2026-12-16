@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -27,7 +28,7 @@ public class IndestructibleAbility extends StaticAbility implements MageSingleto
     private static final IndestructibleAbility instance;
 
     static {
-        instance = new IndestructibleAbility();
+        instance = ObjectIds.createStatic(IndestructibleAbility.class, IndestructibleAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_INDESTRUCTIBLE);
     }
 

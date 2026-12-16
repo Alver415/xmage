@@ -1,5 +1,6 @@
 package mage.cards.g;
 
+import mage.util.ObjectIds;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.DelayedTriggeredAbility;
@@ -46,7 +47,7 @@ public final class GhiredsBelligerence extends CardImpl {
 
 class GhiredsBelligerenceEffect extends OneShotEffect {
 
-    private static final DamageMultiEffect effect = new DamageMultiEffect();
+    private static final DamageMultiEffect effect = ObjectIds.createStatic("GhiredsBelligerence.effect", () -> new DamageMultiEffect());
 
     GhiredsBelligerenceEffect() {
         super(Outcome.Benefit);

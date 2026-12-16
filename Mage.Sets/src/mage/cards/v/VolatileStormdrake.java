@@ -1,5 +1,6 @@
 package mage.cards.v;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.abilities.Ability;
@@ -66,7 +67,7 @@ class VolatileStormdrakeHexproofAbility extends HexproofBaseAbility {
     private static final VolatileStormdrakeHexproofAbility instance;
 
     static {
-        instance = new VolatileStormdrakeHexproofAbility();
+        instance = ObjectIds.createStatic(VolatileStormdrakeHexproofAbility.class, VolatileStormdrakeHexproofAbility::new);
     }
 
     private Object readResolve() throws ObjectStreamException {

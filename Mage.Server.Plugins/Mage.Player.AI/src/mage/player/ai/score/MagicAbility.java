@@ -2,6 +2,7 @@ package mage.player.ai.score;
 
 import mage.abilities.Ability;
 import mage.abilities.keyword.*;
+import mage.util.ObjectIds;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -12,7 +13,8 @@ import java.util.Map;
  */
 public final class MagicAbility {
 
-    private static Map<String, Integer> scores = new HashMap<String, Integer>() {{
+    // created apart from any game: class loading happens in whichever game scores first
+    private static Map<String, Integer> scores = ObjectIds.createStatic("MagicAbility.scores", () -> new HashMap<String, Integer>() {{
         put(DeathtouchAbility.getInstance().getRule(), 60);
         put(DefenderAbility.getInstance().getRule(), -100);
         put(DoubleStrikeAbility.getInstance().getRule(), 100);
@@ -41,7 +43,7 @@ public final class MagicAbility {
         put(new ExtortAbility().getRule(), 30);
 
 
-    }};
+    }});
 
     public static int getAbilityScore(Ability ability) {
         if (!scores.containsKey(ability.getRule())) {

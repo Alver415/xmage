@@ -32,6 +32,22 @@ public abstract class StackObjectImpl implements StackObject {
 
     protected boolean targetChanged; // for Psychic Battle
 
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash (see MageObjectImpl.hashCode). Equals is still identity.
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID stackId = getId();
+            int hash = stackId == null ? 0 : stackId.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
+    }
+
     @Override
     public void createCopyOnStack(Game game, Ability source, UUID newControllerId, boolean chooseNewTargets) {
         createCopyOnStack(game, source, newControllerId, chooseNewTargets, 1);

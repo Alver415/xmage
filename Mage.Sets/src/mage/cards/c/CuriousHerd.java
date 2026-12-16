@@ -1,5 +1,6 @@
 package mage.cards.c;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
@@ -39,7 +40,7 @@ public final class CuriousHerd extends CardImpl {
 
 class CuriousHerdEffect extends OneShotEffect {
 
-    private static final Token token = new BeastToken();
+    private static final Token token = ObjectIds.createStatic("CuriousHerd.token", () -> new BeastToken());
 
     CuriousHerdEffect() {
         super(Outcome.Benefit);

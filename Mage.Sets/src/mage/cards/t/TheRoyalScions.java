@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.LoyaltyAbility;
 import mage.abilities.common.delayed.ReflexiveTriggeredAbility;
@@ -67,7 +68,7 @@ public final class TheRoyalScions extends CardImpl {
 
 class TheRoyalScionsCreateReflexiveTriggerEffect extends OneShotEffect {
 
-    private static final Effect effect = new DrawCardSourceControllerEffect(4);
+    private static final Effect effect = ObjectIds.createStatic("TheRoyalScions.effect", () -> new DrawCardSourceControllerEffect(4));
 
     TheRoyalScionsCreateReflexiveTriggerEffect() {
         super(Outcome.Benefit);

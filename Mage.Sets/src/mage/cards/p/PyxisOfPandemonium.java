@@ -1,5 +1,6 @@
 package mage.cards.p;
 
+import mage.util.ObjectIds;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -93,7 +94,7 @@ class PyxisOfPandemoniumExileEffect extends OneShotEffect {
                                 + CardUtil.getExileZoneId(game,
                                         source.getSourceId(),
                                         pyxis.getZoneChangeCounter(game));
-                        UUID exileId = exileIds.computeIfAbsent(exileKey, k -> UUID.randomUUID());
+                        UUID exileId = exileIds.computeIfAbsent(exileKey, k -> ObjectIds.newId());
                         player.moveCardsToExile(card, source, game, false,
                                 exileId, pyxis.getIdName() + " (" + player.getName() + ')');
                         card.setFaceDown(true, game);

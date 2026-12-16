@@ -1,5 +1,6 @@
 package mage.cards.b;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.MageSingleton;
@@ -68,7 +69,7 @@ public final class BellBorcaSpectralSergeant extends CardImpl {
 
 class BellBorcaSpectralSergeantAbility extends StaticAbility implements MageSingleton {
 
-    private static final BellBorcaSpectralSergeantAbility instance = new BellBorcaSpectralSergeantAbility();
+    private static final BellBorcaSpectralSergeantAbility instance = ObjectIds.createStatic(BellBorcaSpectralSergeantAbility.class, BellBorcaSpectralSergeantAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

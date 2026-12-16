@@ -1,5 +1,6 @@
 package mage.cards.t;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.SagaAbility;
 import mage.abilities.dynamicvalue.DynamicValue;
@@ -71,8 +72,8 @@ public final class TymaretCallsTheDead extends CardImpl {
 
 class TymaretCallsTheDeadFirstEffect extends OneShotEffect {
 
-    private static final Effect millEffect = new MillCardsControllerEffect(3);
-    private static final Effect tokenEffect = new CreateTokenEffect(new ZombieToken());
+    private static final Effect millEffect = ObjectIds.createStatic("TymaretCallsTheDead.millEffect", () -> new MillCardsControllerEffect(3));
+    private static final Effect tokenEffect = ObjectIds.createStatic("TymaretCallsTheDead.tokenEffect", () -> new CreateTokenEffect(new ZombieToken()));
     private static final FilterCard filter = new FilterCard("creature or enchantment card from your graveyard");
 
     static {

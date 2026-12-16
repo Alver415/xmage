@@ -1,5 +1,6 @@
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.effects.common.InfoEffect;
@@ -15,7 +16,7 @@ public class CrewWithToughnessAbility extends StaticAbility implements MageSingl
     private static final CrewWithToughnessAbility instance;
 
     static {
-        instance = new CrewWithToughnessAbility();
+        instance = ObjectIds.createStatic(CrewWithToughnessAbility.class, CrewWithToughnessAbility::new);
     }
 
     private Object readResolve() throws ObjectStreamException {

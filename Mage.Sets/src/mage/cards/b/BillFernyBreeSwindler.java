@@ -1,5 +1,6 @@
 package mage.cards.b;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.Mode;
@@ -65,8 +66,8 @@ public final class BillFernyBreeSwindler extends CardImpl {
 
 class BillFernyEffect extends OneShotEffect {
 
-    private static final Effect create3TreasureTokens = new CreateTokenEffect(new TreasureToken(), 3);
-    private static final Effect removeFromCombat = new RemoveFromCombatSourceEffect();
+    private static final Effect create3TreasureTokens = ObjectIds.createStatic("BillFernyBreeSwindler.create3TreasureTokens", () -> new CreateTokenEffect(new TreasureToken(), 3));
+    private static final Effect removeFromCombat = ObjectIds.createStatic("BillFernyBreeSwindler.removeFromCombat", () -> new RemoveFromCombatSourceEffect());
 
     BillFernyEffect() {
         super(Outcome.Benefit);

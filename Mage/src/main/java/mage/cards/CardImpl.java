@@ -1,5 +1,6 @@
 package mage.cards;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.MageObjectImpl;
@@ -11,7 +12,6 @@ import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.effects.common.continuous.HasSubtypesSourceEffect;
 import mage.abilities.keyword.*;
 import mage.abilities.mana.ActivatedManaAbilityImpl;
-import mage.cards.mock.MockableCard;
 import mage.cards.repository.PluginClassloaderRegistery;
 import mage.constants.*;
 import mage.counters.Counter;
@@ -128,11 +128,9 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
 
         meldsWithClazz = card.meldsWithClazz;
         meldsToClazz = card.meldsToClazz;
-        meldsToCard = null; // will be set on first getMeldsToCard call if card has one
-        if (card.meldsToCard instanceof MockableCard) {
-            // workaround to support gui's mock cards
-            meldsToCard = card.meldsToCard.copy();
-        }
+        // set on first getMeldsToCard call if card has one; once made it's copied along (it's also gui's mock cards workaround):
+        // making it again in each game copy would take new ids there but not in the original game
+        meldsToCard = card.meldsToCard == null ? null : (MeldCard) card.meldsToCard.copy();
 
         spellAbility = null; // will be set on first getSpellAbility call if card has one
         flipCard = card.flipCard;
@@ -144,7 +142,7 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
 
     @Override
     public void assignNewId() {
-        this.objectId = UUID.randomUUID();
+        this.objectId = ObjectIds.newId();
         this.abilities.newOriginalId();
         this.abilities.setSourceId(objectId);
         if (this.spellAbility != null) {
@@ -278,7 +276,9 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
                     && mainCardState != null
                     && !mainCardState.hasLostAllAbilities()
                     && mainCardState.getAbilities().containsClass(FlashbackAbility.class)) {
-                FlashbackAbility flash = new FlashbackAbility(this, this.getManaCost());
+                // made on every call: derived ids, so the ability cast is the same one the player was offered
+                FlashbackAbility flash = ObjectIds.createDerived(this.getId(), "flashback",
+                        () -> new FlashbackAbility(this, this.getManaCost()));
                 flash.setSourceId(this.getId());
                 flash.setControllerId(this.getOwnerId());
                 flash.setSpellAbilityType(this.getSpellAbility().getSpellAbilityType());

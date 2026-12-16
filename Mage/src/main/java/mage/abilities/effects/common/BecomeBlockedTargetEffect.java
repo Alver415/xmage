@@ -1,5 +1,6 @@
 package mage.abilities.effects.common;
 
+import mage.util.ObjectIds;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
 import mage.abilities.Mode;
@@ -52,7 +53,7 @@ public class BecomeBlockedTargetEffect extends OneShotEffect {
             game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CREATURE_BLOCKED, permanent.getId(), source, null));
             morSet.add(new MageObjectReference(permanent, game));
         }
-        String key = UUID.randomUUID().toString();
+        String key = ObjectIds.newId().toString();
         game.getState().setValue("becameBlocked_" + key, morSet);
         game.fireEvent(GameEvent.getEvent(
                 GameEvent.EventType.BATCH_BLOCK_NONCOMBAT,

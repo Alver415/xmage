@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
@@ -90,7 +91,7 @@ public class PlotAbility extends SpecialAction {
     static UUID getPlotExileId(UUID playerId, Game game) {
         UUID exileId = (UUID) game.getState().getValue("PlotExileId" + playerId.toString());
         if (exileId == null) {
-            exileId = UUID.randomUUID();
+            exileId = ObjectIds.newId();
             game.getState().setValue("PlotExileId" + playerId, exileId);
         }
         return exileId;

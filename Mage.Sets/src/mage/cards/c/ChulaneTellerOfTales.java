@@ -1,5 +1,6 @@
 package mage.cards.c;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.abilities.Ability;
 import mage.abilities.common.SimpleActivatedAbility;
@@ -64,8 +65,8 @@ public final class ChulaneTellerOfTales extends CardImpl {
 }
 
 class ChulaneTellerOfTalesEffect extends OneShotEffect {
-    private static final Effect effect1 = new DrawCardSourceControllerEffect(1);
-    private static final Effect effect2 = new PutCardFromHandOntoBattlefieldEffect(StaticFilters.FILTER_CARD_LAND_A);
+    private static final Effect effect1 = ObjectIds.createStatic("ChulaneTellerOfTales.effect1", () -> new DrawCardSourceControllerEffect(1));
+    private static final Effect effect2 = ObjectIds.createStatic("ChulaneTellerOfTales.effect2", () -> new PutCardFromHandOntoBattlefieldEffect(StaticFilters.FILTER_CARD_LAND_A));
 
     ChulaneTellerOfTalesEffect() {
         super(Outcome.Benefit);

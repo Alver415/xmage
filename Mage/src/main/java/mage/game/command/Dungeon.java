@@ -1,5 +1,6 @@
 package mage.game.command;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObject;
 import mage.ObjectColor;
@@ -48,7 +49,7 @@ public class Dungeon extends CommandObjectImpl {
     }
 
     private static final List<CardType> cardTypes = Collections.unmodifiableList(Arrays.asList(CardType.DUNGEON));
-    private static final ManaCosts<ManaCost> emptyCost = new ManaCostsImpl<>();
+    private static final ManaCosts<ManaCost> emptyCost = ObjectIds.createStatic("Dungeon.emptyCost", () -> new ManaCostsImpl<>());
 
     private UUID controllerId;
     private boolean copy;
@@ -188,7 +189,7 @@ public class Dungeon extends CommandObjectImpl {
 
     public void setSourceObjectAndInitImage() {
         // image
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(this.getClass().getName(), null);
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(this.getClass().getName(), null, this.getId());
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());
             this.setUsesVariousArt(false);

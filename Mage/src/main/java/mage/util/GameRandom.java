@@ -27,6 +27,7 @@ public final class GameRandom extends Random implements Copyable<GameRandom> {
 
     // no field initializer: Random's constructor calls setSeed before subclass fields are initialized
     private long state;
+    private transient Runnable tracer;
 
     public GameRandom(long seed) {
         super(seed);
@@ -42,12 +43,36 @@ public final class GameRandom extends Random implements Copyable<GameRandom> {
         return new GameRandom(this);
     }
 
+    /**
+     * Current position of the generator, for determinism checks: two runs of the same game must agree on it.
+     */
+    public long getPosition() {
+        return state;
+    }
+
+    /**
+     * Continue from the position of another generator (state restore): this instance and its tracer stay.
+     */
+    public void setPosition(GameRandom source) {
+        this.state = source.state;
+    }
+
     @Override
     public synchronized void setSeed(long seed) {
         this.state = seed;
     }
 
+    /**
+     * Observer of every draw, for determinism checks: find out which code drew. Not copied.
+     */
+    public void setTracer(Runnable tracer) {
+        this.tracer = tracer;
+    }
+
     private long nextLong64() {
+        if (tracer != null) {
+            tracer.run();
+        }
         long z = (state += GOLDEN_GAMMA);
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
         z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;

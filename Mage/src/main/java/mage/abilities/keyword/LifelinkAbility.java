@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class LifelinkAbility extends StaticAbility implements MageSingleton {
     private static final LifelinkAbility instance;
 
     static {
-        instance = new LifelinkAbility();
+        instance = ObjectIds.createStatic(LifelinkAbility.class, LifelinkAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_LIFELINK);
     }
 

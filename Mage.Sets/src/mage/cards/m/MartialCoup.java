@@ -1,6 +1,7 @@
 
 package mage.cards.m;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.CardImpl;
@@ -41,7 +42,7 @@ public final class MartialCoup extends CardImpl {
 
 class MartialCoupEffect extends OneShotEffect {
 
-    private static SoldierToken token = new SoldierToken();
+    private static SoldierToken token = ObjectIds.createStatic("MartialCoup.token", () -> new SoldierToken());
 
     public MartialCoupEffect() {
         super(Outcome.PutCreatureInPlay);

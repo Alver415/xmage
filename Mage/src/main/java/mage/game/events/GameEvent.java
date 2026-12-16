@@ -1,5 +1,6 @@
 package mage.game.events;
 
+import mage.util.ObjectIds;
 import mage.ApprovingObject;
 import mage.MageIdentifier;
 import mage.abilities.Ability;
@@ -819,7 +820,7 @@ public class GameEvent implements Serializable {
         this.playerId = playerId;
         this.flag = flag;
         this.approvingObject = approvingObject;
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
     }
 
     public EventType getType() {
@@ -828,6 +829,23 @@ public class GameEvent implements Serializable {
 
     public UUID getId() {
         return id;
+    }
+
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash (see MageObjectImpl.hashCode): batch events keep their events
+     * in hash sets, and triggers act in that order. Equals is still identity.
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID eventId = getId();
+            int hash = eventId == null ? 0 : eventId.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
     }
 
     /**

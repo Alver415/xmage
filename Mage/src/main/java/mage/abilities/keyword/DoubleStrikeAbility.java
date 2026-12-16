@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class DoubleStrikeAbility extends StaticAbility implements MageSingleton 
     private static final DoubleStrikeAbility instance;
 
     static {
-        instance = new DoubleStrikeAbility();
+        instance = ObjectIds.createStatic(DoubleStrikeAbility.class, DoubleStrikeAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_DOUBLE_STRIKE);
     }
 

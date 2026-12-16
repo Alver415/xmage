@@ -1,5 +1,6 @@
 package mage.game;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.cards.Card;
 import mage.filter.FilterCard;
@@ -15,7 +16,7 @@ import java.util.stream.Collectors;
  */
 public class Exile implements Serializable, Copyable<Exile> {
 
-    private static final UUID PERMANENT = UUID.randomUUID();
+    private static final UUID PERMANENT = ObjectIds.staticId("mage.game.Exile.PERMANENT"); // same in every JVM, see ObjectIds
 
     private final Map<UUID, ExileZone> exileZones = new HashMap<>();
 

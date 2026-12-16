@@ -1,6 +1,7 @@
 
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import java.io.ObjectStreamException;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
@@ -12,7 +13,7 @@ import mage.constants.Zone;
  */
 public class HasteAbility extends StaticAbility implements MageSingleton {
 
-    private static final HasteAbility instance = new HasteAbility();
+    private static final HasteAbility instance = ObjectIds.createStatic(HasteAbility.class, HasteAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

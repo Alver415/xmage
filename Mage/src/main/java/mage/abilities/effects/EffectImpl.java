@@ -1,5 +1,6 @@
 package mage.abilities.effects;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.Mode;
 import mage.constants.EffectType;
@@ -29,7 +30,7 @@ public abstract class EffectImpl implements Effect {
     protected String concatPrefix = ""; // combines multiple effects in text rule
 
     public EffectImpl(Outcome outcome) {
-        this.id = UUID.randomUUID();
+        this.id = ObjectIds.newId();
         this.outcome = outcome;
 
         initNewTargetPointer();
@@ -59,6 +60,23 @@ public abstract class EffectImpl implements Effect {
     @Override
     public UUID getId() {
         return id;
+    }
+
+    // see hashCode
+    private int stableHash;
+
+    /**
+     * Deterministic instead of Object's identity hash (see MageObjectImpl.hashCode): iteration order of hash sets
+     * and maps with effects must be the same when a game is replayed. Equals is still identity.
+     */
+    @Override
+    public int hashCode() {
+        if (stableHash == 0) {
+            UUID effectId = getId();
+            int hash = effectId == null ? 0 : effectId.hashCode();
+            stableHash = hash == 0 ? 1 : hash;
+        }
+        return stableHash;
     }
 
     @Override
@@ -113,7 +131,7 @@ public abstract class EffectImpl implements Effect {
     @Override
     public void newId() {
         if (!(this instanceof MageSingleton)) {
-            this.id = UUID.randomUUID();
+            this.id = ObjectIds.newId();
         }
     }
 

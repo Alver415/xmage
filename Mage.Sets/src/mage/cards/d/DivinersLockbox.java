@@ -1,5 +1,6 @@
 package mage.cards.d;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.ActivateAsSorceryActivatedAbility;
 import mage.abilities.costs.common.TapSourceCost;
@@ -49,7 +50,7 @@ public final class DivinersLockbox extends CardImpl {
 
 class DivinersLockboxEffect extends OneShotEffect {
 
-    private static final Effect sacEffect = new SacrificeSourceEffect();
+    private static final Effect sacEffect = ObjectIds.createStatic("DivinersLockbox.sacEffect", () -> new SacrificeSourceEffect());
 
     DivinersLockboxEffect() {
         super(Outcome.Benefit);

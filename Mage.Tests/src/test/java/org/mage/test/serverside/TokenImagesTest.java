@@ -739,13 +739,19 @@ public class TokenImagesTest extends CardTestPlayerBase {
 
     @Test
     public void test_Abilities_Incubator_PhyrexianTokenMustUseAllImages() {
-        // random token images must take all 3 diff images of MOM-Phyrexian
+        // token images of diff tokens must take all 3 diff images of MOM-Phyrexian
         // (it's a direct call without game, so big amount is fast and fail chance is 3 * (2/3)^1000)
         Set<Integer> usedImages = new HashSet<>();
         IntStream.range(0, 1000).forEach(x -> usedImages.add(TokenRepository.instance
-                .findPreferredTokenInfoForClass(Phyrexian00Token.class.getName(), "MOM")
+                .findPreferredTokenInfoForClass(Phyrexian00Token.class.getName(), "MOM", UUID.randomUUID())
                 .getImageNumber()));
         Assert.assertEquals("must use all images", new HashSet<>(Arrays.asList(1, 2, 3)), usedImages);
+
+        // but the same token must always get the same image (view updates, game replays)
+        UUID tokenId = UUID.randomUUID();
+        Integer image = TokenRepository.instance.findPreferredTokenInfoForClass(Phyrexian00Token.class.getName(), "MOM", tokenId).getImageNumber();
+        IntStream.range(0, 100).forEach(x -> Assert.assertEquals("same token must keep its image", image,
+                TokenRepository.instance.findPreferredTokenInfoForClass(Phyrexian00Token.class.getName(), "MOM", tokenId).getImageNumber()));
     }
 
     @Test

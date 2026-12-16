@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.MageObject;
 import mage.abilities.Ability;
 import mage.game.Game;
@@ -17,7 +18,7 @@ public class HexproofFromRedAbility extends HexproofBaseAbility {
     private static final HexproofFromRedAbility instance;
 
     static {
-        instance = new HexproofFromRedAbility();
+        instance = ObjectIds.createStatic(HexproofFromRedAbility.class, HexproofFromRedAbility::new);
     }
 
     private Object readResolve() throws ObjectStreamException {

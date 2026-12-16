@@ -1,5 +1,6 @@
 package mage.cards.l;
 
+import mage.util.ObjectIds;
 import mage.MageIdentifier;
 import mage.MageInt;
 import mage.MageObject;
@@ -186,7 +187,7 @@ class LockeTreasureHunterWatcher extends Watcher {
     }
 
     private void handleSaveCards(Cards cards, Game game, Ability source) {
-        UUID permissionId = UUID.randomUUID();
+        UUID permissionId = ObjectIds.newId();
         playerPermissionMap.put(permissionId, source.getControllerId());
         Condition condition = new LockeTreasureHunterCondition(permissionId);
         for (Card card : cards.getCards(game)) {

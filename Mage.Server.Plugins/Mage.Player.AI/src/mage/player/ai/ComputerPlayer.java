@@ -748,7 +748,8 @@ public class ComputerPlayer extends PlayerImpl {
     private List<MageObject> getSortedProducers(ManaCosts<ManaCost> unpaid, Game game) {
         List<MageObject> unsorted = this.getAvailableManaProducers(game);
         unsorted.addAll(this.getAvailableManaProducersWithCost(game));
-        Map<MageObject, Integer> scored = new HashMap<>();
+        // linked: objects hash by identity, so a HashMap would order equal scores differently on every run
+        Map<MageObject, Integer> scored = new LinkedHashMap<>();
         for (MageObject mageObject : unsorted) {
             int score = 0;
             for (ManaCost cost : unpaid) {

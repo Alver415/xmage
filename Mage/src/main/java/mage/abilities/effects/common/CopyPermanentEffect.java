@@ -29,7 +29,6 @@ public class CopyPermanentEffect extends OneShotEffect {
     private final FilterPermanent filter;
     private final CopyApplier applier;
     private final boolean useTargetOfAbility;
-    private Permanent bluePrintPermanent;
     private Duration duration = Duration.Custom;
 
     public CopyPermanentEffect() {
@@ -68,9 +67,6 @@ public class CopyPermanentEffect extends OneShotEffect {
         super(effect);
         this.filter = effect.filter.copy();
         this.applier = effect.applier;
-        if (effect.bluePrintPermanent != null) {
-            this.bluePrintPermanent = effect.bluePrintPermanent.copy();
-        }
         this.useTargetOfAbility = effect.useTargetOfAbility;
         this.duration = effect.duration;
     }
@@ -100,7 +96,9 @@ public class CopyPermanentEffect extends OneShotEffect {
         if (copyFromPermanent == null) {
             return true;
         }
-        bluePrintPermanent = game.copyPermanent(duration, copyFromPermanent, sourcePermanent.getId(), source, applier);
+        // a local, not a field: effect instances are shared by the card and the game's effect lists only until the
+        // game is copied, so a field set here would be seen in the original game but not in its copies
+        Permanent bluePrintPermanent = game.copyPermanent(duration, copyFromPermanent, sourcePermanent.getId(), source, applier);
         if (bluePrintPermanent == null) {
             return false;
         }
@@ -177,10 +175,6 @@ public class CopyPermanentEffect extends OneShotEffect {
             return false;
         }
         return true;
-    }
-
-    public Permanent getBluePrintPermanent() {
-        return bluePrintPermanent;
     }
 
     @Override

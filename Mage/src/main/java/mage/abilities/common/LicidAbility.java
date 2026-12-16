@@ -1,5 +1,6 @@
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.ActivatedAbilityImpl;
 import mage.abilities.SpecialAction;
@@ -68,7 +69,7 @@ class LicidEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Permanent licid = source.getSourcePermanentIfItStillExists(game);
         if (licid != null) {
-            UUID messageId = UUID.randomUUID();
+            UUID messageId = ObjectIds.newId();
             LicidContinuousEffect effect = new LicidContinuousEffect(messageId);
             effect.setTargetPointer(new FixedTarget(licid, game));
             game.addEffect(effect, source);

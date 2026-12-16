@@ -23,7 +23,7 @@ public class Speed extends Designation {
         super(DesignationType.SPEED);
         addAbility(new SpeedTriggeredAbility());
 
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_SPEED, null);
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForXmage(TokenRepository.XMAGE_IMAGE_NAME_SPEED, this.getId());
         if (foundInfo != null) {
             this.setExpansionSetCode(foundInfo.getSetCode());
             this.setUsesVariousArt(true);

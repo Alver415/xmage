@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.EvasionAbility;
 import mage.abilities.MageSingleton;
@@ -15,7 +16,7 @@ import java.io.ObjectStreamException;
  */
 public class SpaceflightAbility extends EvasionAbility implements MageSingleton {
 
-    private static final SpaceflightAbility instance = new SpaceflightAbility();
+    private static final SpaceflightAbility instance = ObjectIds.createStatic(SpaceflightAbility.class, SpaceflightAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

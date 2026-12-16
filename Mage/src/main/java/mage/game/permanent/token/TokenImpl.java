@@ -1,5 +1,6 @@
 package mage.game.permanent.token;
 
+import mage.util.ObjectIds;
 import mage.*;
 import mage.abilities.Ability;
 import mage.abilities.SpellAbility;
@@ -189,7 +190,10 @@ public abstract class TokenImpl extends MageObjectImpl implements Token {
         }
 
         // search by set code
-        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(token.getClass().getName(), setCode);
+        // image variant from a fresh id: a new pick for each creation (effects reuse their token object), still the
+        // same on replays, and it never draws from game.getRandom() (images in the token database must not
+        // change the game's random sequence)
+        TokenInfo foundInfo = TokenRepository.instance.findPreferredTokenInfoForClass(token.getClass().getName(), setCode, ObjectIds.newId());
         if (foundInfo != null) {
             return foundInfo;
         }

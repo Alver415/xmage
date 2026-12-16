@@ -1,5 +1,6 @@
 package mage.cards.s;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.common.AttacksTriggeredAbility;
 import mage.abilities.effects.OneShotEffect;
@@ -45,7 +46,7 @@ public final class StampedeSurfer extends CardImpl {
 
 class StampedeSurferEffect extends OneShotEffect {
 
-    private static final Token token = new Boar2Token();
+    private static final Token token = ObjectIds.createStatic("StampedeSurfer.token", () -> new Boar2Token());
 
     StampedeSurferEffect() {
         super(Outcome.Benefit);

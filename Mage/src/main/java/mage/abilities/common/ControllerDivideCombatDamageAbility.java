@@ -1,6 +1,7 @@
 
 package mage.abilities.common;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 
@@ -14,7 +15,7 @@ import mage.constants.Zone;
  */
 public class ControllerDivideCombatDamageAbility extends StaticAbility implements MageSingleton {
 
-    private static final ControllerDivideCombatDamageAbility instance =  new ControllerDivideCombatDamageAbility();
+    private static final ControllerDivideCombatDamageAbility instance = ObjectIds.createStatic(ControllerDivideCombatDamageAbility.class, ControllerDivideCombatDamageAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

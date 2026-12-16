@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.SpellAbility;
 import mage.abilities.StaticAbility;
@@ -183,7 +184,7 @@ class OfferingAsThoughEffect extends AsThoughEffectImpl {
                     game.getState().setValue("offering_" + card.getId(), true);
                     Permanent offer = game.getPermanent(target.getFirstTarget());
                     if (offer != null) {
-                        UUID activationId = UUID.randomUUID();
+                        UUID activationId = ObjectIds.newId();
                         OfferingCostReductionEffect effect = new OfferingCostReductionEffect(activationId);
                         effect.setTargetPointer(new FixedTarget(offer, game));
                         game.addEffect(effect, source);

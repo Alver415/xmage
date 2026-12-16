@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.abilities.icon.CardIconImpl;
@@ -15,7 +16,7 @@ public class TrampleAbility extends StaticAbility implements MageSingleton {
     private static final TrampleAbility instance;
 
     static {
-        instance = new TrampleAbility();
+        instance = ObjectIds.createStatic(TrampleAbility.class, TrampleAbility::new);
         instance.addIcon(CardIconImpl.ABILITY_TRAMPLE);
     }
 

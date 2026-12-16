@@ -1,5 +1,6 @@
 package mage.cards.b;
 
+import mage.util.ObjectIds;
 import mage.MageInt;
 import mage.MageObjectReference;
 import mage.abilities.Ability;
@@ -141,7 +142,7 @@ class BalduvianWarlordUnblockEffect extends OneShotEffect {
                                         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.CREATURE_BLOCKED, bandedId, source, null));
                                     }
                                 }
-                                String key = UUID.randomUUID().toString();
+                                String key = ObjectIds.newId().toString();
                                 game.getState().setValue("becameBlocked_" + key, morSet);
                                 game.fireEvent(GameEvent.getEvent(
                                         GameEvent.EventType.BATCH_BLOCK_NONCOMBAT,

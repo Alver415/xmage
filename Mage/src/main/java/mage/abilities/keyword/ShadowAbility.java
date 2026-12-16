@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.Ability;
 import mage.abilities.EvasionAbility;
 import mage.abilities.MageSingleton;
@@ -18,7 +19,7 @@ import java.io.ObjectStreamException;
  */
 public class ShadowAbility extends EvasionAbility implements MageSingleton {
 
-    private static final ShadowAbility instance = new ShadowAbility();
+    private static final ShadowAbility instance = ObjectIds.createStatic(ShadowAbility.class, ShadowAbility::new);
 
     private Object readResolve() throws ObjectStreamException {
         return instance;

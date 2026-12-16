@@ -1,5 +1,6 @@
 package mage.abilities.effects.common;
 
+import mage.util.ObjectIds;
 import mage.MageItem;
 import mage.abilities.Ability;
 import mage.abilities.effects.PreventionEffectImpl;
@@ -62,12 +63,12 @@ public class PreventAllDamageToAllEffect extends PreventionEffectImpl {
         FilterPermanent filter1 = filterPermanent;
         if (filter1 == null) {
             filter1 = new FilterPermanent();
-            filter1.add(new PermanentIdPredicate(UUID.randomUUID())); // disable filter
+            filter1.add(new PermanentIdPredicate(ObjectIds.newId())); // disable filter
         }
         FilterPlayer filter2 = filterPlayer;
         if (filter2 == null) {
             filter2 = new FilterPlayer();
-            filter2.add(new PlayerIdPredicate(UUID.randomUUID())); // disable filter
+            filter2.add(new PlayerIdPredicate(ObjectIds.newId())); // disable filter
         }
 
         return new FilterPermanentOrPlayer(message, filter1, filter2);

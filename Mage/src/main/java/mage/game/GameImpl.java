@@ -83,6 +83,7 @@ import org.apache.log4j.Logger;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -163,6 +164,7 @@ public abstract class GameImpl implements Game {
     private boolean scopeRelevant = false; // replacement effects: used to indicate that currently applied replacement effects have to check for scope relevance (614.12 13/01/18)
     private boolean saveGame = false; // replay code, not done
     private long randomSeed; // start seed of state's GameRandom, see setRandomSeed
+    private transient Consumer<Game> priorityTracer; // determinism checks: called on each priority, not copied
     private int priorityTime; // Match time limit (per player). Set at the start of the match and only goes down.
     private int bufferTime; // Buffer time before priority time starts going down. Buffer time is refreshed every time the timer starts.
     private final int startingLife;
@@ -195,6 +197,8 @@ public abstract class GameImpl implements Game {
         this.state = new GameState();
         // still seeded from the global random, so RandomUtil.setSeed before game creation also fixes the game
         setRandomSeed(RandomUtil.newGameSeed());
+        // separate seed: ids must not follow the same sequence as random draws
+        this.state.initIdGenerator(RandomUtil.newGameSeed());
         this.startingLife = startingLife;
         this.startingHandSize = startingHandSize;
         this.executingRollback = false;
@@ -1059,6 +1063,14 @@ public abstract class GameImpl implements Game {
         state.getRandom().setSeed(seed);
     }
 
+    /**
+     * Observer called each time a player is about to get priority, for determinism checks
+     * (see GameFingerprint). Not copied to game copies, so simulations never trace.
+     */
+    public void setPriorityTracer(Consumer<Game> priorityTracer) {
+        this.priorityTracer = priorityTracer;
+    }
+
     @Override
     public int bookmarkState() {
         saveState(true);
@@ -1136,11 +1148,14 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void start(UUID choosingPlayerId) {
-        startTime = new Date();
-        DataCollectorServices.getInstance().onGameStart(this);
-        if (state.getPlayers().values().iterator().hasNext()) {
-            init(choosingPlayerId);
-            play(startingPlayerId);
+        // rules run with this game's deterministic ids, see ObjectIds
+        try (ObjectIds.Scope ignored = ObjectIds.use(state.getIdGenerator())) {
+            startTime = new Date();
+            DataCollectorServices.getInstance().onGameStart(this);
+            if (state.getPlayers().values().iterator().hasNext()) {
+                init(choosingPlayerId);
+                play(startingPlayerId);
+            }
         }
     }
 
@@ -1273,6 +1288,13 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void resume() {
+        // rules run with this game's deterministic ids, see ObjectIds
+        try (ObjectIds.Scope ignored = ObjectIds.use(state.getIdGenerator())) {
+            resumePlay();
+        }
+    }
+
+    private void resumePlay() {
         playerList = state.getPlayerList(state.getActivePlayerId());
         Player player = getPlayer(playerList.get());
         boolean wasPaused = state.isPaused();
@@ -1889,6 +1911,9 @@ public abstract class GameImpl implements Game {
                                     resetLKI();
                                 }
                                 saveState(false);
+                                if (priorityTracer != null) {
+                                    priorityTracer.accept(this);
+                                }
                                 if (isPaused() || checkIfGameIsOver()) {
                                     return;
                                 }

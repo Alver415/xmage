@@ -1,5 +1,6 @@
 package mage.abilities.keyword;
 
+import mage.util.ObjectIds;
 import mage.abilities.MageSingleton;
 import mage.abilities.StaticAbility;
 import mage.constants.Zone;
@@ -14,7 +15,7 @@ public class ReadAheadAbility extends StaticAbility implements MageSingleton {
     private static final ReadAheadAbility instance;
 
     static {
-        instance = new ReadAheadAbility();
+        instance = ObjectIds.createStatic(ReadAheadAbility.class, ReadAheadAbility::new);
     }
 
     private Object readResolve() throws ObjectStreamException {
