@@ -5,7 +5,9 @@ import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.InstanceCreator;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonSerializer;
 import com.google.gson.TypeAdapter;
 import com.google.gson.TypeAdapterFactory;
 import com.google.gson.reflect.TypeToken;
@@ -15,6 +17,8 @@ import com.google.gson.stream.JsonWriter;
 import mage.game.match.MatchOptions;
 import mage.game.tournament.TournamentOptions;
 import mage.players.net.UserData;
+import mage.view.CardsView;
+import mage.view.ExileView;
 
 import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
@@ -46,7 +50,22 @@ public final class GatewayJson {
                 .registerTypeAdapter(UserData.class, (InstanceCreator<UserData>) type -> UserData.getDefaultUserDataView())
                 .registerTypeAdapter(MatchOptions.class, (InstanceCreator<MatchOptions>) type -> new MatchOptions("", "", false))
                 .registerTypeAdapter(TournamentOptions.class, (InstanceCreator<TournamentOptions>) type -> new TournamentOptions("", "", false))
+                .registerTypeAdapter(ExileView.class, exileZone())
                 .create();
+    }
+
+    /**
+     * An exile zone is a map of its cards with a name and an id of its own (a card's "until this leaves" zone, named
+     * after it): written as {id, name, cards}, since a map is otherwise written as its entries alone.
+     */
+    private static JsonSerializer<ExileView> exileZone() {
+        return (zone, type, context) -> {
+            JsonObject json = new JsonObject();
+            json.add("id", context.serialize(zone.getId()));
+            json.add("name", context.serialize(zone.getName()));
+            json.add("cards", context.serialize(zone, CardsView.class));
+            return json;
+        };
     }
 
     /**

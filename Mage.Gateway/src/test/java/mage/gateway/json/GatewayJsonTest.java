@@ -3,9 +3,11 @@ package mage.gateway.json;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import mage.constants.SkillLevel;
+import mage.game.ExileZone;
 import mage.game.match.MatchOptions;
 import mage.players.PlayerType;
 import mage.players.net.UserData;
+import mage.view.ExileView;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
@@ -53,6 +55,17 @@ public class GatewayJsonTest {
         assertThat(json.has("machinery")).isFalse();
         assertThat(json.has("failure")).isFalse();
         assertThat(gson.toJson("<b>&</b>")).isEqualTo("\"<b>&</b>\"");
+    }
+
+    @Test
+    public void writesAnExileZoneWithItsNameAndId() {
+        UUID id = new UUID(0, 7);
+        JsonObject json = gson.toJsonTree(new ExileView(new ExileZone(id, "Lagrella, the Magpie - Exile"), null, null))
+                .getAsJsonObject();
+
+        assertThat(json.get("id").getAsString()).isEqualTo(id.toString());
+        assertThat(json.get("name").getAsString()).isEqualTo("Lagrella, the Magpie - Exile");
+        assertThat(json.get("cards").isJsonObject()).isTrue();
     }
 
     @Test

@@ -46,6 +46,7 @@ import mage.target.Targets;
 import mage.util.CardUtil;
 import mage.util.ManaUtil;
 import mage.util.SubTypes;
+import org.apache.log4j.Logger;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -56,6 +57,7 @@ import java.util.stream.Collectors;
 public class CardView extends SimpleCardView {
 
     private static final long serialVersionUID = 1L;
+    private static final Logger LOGGER = Logger.getLogger(CardView.class);
 
     protected UUID parentId;
     @Expose
@@ -66,6 +68,8 @@ public class CardView extends SimpleCardView {
     protected String displayFullName;
     @Expose
     protected List<String> rules;
+    @Expose
+    protected List<String> printedRules; // printed on the card (no granted abilities, copy effects or game info), null if same as rules
     @Expose
     protected String power;
     @Expose
@@ -196,6 +200,7 @@ public class CardView extends SimpleCardView {
         this.displayName = cardView.displayName;
         this.displayFullName = cardView.displayFullName;
         this.rules = new ArrayList<>(cardView.rules);
+        this.printedRules = cardView.printedRules == null ? null : new ArrayList<>(cardView.printedRules);
 
         this.power = cardView.power;
         this.toughness = cardView.toughness;
@@ -546,6 +551,13 @@ public class CardView extends SimpleCardView {
             } else {
                 this.rarity = card.getRarity();
                 this.isToken = false;
+            }
+
+            if (game != null && this.rules != null) {
+                List<String> printed = findPrintedRules(sourceCard);
+                if (printed != null && !printed.equals(this.rules)) {
+                    this.printedRules = printed;
+                }
             }
 
             this.extraDeckCard = card.isExtraDeckCard();
@@ -1280,6 +1292,34 @@ public class CardView extends SimpleCardView {
 
     public List<String> getRules() {
         return rules;
+    }
+
+    /**
+     * Rules printed on the card: its own abilities only, without abilities granted by effects, copy effects or the
+     * game's additional info and hints (like commander casts)
+     *
+     * @return null if the same as getRules()
+     */
+    public List<String> getPrintedRules() {
+        return printedRules;
+    }
+
+    private static List<String> findPrintedRules(Card sourceCard) {
+        try {
+            if (sourceCard instanceof PermanentCard) {
+                return ((PermanentCard) sourceCard).getCard().getRules();
+            }
+            if (sourceCard instanceof PermanentToken) {
+                return ((PermanentToken) sourceCard).getToken().getAbilities().getRules();
+            }
+            if (sourceCard instanceof Spell) {
+                return ((Spell) sourceCard).getCard().getRules();
+            }
+            return sourceCard.getRules();
+        } catch (Exception e) {
+            LOGGER.error("Can't find printed rules for " + sourceCard.getName(), e);
+            return null;
+        }
     }
 
     public void overrideRules(List<String> rules) {
