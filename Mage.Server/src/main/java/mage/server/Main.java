@@ -7,9 +7,6 @@ import mage.cards.decks.DeckValidatorFactory;
 import mage.cards.repository.CardScanner;
 import mage.cards.repository.PluginClassloaderRegistery;
 import mage.cards.repository.RepositoryUtil;
-import mage.gateway.GatewayConfig;
-import mage.gateway.GatewayServer;
-import mage.gateway.library.Library;
 import mage.interfaces.MageServer;
 import mage.remote.Connection;
 import mage.remote.SessionImpl;
@@ -84,7 +81,6 @@ public final class Main {
     private static final String defaultConfigPath = Paths.get("config", "config.xml").toString();
 
     private static TransporterServer server;
-    private static GatewayServer gateway;
 
     // Special test mode:
     // - fast game buttons;
@@ -284,11 +280,6 @@ public final class Main {
         logger.info("Config - mail passw. len.: " + config.getMailPassword().length());
         logger.info("Config - mail from addre.: " + config.getMailFromAddress());
         logger.info("Config - google account  : " + config.getGoogleAccount());
-        logger.info("Config - gateway         : " + (config.isGatewayEnabled()
-                ? config.getGatewayAddress() + ":" + config.getGatewayPort()
-                + ", token " + (config.getGatewayToken().isEmpty() ? "none" : "set")
-                + ", origins " + config.getGatewayAllowedOrigins()
-                : "disabled"));
 
         logger.info("Loaded game types: " + gameTypes
                 + ", tourneys: " + tourneyTypes
@@ -321,49 +312,12 @@ public final class Main {
                     logger.info("MAGE server running in test mode");
                 }
                 initStatistics();
-                startGateway(config);
             } else {
                 logger.fatal("Unable to start MAGE server - another server is already started");
             }
         } catch (Exception ex) {
             logger.fatal("Failed to start server - " + connection.toString(), ex);
         }
-    }
-
-    /**
-     * Mage.Gateway (config.xml: gateway) for clients that can't use the Java client. Its sessions connect to this
-     * server like any client; its library operations use this server's card database and deck types.
-     */
-    private static void startGateway(ConfigSettings config) {
-        if (!config.isGatewayEnabled()) {
-            return;
-        }
-        try {
-            GatewayConfig.Builder settings = GatewayConfig.builder()
-                    .bindAddress(config.getGatewayAddress())
-                    .port(config.getGatewayPort())
-                    .token(config.getGatewayToken())
-                    .server(gatewayServerHost(config.getServerAddress()), config.getPort())
-                    .forceRemote(true);
-            for (String origin : config.getGatewayAllowedOrigins()) {
-                settings.allowedOrigin(origin);
-            }
-            gateway = GatewayServer.start(settings.build(), new Library());
-            Runtime.getRuntime().addShutdownHook(new Thread(gateway::close, "XMAGE gateway shutdown"));
-        } catch (IOException | IllegalArgumentException e) {
-            logger.error("Failed to start the gateway - " + e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Where the gateway reaches this server: a wildcard bind address over loopback
-     */
-    static String gatewayServerHost(String serverAddress) {
-        if (serverAddress == null || serverAddress.isEmpty() || "0.0.0.0".equals(serverAddress)
-                || "::".equals(serverAddress) || "[::]".equals(serverAddress)) {
-            return "localhost";
-        }
-        return serverAddress;
     }
 
     static void initStatistics() {
