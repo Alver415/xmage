@@ -660,7 +660,9 @@ public final class CardUtil {
     public static UUID getExileZoneId(String key, Game game) {
         UUID exileId = (UUID) game.getState().getValue(key);
         if (exileId == null) {
-            exileId = ObjectIds.newId();
+            // made on first use, which can be a query (with game ids suspended): derived from the key, so the
+            // id doesn't depend on who asked first
+            exileId = ObjectIds.createDerived(game.getId(), "exileZone:" + key, ObjectIds::newId);
             game.getState().setValue(key, exileId);
         }
         return exileId;

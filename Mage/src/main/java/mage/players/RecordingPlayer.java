@@ -225,6 +225,9 @@ public class RecordingPlayer implements Player {
                 }
                 return;
             }
+            case "unscripted":
+                // custom code of a test (not replayable): the replay goes on without it, see DecisionLog.unscripted
+                return;
             case "unlockManaType":
                 actingPlayer(action, game).getManaPool().unlockManaType((mage.constants.ManaType) action.get(0));
                 return;

@@ -14,6 +14,7 @@ import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 
 import java.util.Set;
 import java.util.Objects;
@@ -258,9 +259,10 @@ public abstract class ActivatedAbilityImpl extends AbilityImpl implements Activa
     @Override
     public int getMaxActivationsPerTurn(Game game) {
         // each activate generate new instance with new id, so all activation code must use originalId, not id
-        GameEvent maxActivationsEvent = new GameEvent(
-                GameEvent.EventType.MAX_ACTIVATIONS,
-                this.getOriginalId(), this, controllerId, maxActivationsPerTurn, false);
+        // asked by legality queries: the event's id is derived, so asking uses up no ids of the game
+        GameEvent maxActivationsEvent = ObjectIds.createDerived(getOriginalId(), "maxActivationsPerTurn",
+                () -> new GameEvent(GameEvent.EventType.MAX_ACTIVATIONS,
+                        this.getOriginalId(), this, controllerId, maxActivationsPerTurn, false));
         game.replaceEvent(maxActivationsEvent);
         return maxActivationsEvent.getAmount();
     }
@@ -268,9 +270,10 @@ public abstract class ActivatedAbilityImpl extends AbilityImpl implements Activa
     @Override
     public int getMaxActivationsPerGame(Game game) {
         // each activate generate new instance with new id, so all activation code must use originalId, not id
-        GameEvent maxActivationsEvent = new GameEvent(
-                GameEvent.EventType.MAX_ACTIVATIONS,
-                this.getOriginalId(), this, controllerId, maxActivationsPerGame, true);
+        // asked by legality queries: the event's id is derived, so asking uses up no ids of the game
+        GameEvent maxActivationsEvent = ObjectIds.createDerived(getOriginalId(), "maxActivationsPerGame",
+                () -> new GameEvent(GameEvent.EventType.MAX_ACTIVATIONS,
+                        this.getOriginalId(), this, controllerId, maxActivationsPerGame, true));
         game.replaceEvent(maxActivationsEvent);
         return maxActivationsEvent.getAmount();
     }

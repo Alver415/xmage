@@ -245,6 +245,29 @@ public final class DecisionLog implements Serializable {
     }
 
     /**
+     * Marks custom code run inside a decision that a replay can't run again (a test's runCode): close the scope
+     * right away, before running the code, so engine actions it does are still recorded. A replay skips the mark,
+     * and a log that has one is not expected to replay exactly.
+     */
+    public static Scope unscripted(Game game, UUID playerId, String description) {
+        return action(game, playerId, UNSCRIPTED, () -> values(description));
+    }
+
+    public static final String UNSCRIPTED = "unscripted";
+
+    /**
+     * Whether the log has custom code that a replay can't run again (see unscripted).
+     */
+    public boolean hasUnscripted() {
+        for (Entry entry : entries) {
+            if (entry.getKind() == Kind.ACTION && UNSCRIPTED.equals(entry.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Same as playerAction, for a player's mana pool (paying from the pool by hand: unlockManaType).
      */
     public static Scope poolAction(ManaPool pool, UUID playerId, String name, Supplier<List<Serializable>> description) {

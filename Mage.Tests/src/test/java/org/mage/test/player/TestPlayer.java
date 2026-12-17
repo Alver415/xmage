@@ -920,6 +920,9 @@ public class TestPlayer implements Player, ScriptedCommands {
 
                     // custom code execute
                     if (command.equals(RUN_COMMAND_CODE)) {
+                        // a replay can't run it: marked in the decision log (the game it plays may then differ).
+                        // The mark comes first, so engine actions the code does are still recorded and replayed
+                        DecisionLog.unscripted(game, getId(), action.getActionName()).close();
                         action.getCodePayload().run(action.getActionName(), computerPlayer, game);
                         actions.remove(action);
                         return true;

@@ -175,7 +175,8 @@ public final class TwinGameCheck {
             if (replay == null && !replayed.isReplayComplete()) {
                 replay = "replay used " + replayed.getPosition() + " of " + recorded.getEntries().size() + " log entries";
             }
-            status += replay == null ? " REPLAY_OK" : " REPLAY_DIFF";
+            // custom test code ran inside a decision: a replay can't run it again, so a difference is expected
+            status += replay == null ? " REPLAY_OK" : recorded.hasUnscripted() ? " REPLAY_UNSUPPORTED" : " REPLAY_DIFF";
             if (replay != null) {
                 details = (details == null ? "" : details + "\n") + "replay (" + recorded.getEntries().size()
                         + " log entries, stopped at " + replayed.getPosition() + "): " + replay;
@@ -299,12 +300,33 @@ public final class TwinGameCheck {
     }
 
     /**
-     * First id or random draw made differently by the two runs (or made by only one of them).
+     * The engine part of a creation stack: up to the first frame of the player that decided (a scripted test player
+     * in the original, the replaying wrapper in a replay), which differ even when the engine made the same id.
+     */
+    private static String engineFrames(String stack) {
+        int cut = stack.length();
+        for (String player : new String[]{" < TestPlayer.", " < RecordingPlayer.", " < TestComputerPlayer"}) {
+            int at = stack.indexOf(player);
+            if (at >= 0 && at < cut) {
+                cut = at;
+            }
+        }
+        // a test's own code (runCode lambdas) calling the engine
+        java.util.regex.Matcher testCode = java.util.regex.Pattern.compile(" < \\w+Test\\.lambda\\$").matcher(stack);
+        if (testCode.find() && testCode.start() < cut) {
+            cut = testCode.start();
+        }
+        return stack.substring(0, cut);
+    }
+
+    /**
+     * First id or random draw made differently by the two runs (or made by only one of them). Compares the engine
+     * part of the creation stacks.
      */
     static String firstDifference(String what, List<String> a, List<String> b, String nameA, String nameB) {
         int common = Math.min(a.size(), b.size());
         for (int i = 0; i < common; i++) {
-            if (!a.get(i).equals(b.get(i))) {
+            if (!engineFrames(a.get(i)).equals(engineFrames(b.get(i)))) {
                 return "first " + what + " made differently, #" + i + ":\n  " + nameA + ": " + a.get(i) + "\n  " + nameB + ": " + b.get(i);
             }
         }
