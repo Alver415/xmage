@@ -50,6 +50,17 @@ public final class IdGenerator implements Serializable, Copyable<IdGenerator> {
     }
 
     /**
+     * Goes back to where another generator of the same game was (a timeline seek restores a checkpoint, then replays
+     * from it: the replay must make the same ids again). In place: the game thread keeps using this object.
+     */
+    public void setPosition(IdGenerator source) {
+        if (source.seed != seed) {
+            throw new IllegalArgumentException("id generator of another game");
+        }
+        this.count = source.count;
+    }
+
+    /**
      * Observer of every new id (its index), for determinism checks: find out which code made an id.
      */
     public void setTracer(LongConsumer tracer) {

@@ -7,7 +7,10 @@ import mage.game.Game;
 import mage.game.GameOptions;
 import mage.server.managers.GameManager;
 import mage.server.managers.ManagerFactory;
+import mage.game.timeline.TimelinePosition;
 import mage.view.GameView;
+import mage.view.TimelineSeekStatus;
+import mage.view.TimelineView;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -126,6 +129,24 @@ public class GameManagerImpl implements GameManager {
         if (gameController != null) {
             gameController.sendPlayerAction(playerAction, userId, data);
         }
+    }
+
+    @Override
+    public TimelineView getTimeline(UUID gameId, UUID userId) {
+        return requireGameController(gameId).getTimeline(userId);
+    }
+
+    @Override
+    public TimelineSeekStatus seekTimeline(UUID gameId, UUID userId, TimelinePosition position) {
+        return requireGameController(gameId).seekTimeline(userId, position);
+    }
+
+    private GameController requireGameController(UUID gameId) {
+        GameController gameController = getGameControllerSafe(gameId);
+        if (gameController == null) {
+            throw new IllegalArgumentException("No game " + gameId);
+        }
+        return gameController;
     }
 
     @Override

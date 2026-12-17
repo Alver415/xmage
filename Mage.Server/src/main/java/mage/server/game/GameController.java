@@ -19,6 +19,11 @@ import mage.game.events.TableEvent;
 import mage.game.match.MatchPlayer;
 import mage.game.permanent.Permanent;
 import mage.game.turn.Phase;
+import mage.game.timeline.GameTimeline;
+import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.TimelineEvent;
+import mage.game.timeline.TimelinePoint;
+import mage.game.timeline.TimelinePosition;
 import mage.interfaces.Action;
 import mage.players.Player;
 import mage.server.Main;
@@ -92,6 +97,11 @@ public class GameController implements GameCallback {
     private int turnsToRollback;
     private int requestsOpen;
 
+    // timeline seek waiting for the other players to accept it, see seekTimeline
+    private UUID userRequestingSeek;
+    private TimelinePosition seekRequested;
+    private final Set<UUID> usersToAcceptSeek = new HashSet<>();
+
     public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
         this.managerFactory = managerFactory;
         this.gameExecutor = managerFactory.threadExecutor().getGameExecutor();
@@ -130,6 +140,9 @@ public class GameController implements GameCallback {
                         switch (event.getEventType()) {
                             case UPDATE:
                                 updateGame();
+                                break;
+                            case TIMELINE:
+                                timelineChanged(event.getTimelineEvent());
                                 break;
                             case INFO:
                                 managerFactory.chatManager().broadcast(chatId, "", event.getMessage(), MessageColor.BLACK, true, event.getGame(), MessageType.GAME, null);
@@ -594,6 +607,11 @@ public class GameController implements GameCallback {
                 }
                 break;
             case ADD_PERMISSION_TO_ROLLBACK_TURN:
+                if (seekRequested != null && usersToAcceptSeek.contains(userId)) {
+                    // the same answer accepts a timeline seek
+                    acceptSeek(userId);
+                    break;
+                }
                 if (userRequestingRollback != null && requestsOpen > 0 && !userId.equals(userRequestingRollback)) {
                     requestsOpen--;
                     if (requestsOpen == 0) {
@@ -606,6 +624,10 @@ public class GameController implements GameCallback {
                 break;
             case DENY_PERMISSION_TO_ROLLBACK_TURN: // one player has denied - so cancel the request
             {
+                if (seekRequested != null && usersToAcceptSeek.contains(userId)) {
+                    denySeek(userId);
+                    break;
+                }
                 UUID playerId = getPlayerId(userId);
                 if (playerId != null) {
                     Player player = game.getPlayer(playerId);
@@ -689,6 +711,148 @@ public class GameController implements GameCallback {
                 break;
             default:
                 game.sendPlayerAction(playerAction, getPlayerId(userId), data);
+        }
+    }
+
+    // timeline (games with MatchOptions.timelineEnabled), see mage.game.timeline.GameTimeline
+
+    private GameTimeline requireTimeline() {
+        GameTimeline timeline = game.getTimeline();
+        if (timeline == null) {
+            throw new IllegalStateException("This game has no timeline (MatchOptions.timelineEnabled)");
+        }
+        return timeline;
+    }
+
+    /**
+     * The game's whole history, for its players and watchers.
+     */
+    public TimelineView getTimeline(UUID userId) {
+        if (getPlayerId(userId) == null && !watchers.containsKey(userId)) {
+            throw new IllegalStateException("Only the game's players and watchers can see its timeline");
+        }
+        GameTimeline timeline = requireTimeline();
+        synchronized (this) {
+            UUID requestedBy = userRequestingSeek == null ? null : getPlayerId(userRequestingSeek);
+            TimelinePosition requested = seekRequested;
+            return timeline.inspect(t -> new TimelineView(game.getId(), t, requestedBy, requested));
+        }
+    }
+
+    /**
+     * A player asks to go to a position of the timeline. As a turn rollback: the player must have priority, and the
+     * other human players must accept (asked here; their answers come as ADD/DENY_PERMISSION_TO_ROLLBACK_TURN).
+     *
+     * @throws IllegalArgumentException if there is no such position
+     * @throws IllegalStateException    if the seek isn't possible now (with the reason)
+     */
+    public synchronized TimelineSeekStatus seekTimeline(UUID userId, TimelinePosition position) {
+        GameTimeline timeline = requireTimeline();
+        UUID playerId = getPlayerId(userId);
+        Player player = playerId == null ? null : game.getPlayer(playerId);
+        if (player == null || !player.isInGame()) {
+            throw new IllegalStateException("Only a player in the game can go back or forward");
+        }
+        if (game.hasEnded()) {
+            throw new IllegalStateException("The game is over");
+        }
+        if (!playerId.equals(game.getPriorityPlayerId())) {
+            throw new IllegalStateException("You can only go back or forward when you have priority");
+        }
+        if (seekRequested != null) {
+            throw new IllegalStateException("Another request waits for the players to accept it");
+        }
+        if (game.executingRollback() || timeline.isSeeking()) {
+            throw new IllegalStateException("The game is already going back or forward");
+        }
+        TimelinePosition target = timeline.checkSeek(position);
+        Set<UUID> toAsk = new HashSet<>();
+        for (Player other : game.getState().getPlayers().values()) {
+            Optional<User> otherUser = getUserByPlayerId(other.getId());
+            if (other.isInGame() && other.isHuman() && otherUser.isPresent() && !otherUser.get().getId().equals(userId)) {
+                toAsk.add(otherUser.get().getId());
+            }
+        }
+        if (toAsk.isEmpty()) {
+            game.seekTimeline(target);
+            return TimelineSeekStatus.STARTED;
+        }
+        userRequestingSeek = userId;
+        seekRequested = target;
+        usersToAcceptSeek.addAll(toAsk);
+        String question = "Allow going " + describeSeek(timeline, target) + "?";
+        for (Map.Entry<UUID, GameSessionPlayer> entry : getGameSessionsMap().entrySet()) {
+            Optional<User> asked = getUserByPlayerId(entry.getKey());
+            if (asked.isPresent() && toAsk.contains(asked.get().getId())) {
+                entry.getValue().requestPermissionToSeek(userId, question);
+            }
+        }
+        broadcastTimeline(TimelineEventView.seekRequested(game.getId(), target, playerId));
+        return TimelineSeekStatus.WAITING_FOR_PERMISSION;
+    }
+
+    private static String describeSeek(GameTimeline timeline, TimelinePosition target) {
+        return timeline.inspect(t -> {
+            TimelinePosition now = t.getPosition();
+            TimelineBranch branch = t.getBranch(target.getBranch());
+            String direction = target.getBranch() == now.getBranch() && target.getPoint() > now.getPoint() ? "forward" : "back";
+            if (target.getPoint() >= branch.getPointCount()) {
+                return direction + " to the end of timeline branch " + branch.getId();
+            }
+            TimelinePoint point = branch.getPoint(target.getPoint());
+            return direction + " to turn " + point.getTurn()
+                    + (point.getStep() == null ? "" : " (" + point.getStep().toString() + ")");
+        });
+    }
+
+    private synchronized void acceptSeek(UUID userId) {
+        usersToAcceptSeek.remove(userId);
+        if (!usersToAcceptSeek.isEmpty()) {
+            return;
+        }
+        TimelinePosition target = seekRequested;
+        UUID requester = userRequestingSeek;
+        clearSeekRequest();
+        try {
+            game.seekTimeline(target);
+        } catch (RuntimeException e) {
+            // the game ended or went somewhere meanwhile
+            broadcastTimeline(TimelineEventView.seekDenied(game.getId(), target, getPlayerId(requester), null));
+            game.informPlayers("Going back or forward is no longer possible: " + e.getMessage());
+        }
+    }
+
+    private synchronized void denySeek(UUID userId) {
+        TimelinePosition target = seekRequested;
+        UUID requester = userRequestingSeek;
+        clearSeekRequest();
+        UUID denyingPlayerId = getPlayerId(userId);
+        broadcastTimeline(TimelineEventView.seekDenied(game.getId(), target, getPlayerId(requester), denyingPlayerId));
+        Player denying = denyingPlayerId == null ? null : game.getPlayer(denyingPlayerId);
+        game.informPlayers("Request to go back or forward denied" + (denying == null ? "" : " by " + denying.getLogName()));
+    }
+
+    private void clearSeekRequest() {
+        userRequestingSeek = null;
+        seekRequested = null;
+        usersToAcceptSeek.clear();
+    }
+
+    // from the game (table events): to all players and watchers
+    private void timelineChanged(TimelineEvent event) {
+        broadcastTimeline(TimelineEventView.of(game.getId(), event));
+        if (event.getKind() == TimelineEvent.Kind.SEEK_DONE) {
+            // updates were held back during the seek: the whole game again
+            updateGame();
+        }
+    }
+
+    private void broadcastTimeline(TimelineEventView event) {
+        for (GameSessionPlayer session : getGameSessions()) {
+            session.timelineEvent(event);
+        }
+        for (GameSessionWatcher watcher : getGameSessionWatchers()) {
+            watcher.timelineEvent(event);
         }
     }
 

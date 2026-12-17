@@ -40,6 +40,10 @@ import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.NamePredicate;
 import mage.filter.predicate.permanent.SummoningSicknessPredicate;
 import mage.game.*;
+import mage.game.timeline.GameTimeline;
+import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.TimelinePoint;
+import mage.game.timeline.TimelinePosition;
 import mage.game.combat.CombatGroup;
 import mage.game.command.CommandObject;
 import mage.game.draft.Draft;
@@ -629,6 +633,44 @@ public class TestPlayer implements Player, ScriptedCommands {
         return inGame != null && RecordingPlayer.unwrap(inGame) == this ? inGame : this;
     }
 
+    // TimelineSeek$turn=N$step=STEP$decision=D$... (first such decision on the game's branch, decision optional) or
+    // TimelineSeek$branch=B$point=P$... (point -1: the branch's end)
+    private TimelinePosition findTimelineTarget(Game game, String[] groups, String command) {
+        GameTimeline timeline = game.getTimeline();
+        Assert.assertNotNull("timeline seek needs gameOptions.timelineEnabled: " + command, timeline);
+        if (groups[1].startsWith("branch=")) {
+            int branchId = Integer.parseInt(groups[1].substring(7));
+            int point = Integer.parseInt(groups[2].substring(6));
+            if (point < 0) {
+                TimelineBranch branch = timeline.getBranch(branchId);
+                Assert.assertNotNull("no branch " + branchId + ": " + command, branch);
+                point = timeline.inspect(t -> branch.getPointCount());
+            }
+            return new TimelinePosition(branchId, point);
+        }
+        int turn = Integer.parseInt(groups[1].substring(5));
+        PhaseStep step = PhaseStep.valueOf(groups[2].substring(5));
+        String decision = groups[3].startsWith("decision=") ? groups[3].substring(9) : null;
+        return timeline.inspect(t -> {
+            TimelineBranch branch = t.getBranch(t.getPosition().getBranch());
+            for (int i = Math.max(0, t.getFirstSeekablePoint()); i < branch.getPointCount(); i++) {
+                TimelinePoint point = branch.getPoint(i);
+                if (point.getTurn() == turn && point.getStep() == step
+                        && (decision == null || decision.equals(point.getDecision()))) {
+                    return new TimelinePosition(branch.getId(), i);
+                }
+            }
+            List<String> there = new ArrayList<>();
+            for (int i = 0; i < branch.getPointCount(); i++) {
+                if (branch.getPoint(i).getTurn() == turn && branch.getPoint(i).getStep() == step) {
+                    there.add(branch.getPoint(i).getDecision());
+                }
+            }
+            Assert.fail("no decision at turn " + turn + " " + step + " on " + branch + " (decisions there: " + there + "): " + command);
+            return null;
+        });
+    }
+
     private boolean runAddCounters(String action, Ability source, Game game) {
         String command = action.substring(action.indexOf("addCounters:") + 12);
         String[] groups = command.split("\\$");
@@ -865,6 +907,14 @@ public class TestPlayer implements Player, ScriptedCommands {
                             } else {
                                 Assert.fail("Rollback command misses parameter: " + command);
                             }
+                        }
+                        if (groups[0].equals("TimelineSeek")) {
+                            TimelinePosition target = findTimelineTarget(game, groups, command);
+                            int rollbackBlockNumber = Integer.parseInt(groups[groups.length - 1].substring("rollbackBlock=".length()));
+                            actions.remove(action);
+                            game.seekTimeline(target);
+                            addActionsAfterRollback(game, rollbackBlockNumber);
+                            return true;
                         }
                         if (groups[0].equals("Concede")) {
                             // recorded as a scripted action, so a replay concedes too

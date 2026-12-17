@@ -736,6 +736,25 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     boolean executingRollback();
 
     /**
+     * History of this game, to go back to any decision and forward again (see mage.game.timeline.GameTimeline); null
+     * unless GameOptions.timelineEnabled. Not part of the state: game copies have none.
+     */
+    default mage.game.timeline.GameTimeline getTimeline() {
+        return null;
+    }
+
+    /**
+     * Asks the game to go to a position of its timeline, from any thread: waiting players stop, and the game goes
+     * there and plays on from it. Returns the position it goes to.
+     *
+     * @throws IllegalArgumentException if there is no such position
+     * @throws IllegalStateException    if the game has no timeline or is over
+     */
+    default mage.game.timeline.TimelinePosition seekTimeline(mage.game.timeline.TimelinePosition position) {
+        throw new IllegalStateException("this game has no timeline");
+    }
+
+    /**
      * Add counters to permanent before ETB. Use it before put real permanent to battlefield.
      */
     void setEnterWithCounters(UUID sourceId, Counters counters);

@@ -59,4 +59,15 @@ public interface GamePlay {
      */
     boolean sendPlayerAction(PlayerAction passPriorityAction, UUID gameId, Object data);
 
+    /**
+     * Whole history of a game with MatchOptions.timelineEnabled (see TimelineView); null on error (reported).
+     */
+    mage.view.TimelineView getTimeline(UUID gameId);
+
+    /**
+     * Asks to go to a position of the game's timeline: STARTED, or WAITING_FOR_PERMISSION of the other players;
+     * null on error (reported, with the reason).
+     */
+    mage.view.TimelineSeekStatus seekTimeline(UUID gameId, mage.game.timeline.TimelinePosition position);
+
 }

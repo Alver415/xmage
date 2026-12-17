@@ -257,6 +257,16 @@ public class GameState implements Serializable, Copyable<GameState> {
     }
 
     /**
+     * Restores a timeline checkpoint: as a turn rollback, and the id generator too, since the game then replays its
+     * recorded decisions from here and must make the same ids again (the rest of the game's data is restored by
+     * the game, see GameImpl.restoreCheckpoint).
+     */
+    public void restoreForTimeline(GameState state) {
+        restoreForRollBack(state);
+        this.idGenerator.setPosition(state.idGenerator);
+    }
+
+    /**
      * @param keepStack keep this state's stack instead of the restored one, see Game.restoreStateKeepingStack
      */
     public void restore(GameState state, boolean keepStack) {

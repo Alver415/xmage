@@ -6,6 +6,7 @@ import mage.constants.ManaType;
 import mage.constants.PlayerAction;
 import mage.game.GameException;
 import mage.game.match.MatchOptions;
+import mage.game.timeline.TimelinePosition;
 import mage.game.tournament.TournamentOptions;
 import mage.interfaces.MageClient;
 import mage.interfaces.MageServer;
@@ -1453,6 +1454,37 @@ public class SessionImpl implements Session {
             handleThrowable(t);
         }
         return false;
+    }
+
+    @Override
+    public TimelineView getTimeline(UUID gameId) {
+        try {
+            if (isConnected()) {
+                return server.gameGetTimeline(gameId, sessionId);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
+    public TimelineSeekStatus seekTimeline(UUID gameId, TimelinePosition position) {
+        try {
+            if (isConnected()) {
+                ActionData actionData = new ActionData("SEEK_TIMELINE", gameId, getSessionId());
+                actionData.value = String.valueOf(position);
+                appendJsonLog(actionData);
+                return server.gameSeekTimeline(gameId, sessionId, position);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
     }
 
     @Override

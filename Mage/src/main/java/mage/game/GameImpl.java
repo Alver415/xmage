@@ -50,6 +50,8 @@ import mage.game.combat.CombatGroup;
 import mage.game.command.*;
 import mage.game.command.emblems.EmblemOfCard;
 import mage.game.command.emblems.RadiationEmblem;
+import mage.game.timeline.GameTimeline;
+import mage.game.timeline.TimelinePosition;
 import mage.game.command.emblems.TheRingEmblem;
 import mage.game.command.emblems.XmageHelperEmblem;
 import mage.game.events.*;
@@ -149,6 +151,49 @@ public abstract class GameImpl implements Game {
     protected transient Map<Integer, GameState> gameStatesRollBack = new HashMap<>();
     protected transient boolean executingRollback;
     protected transient int turnToGoToForRollback;
+
+    // whole history of the game, see GameOptions.timelineEnabled
+    private transient GameTimeline timeline;
+
+    /**
+     * What a timeline checkpoint keeps: the state, and the game's data outside it (as a game copy does).
+     */
+    private static final class TimelineCheckpoint {
+        final GameState state;
+        final Map<UUID, Card> gameCards;
+        final Map<UUID, MeldCard> meldCards;
+        final Map<Zone, Map<UUID, MageObject>> lki;
+        final Map<Zone, Map<UUID, CardState>> lkiCardState;
+        final Map<UUID, Map<Integer, MageObject>> lkiExtended;
+        final Map<Zone, Set<UUID>> lkiShortLiving;
+        final Map<String, Map<UUID, Set<UUID>>> targetedMap;
+        final Map<UUID, Counters> enterWithCounters;
+
+        TimelineCheckpoint(GameImpl game) {
+            this.state = game.state.copy();
+            this.gameCards = CardUtil.deepCopyObject(game.gameCards);
+            this.meldCards = CardUtil.deepCopyObject(game.meldCards);
+            this.lki = CardUtil.deepCopyObject(game.lki);
+            this.lkiCardState = CardUtil.deepCopyObject(game.lkiCardState);
+            this.lkiExtended = CardUtil.deepCopyObject(game.lkiExtended);
+            this.lkiShortLiving = CardUtil.deepCopyObject(game.lkiShortLiving);
+            this.targetedMap = CardUtil.deepCopyObject(game.targetedMap);
+            this.enterWithCounters = CardUtil.deepCopyObject(game.enterWithCounters);
+        }
+
+        // copies again: a checkpoint serves many seeks
+        void restoreTo(GameImpl game) {
+            game.state.restoreForTimeline(state.copy());
+            game.gameCards = CardUtil.deepCopyObject(gameCards);
+            game.meldCards = CardUtil.deepCopyObject(meldCards);
+            game.lki = CardUtil.deepCopyObject(lki);
+            game.lkiCardState = CardUtil.deepCopyObject(lkiCardState);
+            game.lkiExtended = CardUtil.deepCopyObject(lkiExtended);
+            game.lkiShortLiving = CardUtil.deepCopyObject(lkiShortLiving);
+            game.targetedMap = CardUtil.deepCopyObject(targetedMap);
+            game.enterWithCounters = CardUtil.deepCopyObject(enterWithCounters);
+        }
+    }
 
     protected Date startTime;
     protected Date endTime;
@@ -1181,12 +1226,80 @@ public abstract class GameImpl implements Game {
         meldCards.clear();
     }
 
+    // before the first decision: players' decisions go through recording wrappers, into the timeline's log
+    private void startTimeline() {
+        state.getPlayers().replaceAll((id, player) -> player instanceof RecordingPlayer ? player : new RecordingPlayer(player));
+        timeline = new GameTimeline(this, new GameTimeline.CheckpointStore() {
+            @Override
+            public Object save() {
+                return new TimelineCheckpoint(GameImpl.this);
+            }
+
+            @Override
+            public void restore(Object data) {
+                restoreTimelineCheckpoint((TimelineCheckpoint) data);
+            }
+        }, gameOptions.timelineMaxCheckpoints);
+        // to the server, as table events (the game controller listens to those from before the game starts)
+        timeline.addListener(event -> {
+            if (!simulation) {
+                tableEventSource.fireTimelineEvent(event, this);
+            }
+        });
+        setDecisionLog(timeline.start());
+    }
+
+    private void restoreTimelineCheckpoint(TimelineCheckpoint checkpoint) {
+        checkpoint.restoreTo(this);
+        playerList.setCurrent(state.getPlayerByOrderId());
+        // bookmarks and turn rollback states belong to the line the game left
+        clearAllBookmarks();
+        gameStatesRollBack.clear();
+        for (Player player : getPlayers().values()) {
+            if (player.isInGame()) {
+                player.abortReset();
+            }
+        }
+    }
+
+    @Override
+    public GameTimeline getTimeline() {
+        return timeline;
+    }
+
+    private boolean isTimelineSeeking() {
+        return timeline != null && timeline.isSeeking();
+    }
+
+    @Override
+    public synchronized TimelinePosition seekTimeline(TimelinePosition position) {
+        if (timeline == null) {
+            throw new IllegalStateException("this game has no timeline");
+        }
+        if (hasEnded() || executingRollback) {
+            throw new IllegalStateException(hasEnded() ? "the game is over" : "a turn rollback is on its way");
+        }
+        TimelinePosition target = timeline.requestSeek(position);
+        // as a turn rollback: waiting players stop, so the game thread can unwind (see executingRollback)
+        for (Player player : getPlayers().values()) {
+            if (player.isHuman() && player.canRespond()) {
+                player.resetStoredBookmark(this);
+                player.resetPlayerPassedActions();
+                player.abort();
+            }
+        }
+        return target;
+    }
+
     @Override
     public void start(UUID choosingPlayerId) {
         // rules run with this game's deterministic ids, see ObjectIds
         try (ObjectIds.Scope ignored = ObjectIds.use(state.getIdGenerator())) {
             startTime = new Date();
             DataCollectorServices.getInstance().onGameStart(this);
+            if (gameOptions.timelineEnabled && timeline == null) {
+                startTimeline();
+            }
             if (state.getPlayers().values().iterator().hasNext()) {
                 init(choosingPlayerId);
                 play(startingPlayerId);
@@ -1300,15 +1413,22 @@ public abstract class GameImpl implements Game {
             if (executingRollback) {
                 rollbackTurnsExecution(turnToGoToForRollback);
                 player = getPlayer(state.getActivePlayerId());
+            } else if (timeline != null && timeline.hasPendingSeek()) {
+                // back to a checkpoint (a turn start), then the turn replays up to the seek's target
+                timeline.executeSeek();
+                player = getPlayer(state.getActivePlayerId());
             } else {
                 state.setActivePlayerId(player.getId());
                 saveRollBackGameState();
+                if (timeline != null) {
+                    timeline.turnStarted(getTurnNum());
+                }
             }
             if (checkStopOnTurnOption()) {
                 return false;
             }
             skipTurn = state.getTurn().play(this, player);
-        } while (executingRollback);
+        } while (executingRollback());
 
         if (isPaused() || checkIfGameIsOver()) {
             return false;
@@ -3557,7 +3677,7 @@ public abstract class GameImpl implements Game {
         }
 
         makeSureCalledOutsideLayerEffects();
-        tableEventSource.fireTableEvent(EventType.INFO, message, this);
+        if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.INFO, message, this);
     }
 
     @Override
@@ -3571,7 +3691,7 @@ public abstract class GameImpl implements Game {
             return;
         }
         makeSureCalledOutsideLayerEffects();
-        tableEventSource.fireTableEvent(EventType.STATUS, message, withTime, withTurnInfo, this);
+        if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.STATUS, message, withTime, withTurnInfo, this);
     }
 
     @Override
@@ -3580,7 +3700,7 @@ public abstract class GameImpl implements Game {
             return;
         }
         makeSureCalledOutsideLayerEffects();
-        tableEventSource.fireTableEvent(EventType.UPDATE, null, this);
+        if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.UPDATE, null, this);
         getState().clearLookedAt();
         getState().clearRevealed();
     }
@@ -3591,7 +3711,7 @@ public abstract class GameImpl implements Game {
             return;
         }
         makeSureCalledOutsideLayerEffects();
-        tableEventSource.fireTableEvent(EventType.END_GAME_INFO, null, this);
+        if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.END_GAME_INFO, null, this);
     }
 
     @Override
@@ -4330,7 +4450,7 @@ public abstract class GameImpl implements Game {
         if (simulation) {
             return;
         }
-        playerQueryEventSource.informPlayer(player.getId(), message);
+        if (!isTimelineSeeking()) playerQueryEventSource.informPlayer(player.getId(), message);
     }
 
     /**
@@ -4369,7 +4489,7 @@ public abstract class GameImpl implements Game {
     public void initTimer(UUID playerId) {
         if (priorityTime > 0) {
             makeSureCalledOutsideLayerEffects();
-            tableEventSource.fireTableEvent(EventType.INIT_TIMER, playerId, null, this);
+            if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.INIT_TIMER, playerId, null, this);
         }
     }
 
@@ -4377,7 +4497,7 @@ public abstract class GameImpl implements Game {
     public void resumeTimer(UUID playerId) {
         if (priorityTime > 0) {
             makeSureCalledOutsideLayerEffects();
-            tableEventSource.fireTableEvent(EventType.RESUME_TIMER, playerId, null, this);
+            if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.RESUME_TIMER, playerId, null, this);
         }
     }
 
@@ -4385,7 +4505,7 @@ public abstract class GameImpl implements Game {
     public void pauseTimer(UUID playerId) {
         if (priorityTime > 0) {
             makeSureCalledOutsideLayerEffects();
-            tableEventSource.fireTableEvent(EventType.PAUSE_TIMER, playerId, null, this);
+            if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.PAUSE_TIMER, playerId, null, this);
         }
     }
 
@@ -4501,7 +4621,8 @@ public abstract class GameImpl implements Game {
 
     @Override
     public boolean executingRollback() {
-        return executingRollback;
+        // a timeline seek unwinds the game the same way
+        return executingRollback || (timeline != null && timeline.hasPendingSeek());
     }
 
     @Override

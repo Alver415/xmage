@@ -103,12 +103,14 @@ public class RecordingPlayer implements Player {
     private <T> T decide(Game game, String method, Target target, Choice choice, Ability source, Supplier<T> call,
                          Function<T, Serializable> toLog, Function<Serializable, T> fromLog) {
         DecisionLog log = game == null ? null : game.getDecisionLog();
-        if (log == null || !log.isLogged()) {
-            // no log, or inside another decision (AI thinking): just keep the game's ids out of it
+        if (log == null || log.isFrozen() || !log.isLogged()) {
+            // no log, inside another decision (AI thinking), or a seek is on its way (the game is unwinding):
+            // just keep the game's ids out of it
             try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
                 return call.get();
             }
         }
+        log.beforeDecision(getId(), method);
         if (log.isReplaying()) {
             log.expectBegin(getId(), method);
             try (DecisionLog.Scope ignored = log.enterDecision(getId(), source, target)) {
@@ -130,6 +132,7 @@ public class RecordingPlayer implements Player {
         DecisionLog.Entry end = log.end(getId(), method);
         end.add(toLog.apply(result));
         writeFilledIn(end, target, choice);
+        log.afterDecision();
         return result;
     }
 

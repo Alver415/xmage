@@ -1,0 +1,436 @@
+package mage.game.timeline;
+
+import mage.constants.PhaseStep;
+import mage.game.Game;
+import mage.players.DecisionLog;
+import org.apache.log4j.Logger;
+
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * History of a game as a tree of branches of decisions, to go back to any decision and play on from there (a new
+ * branch, the old future kept), or forward again along a branch.
+ * <p>
+ * How: games are deterministic (seeded randomness and ids, see mage.util.GameRandom and mage.util.ObjectIds), so a
+ * game is its starting state plus its players' decisions (DecisionLog). The timeline keeps a checkpoint of the game
+ * at turn starts. A seek restores the closest checkpoint before the target, replays the recorded decisions up to the
+ * target without showing them, then hands the decisions back to the players.
+ * <p>
+ * Threads: seeks are requested from any thread (requestSeek), and run on the game thread, which unwinds the way a
+ * turn rollback does (Game.executingRollback) and then calls executeSeek. Readers on other threads use inspect, or
+ * the synchronized getters.
+ */
+public final class GameTimeline implements DecisionLog.Listener {
+
+    private static final Logger logger = Logger.getLogger(GameTimeline.class);
+
+    public static final int DEFAULT_MAX_CHECKPOINTS = 40;
+
+    /**
+     * Saves and restores the game's data at a checkpoint (the game's state, and what the game keeps outside it).
+     */
+    public interface CheckpointStore {
+        /**
+         * Game thread, at a turn start: a copy of everything needed to go back here.
+         */
+        Object save();
+
+        /**
+         * Game thread, during a seek: puts the game back where save was called. The data must stay reusable.
+         */
+        void restore(Object data);
+    }
+
+    private static final class Checkpoint {
+        final List<DecisionLog.Entry> line; // the line it was made on: valid for lines sharing its first entryIndex entries
+        final int entryIndex;
+        final int turn;
+        final Object data;
+
+        Checkpoint(List<DecisionLog.Entry> line, int entryIndex, int turn, Object data) {
+            this.line = line;
+            this.entryIndex = entryIndex;
+            this.turn = turn;
+            this.data = data;
+        }
+    }
+
+    // the top-level decision being made, until it is recorded completely
+    private static final class OpenPoint {
+        final int entryIndex;
+        final int turn;
+        final PhaseStep step;
+        final UUID activePlayerId;
+        final UUID playerId;
+        final String decision;
+
+        OpenPoint(int entryIndex, int turn, PhaseStep step, UUID activePlayerId, UUID playerId, String decision) {
+            this.entryIndex = entryIndex;
+            this.turn = turn;
+            this.step = step;
+            this.activePlayerId = activePlayerId;
+            this.playerId = playerId;
+            this.decision = decision;
+        }
+    }
+
+    private final Game game;
+    private final CheckpointStore store;
+    private final int maxCheckpoints;
+    private final Map<Integer, TimelineBranch> branches = new LinkedHashMap<>();
+    private final List<Checkpoint> checkpoints = new ArrayList<>();
+    private final List<Consumer<TimelineEvent>> listeners = new CopyOnWriteArrayList<>();
+    private int nextBranchId;
+    private TimelineBranch current; // branch the game is on
+    private int headPoint; // where the game is on it: index of the next decision
+    private DecisionLog log;
+    private TimelinePosition pendingSeek; // requested, the game thread is unwinding
+    private TimelinePosition seekTarget; // the game thread is replaying toward it
+    private OpenPoint open;
+
+    public GameTimeline(Game game, CheckpointStore store, int maxCheckpoints) {
+        this.game = game;
+        this.store = store;
+        this.maxCheckpoints = Math.max(2, maxCheckpoints);
+    }
+
+    /**
+     * Starts recording, before the game's first decision: returns the log the game must use (Game.setDecisionLog).
+     */
+    public synchronized DecisionLog start() {
+        if (log != null) {
+            throw new IllegalStateException("timeline already started");
+        }
+        log = DecisionLog.record();
+        log.setListener(this);
+        current = newBranch(null, 0, log.line());
+        current.setAnnounced(); // the first branch exists from the start
+        headPoint = 0;
+        return log;
+    }
+
+    public void addListener(Consumer<TimelineEvent> listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(Consumer<TimelineEvent> listener) {
+        listeners.remove(listener);
+    }
+
+    // reading
+
+    /**
+     * Runs a reader with the timeline locked: the branches and their points don't change meanwhile.
+     */
+    public synchronized <T> T inspect(Function<GameTimeline, T> reader) {
+        return reader.apply(this);
+    }
+
+    /**
+     * Branches, in the order they were made (the first branch first). Read with inspect from other threads.
+     */
+    public synchronized List<TimelineBranch> getBranches() {
+        List<TimelineBranch> list = new ArrayList<>();
+        for (TimelineBranch branch : branches.values()) {
+            if (branch.isAnnounced()) {
+                list.add(branch);
+            }
+        }
+        return list;
+    }
+
+    public synchronized TimelineBranch getBranch(int id) {
+        TimelineBranch branch = branches.get(id);
+        return branch != null && branch.isAnnounced() ? branch : null;
+    }
+
+    /**
+     * Where the game is now (or will be, during a seek: see isSeeking).
+     */
+    public synchronized TimelinePosition getPosition() {
+        if (pendingSeek != null) {
+            return pendingSeek;
+        }
+        if (seekTarget != null) {
+            return seekTarget;
+        }
+        TimelineBranch branch = current;
+        while (!branch.isAnnounced()) {
+            // forked for a decision that isn't finished yet: still at the fork point of the branch it came from
+            branch = branch.getParent();
+        }
+        return new TimelinePosition(branch.getId(), headPoint);
+    }
+
+    public synchronized boolean isSeeking() {
+        return pendingSeek != null || seekTarget != null;
+    }
+
+    public synchronized boolean hasPendingSeek() {
+        return pendingSeek != null;
+    }
+
+    /**
+     * Earliest point a seek can go to: decisions before the first turn (mulligans) come before the first
+     * checkpoint. -1 until the first turn starts.
+     */
+    public synchronized int getFirstSeekablePoint() {
+        if (checkpoints.isEmpty()) {
+            return -1;
+        }
+        int firstEntry = checkpoints.get(0).entryIndex;
+        TimelineBranch root = branches.get(0);
+        int point = 0;
+        while (point < root.getPointCount() && root.getPoint(point).getEntryIndex() < firstEntry) {
+            point++;
+        }
+        return point;
+    }
+
+    public synchronized int getCheckpointCount() {
+        return checkpoints.size();
+    }
+
+    // seeking
+
+    /**
+     * Asks the game to go to a position, from any thread: checks it, stops recording, and returns the position the
+     * game is going to (a point the branch shares with its parent is moved to the parent). The caller makes waiting
+     * players stop (see Game.seekTimeline); the game thread then unwinds and calls executeSeek.
+     *
+     * @throws IllegalArgumentException if there is no such position, or it is before the first turn
+     * @throws IllegalStateException    if the timeline is not recording yet
+     */
+    public TimelinePosition requestSeek(TimelinePosition position) {
+        TimelineEvent event;
+        TimelinePosition target;
+        synchronized (this) {
+            target = checkSeek(position);
+            pendingSeek = target;
+            log.freeze();
+            event = new TimelineEvent(TimelineEvent.Kind.SEEK_STARTED, null, null, target);
+        }
+        fire(event);
+        return target;
+    }
+
+    /**
+     * Checks a seek without asking for it: returns the position the game would go to (see requestSeek).
+     *
+     * @throws IllegalArgumentException if there is no such position, or it is before the first turn
+     * @throws IllegalStateException    if the timeline is not recording yet
+     */
+    public synchronized TimelinePosition checkSeek(TimelinePosition position) {
+        if (log == null) {
+            throw new IllegalStateException("timeline not started");
+        }
+        if (position == null) {
+            throw new IllegalArgumentException("no position");
+        }
+        TimelineBranch branch = getBranch(position.getBranch());
+        if (branch == null) {
+            throw new IllegalArgumentException("no branch " + position.getBranch());
+        }
+        if (position.getPoint() < 0 || position.getPoint() > branch.getPointCount()) {
+            throw new IllegalArgumentException("branch " + branch.getId() + " has points 0 to " + branch.getPointCount());
+        }
+        int first = getFirstSeekablePoint();
+        if (first < 0 || position.getPoint() < first) {
+            throw new IllegalArgumentException("can't go back before the first turn (point " + first + ")");
+        }
+        return canonical(branch, position.getPoint());
+    }
+
+    // a point shared with the parent belongs to the parent (the moment before a branch's first own point too)
+    private static TimelinePosition canonical(TimelineBranch branch, int point) {
+        while (branch.getParent() != null && point <= branch.getForkPoint()) {
+            branch = branch.getParent();
+        }
+        return new TimelinePosition(branch.getId(), point);
+    }
+
+    /**
+     * Game thread, once it unwound (see hasPendingSeek): restores the closest checkpoint before the target and sets
+     * up the replay up to it. The game then plays the turn again from its start.
+     */
+    public void executeSeek() {
+        Checkpoint checkpoint;
+        synchronized (this) {
+            TimelinePosition target = pendingSeek;
+            if (target == null) {
+                return;
+            }
+            pendingSeek = null;
+            log.discardOpenDecision();
+            open = null;
+            if (!current.isAnnounced()) {
+                // forked for a decision that wasn't finished: nothing of it is left
+                branches.remove(current.getId());
+                current = current.getParent();
+            }
+            TimelineBranch branch = branches.get(target.getBranch());
+            List<DecisionLog.Entry> line = branch.getLine();
+            int liveFrom = target.getPoint() < branch.getPointCount()
+                    ? branch.getPoint(target.getPoint()).getEntryIndex()
+                    : line.size();
+            checkpoint = closestCheckpoint(line, liveFrom);
+            if (checkpoint == null) {
+                throw new IllegalStateException("no checkpoint before " + target); // checked by requestSeek
+            }
+            current = branch;
+            headPoint = target.getPoint();
+            seekTarget = target;
+            log = DecisionLog.replayUntil(line, checkpoint.entryIndex, liveFrom, this);
+        }
+        store.restore(checkpoint.data);
+        game.setDecisionLog(log);
+    }
+
+    // checkpoints
+
+    /**
+     * Game thread, at the start of every turn: keeps a checkpoint here, unless there is one already.
+     */
+    public void turnStarted(int turn) {
+        List<DecisionLog.Entry> line;
+        int index;
+        synchronized (this) {
+            if (log == null || log.isFrozen()) {
+                return;
+            }
+            line = log.line();
+            index = log.currentIndex();
+            Checkpoint closest = closestCheckpoint(line, index);
+            if (closest != null && closest.entryIndex == index) {
+                return;
+            }
+        }
+        Object data = store.save();
+        synchronized (this) {
+            checkpoints.add(new Checkpoint(line, index, turn, data));
+            thinCheckpoints();
+        }
+    }
+
+    private Checkpoint closestCheckpoint(List<DecisionLog.Entry> line, int index) {
+        Checkpoint best = null;
+        for (Checkpoint checkpoint : checkpoints) {
+            if (checkpoint.entryIndex <= index && (best == null || checkpoint.entryIndex > best.entryIndex)
+                    && sharesPrefix(checkpoint.line, line, checkpoint.entryIndex)) {
+                best = checkpoint;
+            }
+        }
+        return best;
+    }
+
+    // lines of branches share their entries (the same objects) up to where they fork
+    private static boolean sharesPrefix(List<DecisionLog.Entry> a, List<DecisionLog.Entry> b, int length) {
+        if (a == b) {
+            return a.size() >= length;
+        }
+        if (a.size() < length || b.size() < length) {
+            return false;
+        }
+        for (int i = 0; i < length; i++) {
+            if (a.get(i) != b.get(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // drops the checkpoint closest to the one before it (never the first): seeks replay a little longer there
+    private void thinCheckpoints() {
+        while (checkpoints.size() > maxCheckpoints) {
+            int drop = -1;
+            int smallestGap = Integer.MAX_VALUE;
+            for (int i = 1; i < checkpoints.size(); i++) {
+                Checkpoint checkpoint = checkpoints.get(i);
+                int previous = -1;
+                for (Checkpoint other : checkpoints) {
+                    if (other != checkpoint && other.entryIndex < checkpoint.entryIndex && other.entryIndex > previous
+                            && sharesPrefix(other.line, checkpoint.line, other.entryIndex)) {
+                        previous = other.entryIndex;
+                    }
+                }
+                int gap = previous < 0 ? Integer.MAX_VALUE : checkpoint.entryIndex - previous;
+                if (gap < smallestGap) {
+                    smallestGap = gap;
+                    drop = i;
+                }
+            }
+            if (drop < 0) {
+                return;
+            }
+            checkpoints.remove(drop);
+        }
+    }
+
+    // DecisionLog.Listener, game thread
+
+    @Override
+    public void wentLive(DecisionLog decisionLog) {
+        TimelineEvent event;
+        synchronized (this) {
+            if (seekTarget == null) {
+                return;
+            }
+            headPoint = seekTarget.getPoint();
+            seekTarget = null;
+            event = new TimelineEvent(TimelineEvent.Kind.SEEK_DONE, null, null, new TimelinePosition(current.getId(), headPoint));
+        }
+        fire(event);
+    }
+
+    @Override
+    public synchronized void forked(DecisionLog decisionLog) {
+        // announced with its first point, see afterTopLevelDecision
+        current = newBranch(current, headPoint, decisionLog.line());
+    }
+
+    @Override
+    public synchronized void beforeTopLevelDecision(DecisionLog decisionLog, int entryIndex, UUID playerId, String method) {
+        open = new OpenPoint(entryIndex, game.getTurnNum(), game.getTurnStepType(), game.getActivePlayerId(), playerId, method);
+    }
+
+    @Override
+    public void afterTopLevelDecision(DecisionLog decisionLog, int entryIndex) {
+        List<TimelineEvent> events = new ArrayList<>(2);
+        synchronized (this) {
+            if (open == null || open.entryIndex != entryIndex) {
+                return;
+            }
+            TimelinePoint point = new TimelinePoint(current.getPointCount(), entryIndex, open.turn, open.step,
+                    open.activePlayerId, open.playerId, open.decision);
+            open = null;
+            if (!current.isAnnounced()) {
+                current.setAnnounced();
+                events.add(new TimelineEvent(TimelineEvent.Kind.BRANCH_ADDED, current, null, null));
+            }
+            current.addPoint(point);
+            headPoint = current.getPointCount();
+            events.add(new TimelineEvent(TimelineEvent.Kind.POINT_ADDED, current, point,
+                    new TimelinePosition(current.getId(), headPoint)));
+        }
+        events.forEach(this::fire);
+    }
+
+    private TimelineBranch newBranch(TimelineBranch parent, int forkPoint, List<DecisionLog.Entry> line) {
+        TimelineBranch branch = new TimelineBranch(nextBranchId++, parent, forkPoint, line);
+        branches.put(branch.getId(), branch);
+        return branch;
+    }
+
+    private void fire(TimelineEvent event) {
+        for (Consumer<TimelineEvent> listener : listeners) {
+            try {
+                listener.accept(event);
+            } catch (RuntimeException e) {
+                logger.error("timeline listener failed on " + event, e);
+            }
+        }
+    }
+}

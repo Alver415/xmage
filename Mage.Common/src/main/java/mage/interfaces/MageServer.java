@@ -125,6 +125,21 @@ public interface MageServer {
     // priority, undo, concede, mana pool
     void sendPlayerAction(PlayerAction playerAction, UUID gameId, String sessionId, Object data) throws MageException;
 
+    // timeline: whole history of a game with MatchOptions.timelineEnabled, see mage.view.TimelineView
+
+    /**
+     * The game's timeline, for its players and watchers. Kept up to date by GAME_TIMELINE callbacks.
+     */
+    mage.view.TimelineView gameGetTimeline(UUID gameId, String sessionId) throws MageException;
+
+    /**
+     * A player asks to go to a position of the game's timeline (back, or forward along a branch). As a turn rollback:
+     * the player must have priority, and the other human players are asked to accept.
+     *
+     * @throws MageException with the reason, if the position doesn't exist or the seek isn't possible now
+     */
+    mage.view.TimelineSeekStatus gameSeekTimeline(UUID gameId, String sessionId, mage.game.timeline.TimelinePosition position) throws MageException;
+
     DraftPickView sendDraftCardPick(UUID draftId, String sessionId, UUID cardId, Set<UUID> hiddenCards) throws MageException;
 
     void sendDraftCardMark(UUID draftId, String sessionId, UUID cardId) throws MageException;

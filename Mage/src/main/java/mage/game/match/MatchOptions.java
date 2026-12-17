@@ -35,6 +35,7 @@ public class MatchOptions implements Serializable {
     protected String password;
     protected SkillLevel skillLevel = SkillLevel.CASUAL;
     protected boolean rollbackTurnsAllowed;
+    protected boolean timelineEnabled; // whole game history: go back to any decision and forward again, see GameOptions
     protected boolean spectatorsAllowed;
     protected boolean planeChase;
     protected int quitRatio;
@@ -195,6 +196,18 @@ public class MatchOptions implements Serializable {
 
     public void setRollbackTurnsAllowed(boolean rollbackTurnsAllowed) {
         this.rollbackTurnsAllowed = rollbackTurnsAllowed;
+    }
+
+    /**
+     * Games keep their whole history (timeline): players can go back to any decision and forward again, if all
+     * players agree. See mage.view.TimelineView.
+     */
+    public boolean isTimelineEnabled() {
+        return timelineEnabled;
+    }
+
+    public void setTimelineEnabled(boolean timelineEnabled) {
+        this.timelineEnabled = timelineEnabled;
     }
 
     public boolean isSpectatorsAllowed() {

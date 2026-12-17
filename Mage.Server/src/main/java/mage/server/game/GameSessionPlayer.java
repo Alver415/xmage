@@ -164,6 +164,25 @@ public class GameSessionPlayer extends GameSessionWatcher {
         }
     }
 
+    /**
+     * Asks this player to accept a timeline seek (same answers as a turn rollback request).
+     */
+    public void requestPermissionToSeek(UUID requestingUserId, String question) {
+        if (!killed) {
+            Optional<User> requestingUser = userManager.getUser(requestingUserId);
+            Optional<User> requestedUser = userManager.getUser(userId);
+            if (requestedUser.isPresent() && requestingUser.isPresent()) {
+                UserRequestMessage userRequestMessage = new UserRequestMessage(
+                        "Request by " + requestingUser.get().getName(), question);
+                userRequestMessage.setRelatedUser(requestingUserId, requestingUser.get().getName());
+                userRequestMessage.setGameId(game.getId());
+                userRequestMessage.setButton1("Accept", PlayerAction.ADD_PERMISSION_TO_ROLLBACK_TURN);
+                userRequestMessage.setButton2("Deny", PlayerAction.DENY_PERMISSION_TO_ROLLBACK_TURN);
+                requestedUser.get().fireCallback(new ClientCallback(ClientCallbackMethod.USER_REQUEST_DIALOG, game.getId(), userRequestMessage));
+            }
+        }
+    }
+
     public void requestPermissionToSeeHandCards(UUID watcherId) {
         if (!killed) {
             Optional<User> watcher = userManager.getUser(watcherId);

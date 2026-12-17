@@ -71,6 +71,7 @@ public class GameView implements Serializable {
     private final int turn;
     private boolean special = false;
     private final boolean rollbackTurnsAllowed;
+    private final boolean timelineEnabled;
 
     // for debug only
     // TODO: implement and support in admin tools
@@ -233,6 +234,7 @@ public class GameView implements Serializable {
                 this.special = false;
             }
             this.rollbackTurnsAllowed = game.getOptions().rollbackTurnsAllowed;
+            this.timelineEnabled = game.getTimeline() != null;
             this.totalErrorsCount = game.getTotalErrorsCount();
             this.totalEffectsCount = game.getTotalEffectsCount();
             this.gameCycle = game.getState().getApplyEffectsCounter();
@@ -367,6 +369,13 @@ public class GameView implements Serializable {
 
     public boolean isRollbackTurnsAllowed() {
         return rollbackTurnsAllowed;
+    }
+
+    /**
+     * The game has a timeline: see MageServer.gameGetTimeline and gameSeekTimeline.
+     */
+    public boolean isTimelineEnabled() {
+        return timelineEnabled;
     }
 
     public String toJson() {

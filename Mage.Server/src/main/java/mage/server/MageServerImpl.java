@@ -12,6 +12,7 @@ import mage.constants.PlayerAction;
 import mage.constants.TableState;
 import mage.game.Table;
 import mage.game.match.MatchOptions;
+import mage.game.timeline.TimelinePosition;
 import mage.game.tournament.TournamentOptions;
 import mage.interfaces.Action;
 import mage.interfaces.ActionWithResult;
@@ -832,6 +833,30 @@ public class MageServerImpl implements MageServer {
                 UUID userId = session.getUserId();
                 managerFactory.gameManager().sendPlayerAction(playerAction, gameId, userId, data);
             });
+        });
+    }
+
+    @Override
+    public TimelineView gameGetTimeline(final UUID gameId, final String sessionId) throws MageException {
+        return executeWithResult("gameGetTimeline", sessionId, new ActionWithNullNegativeResult<TimelineView>() {
+            @Override
+            public TimelineView execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                return managerFactory.gameManager().getTimeline(gameId, userId);
+            }
+        });
+    }
+
+    @Override
+    public TimelineSeekStatus gameSeekTimeline(final UUID gameId, final String sessionId, final TimelinePosition position) throws MageException {
+        return executeWithResult("gameSeekTimeline", sessionId, new ActionWithNullNegativeResult<TimelineSeekStatus>() {
+            @Override
+            public TimelineSeekStatus execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                return managerFactory.gameManager().seekTimeline(gameId, userId, position);
+            }
         });
     }
 

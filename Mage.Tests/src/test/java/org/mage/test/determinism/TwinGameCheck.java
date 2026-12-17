@@ -112,8 +112,10 @@ public final class TwinGameCheck {
         boolean scriptedRollback = game.getPlayers().values().stream()
                 .map(RecordingPlayer::unwrap).filter(TestPlayer.class::isInstance)
                 .flatMap(player -> ((TestPlayer) RecordingPlayer.unwrap(player)).getActions().stream())
-                .anyMatch(action -> action.getAction().startsWith("playerAction:Rollback"));
-        if (scriptedRollback) {
+                .anyMatch(action -> action.getAction().startsWith("playerAction:Rollback")
+                        || action.getAction().startsWith("playerAction:TimelineSeek"));
+        if (scriptedRollback || game.getOptions().timelineEnabled) {
+            // a timeline game records its own decisions (and may seek)
             // after a rollback the test framework adds the next script to the main game's players only
             return new TwinGameCheck(null, null, 0);
         }

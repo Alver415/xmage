@@ -34,6 +34,16 @@ public interface GameManager {
 
     void sendPlayerAction(PlayerAction playerAction, UUID gameId, UUID userId, Object data);
 
+    /**
+     * The game's timeline (see GameController.getTimeline).
+     */
+    mage.view.TimelineView getTimeline(UUID gameId, UUID userId);
+
+    /**
+     * Asks to go to a position of the game's timeline (see GameController.seekTimeline).
+     */
+    mage.view.TimelineSeekStatus seekTimeline(UUID gameId, UUID userId, mage.game.timeline.TimelinePosition position);
+
     boolean watchGame(UUID gameId, UUID userId);
 
     void stopWatching(UUID gameId, UUID userId);

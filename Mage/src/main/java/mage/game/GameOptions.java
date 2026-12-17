@@ -51,6 +51,17 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
     public boolean rollbackTurnsAllowed = true;
 
     /**
+     * If true, the game keeps its whole history (see mage.game.timeline.GameTimeline): players can go back to any
+     * decision, and forward again, if all players agree. Costs memory: checkpoints of the game at turn starts.
+     */
+    public boolean timelineEnabled = false;
+
+    /**
+     * Most checkpoints a timeline keeps (more of them: shorter replays on seek, more memory).
+     */
+    public int timelineMaxCheckpoints = mage.game.timeline.GameTimeline.DEFAULT_MAX_CHECKPOINTS;
+
+    /**
      * Names of users banned from participating in the game
      */
     public Set<String> bannedUsers = new HashSet<>();
@@ -83,6 +94,8 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
         this.stopAtStep = options.stopAtStep;
         this.skipInitShuffling = options.skipInitShuffling;
         this.rollbackTurnsAllowed = options.rollbackTurnsAllowed;
+        this.timelineEnabled = options.timelineEnabled;
+        this.timelineMaxCheckpoints = options.timelineMaxCheckpoints;
         this.bannedUsers.addAll(options.bannedUsers);
         this.planeChase = options.planeChase;
         this.perPlayerEmblemCards = new HashSet<>(options.perPlayerEmblemCards);

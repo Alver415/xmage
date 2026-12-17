@@ -12,6 +12,7 @@ import mage.view.GameClientMessage;
 import mage.view.GameEndView;
 import mage.view.GameView;
 import mage.view.SimpleCardsView;
+import mage.view.TimelineEventView;
 import org.apache.log4j.Logger;
 
 import java.util.Optional;
@@ -76,6 +77,15 @@ public class GameSessionWatcher {
             userManager.getUser(userId).ifPresent(user -> user.fireCallback(new ClientCallback(ClientCallbackMethod.GAME_UPDATE, game.getId(), getGameView())));
         }
 
+    }
+
+    /**
+     * A change of the game's timeline (games with MatchOptions.timelineEnabled).
+     */
+    public void timelineEvent(TimelineEventView event) {
+        if (!killed) {
+            userManager.getUser(userId).ifPresent(user -> user.fireCallback(new ClientCallback(ClientCallbackMethod.GAME_TIMELINE, game.getId(), event)));
+        }
     }
 
     public void inform(final String message) {

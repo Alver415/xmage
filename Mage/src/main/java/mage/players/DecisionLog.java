@@ -120,9 +120,41 @@ public final class DecisionLog implements Serializable {
     private static final Scope NO_SCOPE = () -> {
     };
 
-    private final boolean replaying;
-    private final List<Entry> entries;
+    /**
+     * Told about the top-level decisions of a log (decisions not made inside another one): see GameTimeline. All calls
+     * come from the game thread.
+     */
+    public interface Listener {
+        /**
+         * A replay reached its live point: from here on the players decide.
+         */
+        void wentLive(DecisionLog log);
+
+        /**
+         * The first decision made live after a replay that stopped before the end of its line: the log now records
+         * into a new list, a copy of the line up to here, see line().
+         */
+        void forked(DecisionLog log);
+
+        /**
+         * A top-level decision is about to be recorded; its BEGIN entry will be at entryIndex.
+         */
+        void beforeTopLevelDecision(DecisionLog log, int entryIndex, UUID playerId, String method);
+
+        /**
+         * The top-level decision begun at entryIndex is recorded completely.
+         */
+        void afterTopLevelDecision(DecisionLog log, int entryIndex);
+    }
+
+    private boolean replaying;
+    private List<Entry> entries;
     private int position; // next entry to replay
+    private int liveFrom = Integer.MAX_VALUE; // replays until this entry, then records (see replayUntil)
+    private boolean forkPending; // live, but the line still has the entries of the old future after position
+    private volatile boolean frozen; // records and replays nothing (a seek is on its way, see freeze)
+    private int openTopLevel = -1; // recording: entry index of the open top-level decision's BEGIN
+    private transient Listener listener;
     private transient Deque<Frame> frames = new ArrayDeque<>();
 
     private DecisionLog(boolean replaying, List<Entry> entries) {
@@ -141,6 +173,27 @@ public final class DecisionLog implements Serializable {
         return new DecisionLog(true, new ArrayList<>(recorded.entries));
     }
 
+    /**
+     * A log that replays the given line from an entry (where the game's state was restored) up to liveFrom, the
+     * BEGIN of a top-level decision or the end of the line, then records. Recording goes on in the same list when
+     * liveFrom is its end; otherwise into a copy of the line up to liveFrom (see Listener.forked), so the old future
+     * stays as it was.
+     */
+    public static DecisionLog replayUntil(List<Entry> line, int from, int liveFrom, Listener listener) {
+        if (from < 0 || from > liveFrom || liveFrom > line.size()) {
+            throw new IllegalArgumentException("replay from " + from + " until " + liveFrom + " of " + line.size());
+        }
+        DecisionLog log = new DecisionLog(true, line);
+        log.position = from;
+        log.liveFrom = liveFrom;
+        log.listener = listener;
+        return log;
+    }
+
+    public void setListener(Listener listener) {
+        this.listener = listener;
+    }
+
     public boolean isReplaying() {
         return replaying;
     }
@@ -149,8 +202,91 @@ public final class DecisionLog implements Serializable {
         return Collections.unmodifiableList(entries);
     }
 
+    /**
+     * The list this log replays or records into (shared with GameTimeline's branch).
+     */
+    public List<Entry> line() {
+        return entries;
+    }
+
     public int getPosition() {
         return position;
+    }
+
+    /**
+     * Where the game is in the line: the next entry to replay, or the end of what was recorded.
+     */
+    public int currentIndex() {
+        return replaying || forkPending ? position : entries.size();
+    }
+
+    /**
+     * Stops recording and replaying, from any thread: a seek is on its way and the game thread is unwinding. Call
+     * discardOpenDecision on the game thread afterwards.
+     */
+    public void freeze() {
+        frozen = true;
+    }
+
+    public boolean isFrozen() {
+        return frozen;
+    }
+
+    /**
+     * Game thread, after freeze: drops a top-level decision that was begun but not finished.
+     */
+    public void discardOpenDecision() {
+        if (openTopLevel >= 0 && !replaying && !forkPending) {
+            entries.subList(openTopLevel, entries.size()).clear();
+        }
+        openTopLevel = -1;
+    }
+
+    /**
+     * Called before every logged decision (see isLogged). At the top level: goes live at the live point, and tells
+     * the listener about a decision to be recorded.
+     */
+    void beforeDecision(UUID playerId, String method) {
+        if (!frames().isEmpty()) {
+            return;
+        }
+        if (replaying && position >= liveFrom) {
+            replaying = false;
+            liveFrom = Integer.MAX_VALUE;
+            forkPending = position < entries.size();
+            if (listener != null) {
+                listener.wentLive(this);
+            }
+        }
+        if (replaying) {
+            return;
+        }
+        if (forkPending) {
+            entries = new ArrayList<>(entries.subList(0, position));
+            forkPending = false;
+            if (listener != null) {
+                listener.forked(this);
+            }
+        }
+        openTopLevel = entries.size();
+        if (listener != null) {
+            listener.beforeTopLevelDecision(this, openTopLevel, playerId, method);
+        }
+    }
+
+    /**
+     * Called after every logged decision: at the top level, tells the listener the decision is recorded.
+     */
+    void afterDecision() {
+        if (!frames().isEmpty() || replaying || openTopLevel < 0 || frozen) {
+            // frozen: the decision stays open, so discardOpenDecision drops it
+            return;
+        }
+        int begun = openTopLevel;
+        openTopLevel = -1;
+        if (listener != null) {
+            listener.afterTopLevelDecision(this, begun);
+        }
     }
 
     /**
@@ -184,13 +320,17 @@ public final class DecisionLog implements Serializable {
 
     Entry begin(UUID playerId, String method) {
         Entry entry = new Entry(Kind.BEGIN, playerId, method);
-        entries.add(entry);
+        if (!frozen) {
+            entries.add(entry);
+        }
         return entry;
     }
 
     Entry end(UUID playerId, String method) {
         Entry entry = new Entry(Kind.END, playerId, method);
-        entries.add(entry);
+        if (!frozen) {
+            entries.add(entry);
+        }
         return entry;
     }
 
@@ -284,7 +424,7 @@ public final class DecisionLog implements Serializable {
 
     private Scope actionHere(UUID playerId, String name, Supplier<List<Serializable>> description) {
         Frame top = frames().peek();
-        if (!replaying && top != null && top.type == FrameType.DECISION) {
+        if (!replaying && !frozen && top != null && top.type == FrameType.DECISION) {
             Entry entry = new Entry(Kind.ACTION, playerId != null ? playerId : top.playerId, name);
             for (Serializable value : description.get()) {
                 entry.add(value);

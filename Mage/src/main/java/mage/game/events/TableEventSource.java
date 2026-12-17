@@ -44,6 +44,10 @@ public class TableEventSource implements EventSource<TableEvent>, Serializable {
         dispatcher.fireEvent(new TableEvent(eventType, message, game));
     }
 
+    public void fireTimelineEvent(mage.game.timeline.TimelineEvent timelineEvent, Game game) {
+        dispatcher.fireEvent(new TableEvent(timelineEvent, game));
+    }
+
     public void fireTableEvent(EventType eventType, String message, boolean withTime, boolean withTurnInfo, Game game) {
         dispatcher.fireEvent(new TableEvent(eventType, message, withTime, withTurnInfo, game));
     }

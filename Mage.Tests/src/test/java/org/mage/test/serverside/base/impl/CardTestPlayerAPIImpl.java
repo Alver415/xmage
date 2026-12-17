@@ -2006,6 +2006,38 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
     }
 
     /**
+     * Timeline seek (set gameOptions.timelineEnabled first): at turnNum and step, the player asks to go back (or
+     * forward) to the first decision made at targetTurn and targetStep on the branch the game is on. Actions for after
+     * the seek go in a rollbackAfterActionsStart/End block, as for rollbackTurns.
+     */
+    public void timelineSeek(int turnNum, PhaseStep step, TestPlayer player, int targetTurn, PhaseStep targetStep) {
+        timelineSeek(turnNum, step, player, "turn=" + targetTurn + "$step=" + targetStep.name());
+    }
+
+    /**
+     * Same, to the first decision of the given kind there (a Player method name, such as chooseTarget or chooseUse).
+     */
+    public void timelineSeek(int turnNum, PhaseStep step, TestPlayer player, int targetTurn, PhaseStep targetStep, String decision) {
+        timelineSeek(turnNum, step, player, "turn=" + targetTurn + "$step=" + targetStep.name() + "$decision=" + decision);
+    }
+
+    /**
+     * Timeline seek to a position given by branch and point (see mage.game.timeline.TimelinePosition); point -1 is
+     * the end of the branch.
+     */
+    public void timelineSeekPosition(int turnNum, PhaseStep step, TestPlayer player, int branch, int point) {
+        timelineSeek(turnNum, step, player, "branch=" + branch + "$point=" + point);
+    }
+
+    private void timelineSeek(int turnNum, PhaseStep step, TestPlayer player, String target) {
+        // added before the block number moves on: a seek inside another seek's after-actions block belongs to it
+        int block = rollbackBlock + 1;
+        addPlayerAction(player, turnNum, step, "playerAction:TimelineSeek$" + target + "$rollbackBlock=" + block);
+        rollbackBlock = block;
+        rollbackPlayer = player;
+    }
+
+    /**
      * Adds a number of actions that will be added to the start of the
      * list of actions of the players but only after the rollback is executed
      * because otherwise the actions are executed to early and would lead to
