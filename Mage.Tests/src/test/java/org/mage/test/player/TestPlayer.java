@@ -68,7 +68,7 @@ import mage.watchers.common.AttackedOrBlockedThisCombatWatcher;
  *
  * @author BetaSteward_at_googlemail.com, Simown, JayDi85
  */
-public class TestPlayer implements Player {
+public class TestPlayer implements Player, ScriptedCommands {
 
     private static final Logger LOGGER = Logger.getLogger(TestPlayer.class);
 
@@ -629,6 +629,46 @@ public class TestPlayer implements Player {
         return inGame != null && RecordingPlayer.unwrap(inGame) == this ? inGame : this;
     }
 
+    private boolean runAddCounters(String action, Ability source, Game game) {
+        String command = action.substring(action.indexOf("addCounters:") + 12);
+        String[] groups = command.split("\\$");
+        for (Permanent permanent : game.getBattlefield().getAllActivePermanents()) {
+            if (hasObjectTargetNameOrAlias(permanent, groups[0])) {
+                CounterType counterType = CounterType.findByName(groups[1]);
+                Assert.assertNotNull("Invalid counter type " + groups[1], counterType);
+                Counter counter = counterType.createInstance(Integer.parseInt(groups[2]));
+                permanent.addCounters(counter, source.getControllerId(), source, game);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean runScriptedCommand(String command, Game game) {
+        if (command.startsWith("addCounters:")) {
+            return runAddCounters(command, fakeScriptSource(game), game);
+        }
+        if (command.startsWith("playerAction:Concede")) {
+            runConcede(game);
+            return true;
+        }
+        return false;
+    }
+
+    private void runConcede(Game game) {
+        game.concede(this.getId());
+        ((GameImpl) game).checkConcede();
+    }
+
+    private Ability fakeScriptSource(Game game) {
+        // the same object priorityScripted uses (derived ids, see there)
+        Ability source = ObjectIds.createDerived(this.getId(), "TestPlayer.fakeAbility",
+                () -> new SimpleStaticAbility(Zone.OUTSIDE, new InfoEffect("fake ability")));
+        source.setControllerId(this.getId());
+        return source;
+    }
+
     /**
      * A query made by scripted commands (which otherwise run with the game's ids): must not use them up, since a
      * replay doesn't run the script.
@@ -784,18 +824,15 @@ public class TestPlayer implements Player {
                     LOGGER.warn("WARNING, test must be rewritten to use checkAbility instead multiple mana calls");
                     //Assert.fail("Can't find mana ability to activate command: " + command);
                 } else if (action.getAction().startsWith("addCounters:")) {
-                    String command = action.getAction();
-                    command = command.substring(command.indexOf("addCounters:") + 12);
-                    String[] groups = command.split("\\$");
-                    for (Permanent permanent : game.getBattlefield().getAllActivePermanents()) {
-                        if (hasObjectTargetNameOrAlias(permanent, groups[0])) {
-                            CounterType counterType = CounterType.findByName(groups[1]);
-                            Assert.assertNotNull("Invalid counter type " + groups[1], counterType);
-                            Counter counter = counterType.createInstance(Integer.parseInt(groups[2]));
-                            permanent.addCounters(counter, source.getControllerId(), source, game);
-                            actions.remove(action);
-                            return true;
-                        }
+                    // a cheat: recorded as a scripted action, so a replay runs it too
+                    boolean done;
+                    try (DecisionLog.Scope logged = DecisionLog.action(game, getId(), "scripted",
+                            () -> DecisionLog.values(action.getAction()))) {
+                        done = runAddCounters(action.getAction(), source, game);
+                    }
+                    if (done) {
+                        actions.remove(action);
+                        return true;
                     }
                 } else if (action.getAction().startsWith("waitStackResolved")) {
                     boolean skipOneStackObjectOnly = action.getAction().equals("waitStackResolved:1");
@@ -830,8 +867,11 @@ public class TestPlayer implements Player {
                             }
                         }
                         if (groups[0].equals("Concede")) {
-                            game.concede(this.getId());
-                            ((GameImpl) game).checkConcede();
+                            // recorded as a scripted action, so a replay concedes too
+                            try (DecisionLog.Scope logged = DecisionLog.action(game, getId(), "scripted",
+                                    () -> DecisionLog.values(action.getAction()))) {
+                                runConcede(game);
+                            }
                             actions.remove(action);
                             return true;
                         }

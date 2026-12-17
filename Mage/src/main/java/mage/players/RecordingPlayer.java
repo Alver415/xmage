@@ -217,6 +217,14 @@ public class RecordingPlayer implements Player {
             case "removeBookmark":
                 game.removeBookmark((Integer) action.get(0));
                 return;
+            case "scripted": {
+                Player player = actingPlayer(action, game);
+                if (!(player instanceof ScriptedCommands)
+                        || !((ScriptedCommands) player).runScriptedCommand((String) action.get(0), game)) {
+                    throw new DecisionLog.ReplayMismatchException("replay: can't run scripted command " + action);
+                }
+                return;
+            }
             case "unlockManaType":
                 actingPlayer(action, game).getManaPool().unlockManaType((mage.constants.ManaType) action.get(0));
                 return;
