@@ -1,6 +1,7 @@
 package mage.cards.decks.importer;
 
 import mage.cards.decks.DeckCardLists;
+import mage.util.DeckUtil;
 import org.apache.log4j.Logger;
 
 import java.io.File;
@@ -86,6 +87,24 @@ public abstract class DeckImporter {
             return deckImporter.importDeck(file, errorMessages, saveAutoFixedFile);
         } else {
             return new DeckCardLists();
+        }
+    }
+
+    /**
+     * Import pasted deck text, in any format the clipboard import accepts (see DeckUtil.writeDeckTextToTempFile)
+     */
+    public static DeckCardLists importDeckFromText(String text, StringBuilder errorMessages) {
+        String file = DeckUtil.writeDeckTextToTempFile(text);
+        if (file == null) {
+            errorMessages.append("ERROR, can't write deck text to a temp file").append('\n');
+            return new DeckCardLists();
+        }
+        try {
+            return importDeckFromFile(file, errorMessages, false);
+        } finally {
+            if (!new File(file).delete()) {
+                logger.warn("Can't delete temp deck file " + file);
+            }
         }
     }
 

@@ -15,22 +15,29 @@ chdir("Mage.Client");
 system("mvn package assembly:single");
 chdir("../Mage.Server");
 system("mvn package assembly:single");
+chdir("../Mage.Gateway");
+system("mvn package assembly:single");
 chdir("..");
 mkdir("temp");
 chdir("temp");
 move("../Mage.Client/target/mage-client.zip", "client.zip");
 move("../Mage.Server/target/mage-server.zip", "server.zip");
+move("../Mage.Gateway/target/mage-gateway.zip", "gateway.zip");
 
 my $f = Archive::Extract->new( archive => "client.zip");
 $f->extract( to => "client/");
 $f = Archive::Extract->new( archive => "server.zip");
 $f->extract( to => "server/");
+$f = Archive::Extract->new( archive => "gateway.zip");
+$f->extract( to => "gateway/");
 unlink("client.zip");
 unlink("server.zip");
+unlink("gateway.zip");
 
 my $zip = Archive::Zip->new();;
 $zip->addTree("client", "mage-client");
 $zip->addTree("server", "mage-server");
+$zip->addTree("gateway", "mage-gateway");
 $zip->writeToFileNamed("../mage-bundle.zip");
 chdir("..");
 

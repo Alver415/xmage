@@ -1,4 +1,5 @@
 Usage:
+BuildDist.java - java Utils/BuildDist.java [--tests | --tests=A,B] [--offline] [--clean]: builds this checkout into deploy/dist, laid out as the launcher installs a release (client, server, gateway, and the launcher when ../xmage-launcher is there)
 check-set-printings.py <SET_CODE> - lists implemented cards whose printing (collector number) is not registered in the set's Java class
 gen-card.pl - enter the card name when prompted to generate the java classes
 gen-draft-rates-17Lands.py - generates draft ratings for AI/bots (Mage/src/main/resources/ratings) from 17Lands public datasets, run without params for sets table and menu

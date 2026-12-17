@@ -36,6 +36,12 @@ public class CardLookup {
             cardCriteria.maxCardNumber(intCardNumber);
         }
         List<CardInfo> foundCards = lookupCardInfo(cardCriteria);
+        if (foundCards.isEmpty() && name != null && name.contains(" // ")) {
+            // split cards are stored under their full name, adventure and double-faced cards under their main name
+            // (same as CardRepository.findCards)
+            cardCriteria.name(name.split(" // ", 2)[0]);
+            foundCards = lookupCardInfo(cardCriteria);
+        }
 
         CardInfo res = null;
 
