@@ -105,7 +105,7 @@ public final class TestComputerPlayer extends ComputerPlayer {
         if (testPlayerLink.canChooseByComputer()) {
             return super.flipCoinResult(game);
         } else {
-            return testPlayerLink.flipCoinResult(game);
+            return testPlayerLink.scriptedResultDecider(game).flipCoinResult(game);
         }
     }
 
@@ -114,7 +114,7 @@ public final class TestComputerPlayer extends ComputerPlayer {
         if (testPlayerLink.canChooseByComputer()) {
             return super.rollDieResult(sides, game);
         } else {
-            return testPlayerLink.rollDieResult(sides, game);
+            return testPlayerLink.scriptedResultDecider(game).rollDieResult(sides, game);
         }
     }
 

@@ -299,6 +299,18 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     GameState getState();
 
     /**
+     * Player decisions recorded or replayed in this game, or null (see mage.players.DecisionLog). Not part of the
+     * state: game copies have none.
+     */
+    default mage.players.DecisionLog getDecisionLog() {
+        return null;
+    }
+
+    default void setDecisionLog(mage.players.DecisionLog decisionLog) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Rules-level random source: shuffles, coin flips, die rolls, "at random" choices.
      * Never use it for AI decision making, see {@link GameRandom}.
      */

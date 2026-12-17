@@ -90,13 +90,13 @@ public final class TestComputerPlayer7 extends ComputerPlayer7 {
     @Override
     public boolean flipCoinResult(Game game) {
         // same random results must be same in any mode
-        return testPlayerLink.flipCoinResult(game);
+        return testPlayerLink.scriptedResultDecider(game).flipCoinResult(game);
     }
 
     @Override
     public int rollDieResult(int sides, Game game) {
         // same random results must be same in any mode
-        return testPlayerLink.rollDieResult(sides, game);
+        return testPlayerLink.scriptedResultDecider(game).rollDieResult(sides, game);
     }
 
     @Override

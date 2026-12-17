@@ -1,6 +1,21 @@
 package mage.players;
 
+import mage.abilities.Ability;
+import mage.abilities.ActivatedAbility;
+import mage.abilities.SpellAbility;
+import mage.cards.Card;
+import mage.choices.Choice;
+import mage.game.Game;
+import mage.target.Target;
 import mage.util.ObjectIds;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Wraps a player of a game to separate its decisions from the rules, for deterministic replay.
@@ -11,8 +26,11 @@ import mage.util.ObjectIds;
  * declaring an attacker, adding a target...) switches back to the game's ids (see ObjectIds.useGame), since a
  * replay applies decisions the same way.
  * <p>
+ * When the game has a DecisionLog, decisions are recorded to it, or on replay taken from it: the wrapped player is
+ * then not asked at all, the recorded actions are carried out and the recorded result returned.
+ * <p>
  * Everything else is delegated unchanged. Most of this class is generated from the Player interface: when the
- * interface changes, add the new methods the same way (decisions inside a suspend scope).
+ * interface changes, add the new methods the same way (decisions through decide/decideValue).
  */
 public class RecordingPlayer implements Player {
 
@@ -61,6 +79,226 @@ public class RecordingPlayer implements Player {
     @Override
     public String toString() {
         return delegate.toString();
+    }
+
+    // decisions
+
+    private <T> T decideValue(Game game, String method, Target target, Choice choice, Ability source, Supplier<T> call) {
+        return decide(game, method, target, choice, source, call, value -> (Serializable) value, value -> {
+            @SuppressWarnings("unchecked")
+            T result = (T) value;
+            return result;
+        });
+    }
+
+    /**
+     * A decision of this player: made by the wrapped player and recorded, or taken from the game's log on replay.
+     *
+     * @param target  the target the decision fills in, if any
+     * @param choice  the choice the decision fills in, if any
+     * @param source  the ability the decision is for, if any
+     * @param toLog   the result as it is written to the log
+     * @param fromLog the result as read back from the log
+     */
+    private <T> T decide(Game game, String method, Target target, Choice choice, Ability source, Supplier<T> call,
+                         Function<T, Serializable> toLog, Function<Serializable, T> fromLog) {
+        DecisionLog log = game == null ? null : game.getDecisionLog();
+        if (log == null || !log.isLogged()) {
+            // no log, or inside another decision (AI thinking): just keep the game's ids out of it
+            try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+                return call.get();
+            }
+        }
+        if (log.isReplaying()) {
+            log.expectBegin(getId(), method);
+            try (DecisionLog.Scope ignored = log.enterDecision(getId(), source, target)) {
+                DecisionLog.Entry action;
+                while ((action = log.nextAction()) != null) {
+                    replayAction(action, game, target, source);
+                }
+            }
+            DecisionLog.Entry end = log.expectEnd(getId(), method);
+            readFilledIn(end, target, choice, source, game);
+            return fromLog.apply(end.get(0));
+        }
+        log.begin(getId(), method);
+        T result;
+        try (DecisionLog.Scope ignored = log.enterDecision(getId(), source, target);
+             ObjectIds.Scope suspended = ObjectIds.suspend()) {
+            result = call.get();
+        }
+        DecisionLog.Entry end = log.end(getId(), method);
+        end.add(toLog.apply(result));
+        writeFilledIn(end, target, choice);
+        return result;
+    }
+
+    private static void writeFilledIn(DecisionLog.Entry end, Target target, Choice choice) {
+        if (target != null) {
+            end.add(DecisionLog.describeTarget(target));
+        }
+        if (choice != null) {
+            end.add(choice.getChoiceKey());
+            end.add(choice.getChoice());
+            end.add(choice.isChosenSpecial());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void readFilledIn(DecisionLog.Entry end, Target target, Choice choice, Ability source, Game game) {
+        int next = 1;
+        if (target != null) {
+            DecisionLog.applyTargetDescription(target, (List<Serializable>) end.get(next++), source, game);
+        }
+        if (choice != null) {
+            String key = (String) end.get(next++);
+            String value = (String) end.get(next++);
+            boolean special = (Boolean) end.get(next);
+            if (key != null) {
+                choice.setChoiceByKey(key, special);
+            } else if (value != null) {
+                choice.setChoice(value, special);
+            }
+        }
+    }
+
+    /**
+     * Carries out an action recorded inside a decision, the way the player did.
+     */
+    private void replayAction(DecisionLog.Entry action, Game game, Target decisionTarget, Ability decisionSource) {
+        switch (action.getName()) {
+            case "activate": {
+                ActivatedAbility ability = (ActivatedAbility) findRecordedAbility(action, game);
+                delegate.activateAbility(ability, game);
+                return;
+            }
+            case "cast": {
+                SpellAbility ability = (SpellAbility) findRecordedAbility(action, game);
+                if (action.get(5) != null) {
+                    throw new DecisionLog.ReplayMismatchException("replay: cast " + action.get(5) + " is not supported yet");
+                }
+                delegate.cast(ability, game, (Boolean) action.get(4), null);
+                return;
+            }
+            case "playLand":
+                delegate.playLand(game.getCard((UUID) action.get(0)), game, (Boolean) action.get(1));
+                return;
+            case "attack":
+                delegate.declareAttacker((UUID) action.get(0), (UUID) action.get(1), game, (Boolean) action.get(2));
+                return;
+            case "block":
+                delegate.declareBlocker((UUID) action.get(0), (UUID) action.get(1), (UUID) action.get(2), game, (Boolean) action.get(3));
+                return;
+            case "pass":
+                actingPlayer(action, game).pass(game);
+                return;
+            case "resetPassed":
+                actingPlayer(action, game).resetPassed();
+                return;
+            case "addTarget": {
+                Target target = recordedTarget(action, decisionTarget, decisionSource);
+                UUID sourceId = (UUID) action.get(3);
+                Ability source;
+                if (sourceId == null) {
+                    source = null;
+                } else if (decisionSource != null && decisionSource.getId().equals(sourceId)) {
+                    source = decisionSource;
+                } else {
+                    throw new DecisionLog.ReplayMismatchException("replay: target added for another ability: " + action);
+                }
+                UUID id = (UUID) action.get(0);
+                Integer amount = (Integer) action.get(1);
+                boolean skipEvent = (Boolean) action.get(2);
+                if (amount == null) {
+                    target.addTarget(id, source, game, skipEvent);
+                } else {
+                    target.addTarget(id, amount, source, game, skipEvent);
+                }
+                return;
+            }
+            default:
+                throw new DecisionLog.ReplayMismatchException("replay: action not supported yet: " + action);
+        }
+    }
+
+    /**
+     * The target an addTarget entry was recorded for, see DecisionLog.targetAction.
+     */
+    private static Target recordedTarget(DecisionLog.Entry action, Target decisionTarget, Ability decisionSource) {
+        Serializable where = action.get(4);
+        if (DecisionLog.DECISION_TARGET.equals(where) && decisionTarget != null) {
+            return decisionTarget;
+        }
+        if (where instanceof Serializable[] && decisionSource != null) {
+            Serializable[] location = (Serializable[]) where;
+            mage.abilities.Mode mode = decisionSource.getModes().get((UUID) location[0]);
+            int index = (Integer) location[1];
+            if (mode != null && index < mode.getTargets().size()) {
+                return mode.getTargets().get(index);
+            }
+        }
+        throw new DecisionLog.ReplayMismatchException("replay: can't find the target of " + action);
+    }
+
+    /**
+     * The player an action was recorded for: a decision may act on other players (AI resets everyone's passes).
+     */
+    private Player actingPlayer(DecisionLog.Entry action, Game game) {
+        if (action.getPlayerId().equals(getId())) {
+            return delegate;
+        }
+        Player player = game.getPlayer(action.getPlayerId());
+        if (player == null) {
+            throw new DecisionLog.ReplayMismatchException("replay: unknown player in " + action);
+        }
+        return unwrap(player);
+    }
+
+    /**
+     * The ability of an activate or cast entry, as the player handed it over (a copy with the recorded modes and
+     * targets).
+     */
+    private Ability findRecordedAbility(DecisionLog.Entry action, Game game) {
+        UUID sourceId = (UUID) action.get(0);
+        UUID abilityId = (UUID) action.get(1);
+        Ability found = DecisionLog.findAbility(game, delegate, sourceId, abilityId);
+        if (found == null) {
+            throw new DecisionLog.ReplayMismatchException("replay: ability not found: " + action);
+        }
+        Ability ability = found.copy();
+        DecisionLog.applyAbilityDescription(ability, action, 0, game);
+        return ability;
+    }
+
+    private static Serializable describeChosenAbility(Ability ability) {
+        return ability == null ? null : DecisionLog.values(ability.getSourceId(), ability.getId()).toArray(new Serializable[0]);
+    }
+
+    private Ability findChosenAbility(Game game, Card card, Serializable value) {
+        if (value == null) {
+            return null;
+        }
+        Serializable[] ids = (Serializable[]) value;
+        UUID abilityId = (UUID) ids[1];
+        for (Ability ability : card.getAbilities(game)) {
+            if (ability.getId().equals(abilityId)) {
+                return ability;
+            }
+        }
+        Ability found = DecisionLog.findAbility(game, delegate, (UUID) ids[0], abilityId);
+        if (found == null) {
+            throw new DecisionLog.ReplayMismatchException("replay: chosen ability not found: " + Arrays.toString(ids));
+        }
+        return found;
+    }
+
+    private static Serializable describeList(List<Integer> list) {
+        return list == null ? null : new ArrayList<>(list);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Integer> readList(Serializable value) {
+        return value == null ? null : new ArrayList<>((List<Integer>) value);
     }
 
     @Override
@@ -130,14 +368,13 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean addTargets(mage.abilities.Ability p0, mage.game.Game p1) {
-        return delegate.addTargets(p0, p1);
+        // a hook to preset targets while an ability is activated: a decision (test players script targets this way)
+        return decideValue(p1, "addTargets", null, null, p0, () -> delegate.addTargets(p0, p1));
     }
 
     @Override
     public int announceX(int p0, int p1, java.lang.String p2, mage.game.Game p3, mage.abilities.Ability p4, boolean p5) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.announceX(p0, p1, p2, p3, p4, p5);
-        }
+        return decideValue(p3, "announceX", null, null, p4, () -> delegate.announceX(p0, p1, p2, p3, p4, p5));
     }
 
     @Override
@@ -207,72 +444,55 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean choose(mage.constants.Outcome p0, mage.cards.Cards p1, mage.target.TargetCard p2, mage.abilities.Ability p3, mage.game.Game p4) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.choose(p0, p1, p2, p3, p4);
-        }
+        return decideValue(p4, "chooseCards", p2, null, p3, () -> delegate.choose(p0, p1, p2, p3, p4));
     }
 
     @Override
     public boolean choose(mage.constants.Outcome p0, mage.choices.Choice p1, mage.game.Game p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.choose(p0, p1, p2);
-        }
+        return decideValue(p2, "chooseChoice", null, p1, null, () -> delegate.choose(p0, p1, p2));
     }
 
     @Override
     public boolean choose(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.choose(p0, p1, p2, p3);
-        }
+        return decideValue(p3, "choose", p1, null, p2, () -> delegate.choose(p0, p1, p2, p3));
     }
 
     @Override
     public boolean choose(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3, java.util.Map<java.lang.String, java.io.Serializable> p4) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.choose(p0, p1, p2, p3, p4);
-        }
+        return decideValue(p3, "chooseWithOptions", p1, null, p2, () -> delegate.choose(p0, p1, p2, p3, p4));
     }
 
     @Override
     public mage.abilities.SpellAbility chooseAbilityForCast(mage.cards.Card p0, mage.game.Game p1, boolean p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseAbilityForCast(p0, p1, p2);
-        }
+        return decide(p1, "chooseAbilityForCast", null, null, null, () -> delegate.chooseAbilityForCast(p0, p1, p2),
+                RecordingPlayer::describeChosenAbility, v -> (mage.abilities.SpellAbility) findChosenAbility(p1, p0, v));
     }
 
     @Override
     public mage.abilities.ActivatedAbility chooseLandOrSpellAbility(mage.cards.Card p0, mage.game.Game p1, boolean p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseLandOrSpellAbility(p0, p1, p2);
-        }
+        return decide(p1, "chooseLandOrSpellAbility", null, null, null, () -> delegate.chooseLandOrSpellAbility(p0, p1, p2),
+                RecordingPlayer::describeChosenAbility, v -> (mage.abilities.ActivatedAbility) findChosenAbility(p1, p0, v));
     }
 
     @Override
     public mage.abilities.Mode chooseMode(mage.abilities.Modes p0, mage.abilities.Ability p1, mage.game.Game p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseMode(p0, p1, p2);
-        }
+        return decide(p2, "chooseMode", null, null, p1, () -> delegate.chooseMode(p0, p1, p2),
+                mode -> mode == null ? null : mode.getId(), v -> v == null ? null : p0.get((java.util.UUID) v));
     }
 
     @Override
     public boolean chooseMulligan(mage.game.Game p0) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseMulligan(p0);
-        }
+        return decideValue(p0, "chooseMulligan", null, null, null, () -> delegate.chooseMulligan(p0));
     }
 
     @Override
     public boolean choosePile(mage.constants.Outcome p0, java.lang.String p1, java.util.List<? extends mage.cards.Card> p2, java.util.List<? extends mage.cards.Card> p3, mage.game.Game p4) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.choosePile(p0, p1, p2, p3, p4);
-        }
+        return decideValue(p4, "choosePile", null, null, null, () -> delegate.choosePile(p0, p1, p2, p3, p4));
     }
 
     @Override
     public int chooseReplacementEffect(java.util.Map<java.lang.String, java.lang.String> p0, java.util.Map<java.lang.String, mage.MageObject> p1, mage.game.Game p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseReplacementEffect(p0, p1, p2);
-        }
+        return decideValue(p2, "chooseReplacementEffect", null, null, null, () -> delegate.chooseReplacementEffect(p0, p1, p2));
     }
 
     @Override
@@ -282,44 +502,33 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean chooseTarget(mage.constants.Outcome p0, mage.cards.Cards p1, mage.target.TargetCard p2, mage.abilities.Ability p3, mage.game.Game p4) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseTarget(p0, p1, p2, p3, p4);
-        }
+        return decideValue(p4, "chooseTargetCards", p2, null, p3, () -> delegate.chooseTarget(p0, p1, p2, p3, p4));
     }
 
     @Override
     public boolean chooseTarget(mage.constants.Outcome p0, mage.target.Target p1, mage.abilities.Ability p2, mage.game.Game p3) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseTarget(p0, p1, p2, p3);
-        }
+        return decideValue(p3, "chooseTarget", p1, null, p2, () -> delegate.chooseTarget(p0, p1, p2, p3));
     }
 
     @Override
     public boolean chooseTargetAmount(mage.constants.Outcome p0, mage.target.TargetAmount p1, mage.abilities.Ability p2, mage.game.Game p3) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseTargetAmount(p0, p1, p2, p3);
-        }
+        return decideValue(p3, "chooseTargetAmount", p1, null, p2, () -> delegate.chooseTargetAmount(p0, p1, p2, p3));
     }
 
     @Override
     public mage.abilities.TriggeredAbility chooseTriggeredAbility(java.util.List<mage.abilities.TriggeredAbility> p0, mage.game.Game p1) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseTriggeredAbility(p0, p1);
-        }
+        return decide(p1, "chooseTriggeredAbility", null, null, null, () -> delegate.chooseTriggeredAbility(p0, p1),
+                ability -> ability == null ? null : p0.indexOf(ability), v -> v == null ? null : p0.get((Integer) v));
     }
 
     @Override
     public boolean chooseUse(mage.constants.Outcome p0, java.lang.String p1, java.lang.String p2, java.lang.String p3, java.lang.String p4, mage.abilities.Ability p5, mage.game.Game p6) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseUse(p0, p1, p2, p3, p4, p5, p6);
-        }
+        return decideValue(p6, "chooseUse", null, null, p5, () -> delegate.chooseUse(p0, p1, p2, p3, p4, p5, p6));
     }
 
     @Override
     public boolean chooseUse(mage.constants.Outcome p0, java.lang.String p1, mage.abilities.Ability p2, mage.game.Game p3) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.chooseUse(p0, p1, p2, p3);
-        }
+        return decideValue(p3, "chooseUse", null, null, p2, () -> delegate.chooseUse(p0, p1, p2, p3));
     }
 
     @Override
@@ -454,7 +663,9 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean flipCoinResult(mage.game.Game p0) {
-        return delegate.flipCoinResult(p0);
+        // only reached when a result is given from outside the rules (scripted tests): then it is a decision.
+        // Rules code flips with the game's random source, inside the player (PlayerImpl.flipCoin)
+        return decideValue(p0, "flipCoinResult", null, null, null, () -> delegate.flipCoinResult(p0));
     }
 
     @Override
@@ -479,9 +690,7 @@ public class RecordingPlayer implements Player {
 
     @Override
     public int getAmount(int p0, int p1, java.lang.String p2, mage.abilities.Ability p3, mage.game.Game p4) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.getAmount(p0, p1, p2, p3, p4);
-        }
+        return decideValue(p4, "getAmount", null, null, p3, () -> delegate.getAmount(p0, p1, p2, p3, p4));
     }
 
     @Override
@@ -636,16 +845,14 @@ public class RecordingPlayer implements Player {
 
     @Override
     public java.util.List<java.lang.Integer> getMultiAmount(mage.constants.Outcome p0, java.util.List<java.lang.String> p1, int p2, int p3, int p4, mage.constants.MultiAmountType p5, mage.game.Game p6) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.getMultiAmount(p0, p1, p2, p3, p4, p5, p6);
-        }
+        return decide(p6, "getMultiAmount", null, null, null, () -> delegate.getMultiAmount(p0, p1, p2, p3, p4, p5, p6),
+                RecordingPlayer::describeList, RecordingPlayer::readList);
     }
 
     @Override
     public java.util.List<java.lang.Integer> getMultiAmountWithIndividualConstraints(mage.constants.Outcome p0, java.util.List<mage.util.MultiAmountMessage> p1, int p2, int p3, mage.constants.MultiAmountType p4, mage.game.Game p5) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.getMultiAmountWithIndividualConstraints(p0, p1, p2, p3, p4, p5);
-        }
+        return decide(p5, "getMultiAmount", null, null, null, () -> delegate.getMultiAmountWithIndividualConstraints(p0, p1, p2, p3, p4, p5),
+                RecordingPlayer::describeList, RecordingPlayer::readList);
     }
 
     @Override
@@ -1125,9 +1332,7 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean playMana(mage.abilities.Ability p0, mage.abilities.costs.mana.ManaCost p1, java.lang.String p2, mage.game.Game p3) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.playMana(p0, p1, p2, p3);
-        }
+        return decideValue(p3, "playMana", null, null, p0, () -> delegate.playMana(p0, p1, p2, p3));
     }
 
     @Override
@@ -1137,9 +1342,7 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean priority(mage.game.Game p0) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
-            return delegate.priority(p0);
-        }
+        return decideValue(p0, "priority", null, null, null, () -> delegate.priority(p0));
     }
 
     @Override
@@ -1289,7 +1492,8 @@ public class RecordingPlayer implements Player {
 
     @Override
     public int rollDieResult(int p0, mage.game.Game p1) {
-        return delegate.rollDieResult(p0, p1);
+        // same as flipCoinResult
+        return decideValue(p1, "rollDieResult", null, null, null, () -> delegate.rollDieResult(p0, p1));
     }
 
     @Override
@@ -1329,16 +1533,18 @@ public class RecordingPlayer implements Player {
 
     @Override
     public void selectAttackers(mage.game.Game p0, java.util.UUID p1) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+        decide(p0, "selectAttackers", null, null, null, () -> {
             delegate.selectAttackers(p0, p1);
-        }
+            return null;
+        }, v -> null, v -> null);
     }
 
     @Override
     public void selectBlockers(mage.abilities.Ability p0, mage.game.Game p1, java.util.UUID p2) {
-        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+        decide(p1, "selectBlockers", null, null, null, () -> {
             delegate.selectBlockers(p0, p1, p2);
-        }
+            return null;
+        }, v -> null, v -> null);
     }
 
     @Override

@@ -1,0 +1,478 @@
+package mage.players;
+
+import mage.MageObject;
+import mage.abilities.Ability;
+import mage.abilities.Mode;
+import mage.abilities.Modes;
+import mage.cards.Card;
+import mage.game.Game;
+import mage.target.Target;
+import mage.target.TargetAmount;
+
+import java.io.Serializable;
+import java.util.*;
+import java.util.function.Supplier;
+
+/**
+ * The player decisions of one game, in the order they were made: with the game's starting state, enough to play
+ * the game again (deterministic replay, see mage.util.GameRandom and mage.util.ObjectIds).
+ * <p>
+ * Each decision is a BEGIN entry, the ACTION entries the player carried out while deciding (activate an ability,
+ * declare an attacker, add a target...), then an END entry with the result. Decisions made inside those actions
+ * (targets of an activated ability, mana payment) are nested BEGIN..END blocks.
+ * <p>
+ * What is recorded follows a stack of frames on the game thread: a decision is recorded unless it is made inside
+ * another decision (that is AI thinking, which a replay does not run), and an action is recorded when it is carried
+ * out directly inside a decision.
+ * <p>
+ * Kept by the game itself, not its state: copies (saved states, AI simulations) neither record nor replay.
+ */
+public final class DecisionLog implements Serializable {
+
+    public enum Kind {
+        BEGIN, ACTION, END
+    }
+
+    public static final class Entry implements Serializable {
+        private final Kind kind;
+        private final UUID playerId;
+        private final String name;
+        private final List<Serializable> values = new ArrayList<>();
+
+        Entry(Kind kind, UUID playerId, String name) {
+            this.kind = kind;
+            this.playerId = playerId;
+            this.name = name;
+        }
+
+        public Kind getKind() {
+            return kind;
+        }
+
+        public UUID getPlayerId() {
+            return playerId;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public Entry add(Serializable value) {
+            values.add(value);
+            return this;
+        }
+
+        public Serializable get(int index) {
+            return values.get(index);
+        }
+
+        public int size() {
+            return values.size();
+        }
+
+        @Override
+        public String toString() {
+            return kind + " " + name + " " + (playerId == null ? "-" : playerId.toString().substring(0, 8)) + " " + values;
+        }
+    }
+
+    /**
+     * Thrown on replay when the game asks for something else than what was recorded.
+     */
+    public static final class ReplayMismatchException extends IllegalStateException {
+        public ReplayMismatchException(String message) {
+            super(message);
+        }
+    }
+
+    private enum FrameType {
+        DECISION, ACTION
+    }
+
+    private static final class Frame {
+        final FrameType type;
+        final UUID playerId;
+        final Ability ability; // decision frames: the ability the decision is for, if any
+        final Target target; // decision frames: the target the decision fills in, if any
+
+        Frame(FrameType type, UUID playerId, Ability ability, Target target) {
+            this.type = type;
+            this.playerId = playerId;
+            this.ability = ability;
+            this.target = target;
+        }
+    }
+
+    // where a target added inside a decision is, see locateTarget
+    public static final String DECISION_TARGET = "decision target";
+    public static final String UNKNOWN_TARGET = "unknown target";
+
+    /**
+     * Scope of a frame, closed by try-with-resources.
+     */
+    @FunctionalInterface
+    public interface Scope extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    private static final Scope NO_SCOPE = () -> {
+    };
+
+    private final boolean replaying;
+    private final List<Entry> entries;
+    private int position; // next entry to replay
+    private transient Deque<Frame> frames = new ArrayDeque<>();
+
+    private DecisionLog(boolean replaying, List<Entry> entries) {
+        this.replaying = replaying;
+        this.entries = entries;
+    }
+
+    public static DecisionLog record() {
+        return new DecisionLog(false, new ArrayList<>());
+    }
+
+    /**
+     * A log that feeds back the decisions of a recorded one.
+     */
+    public static DecisionLog replay(DecisionLog recorded) {
+        return new DecisionLog(true, new ArrayList<>(recorded.entries));
+    }
+
+    public boolean isReplaying() {
+        return replaying;
+    }
+
+    public List<Entry> getEntries() {
+        return Collections.unmodifiableList(entries);
+    }
+
+    public int getPosition() {
+        return position;
+    }
+
+    /**
+     * True when everything recorded was replayed.
+     */
+    public boolean isReplayComplete() {
+        return position == entries.size();
+    }
+
+    private Deque<Frame> frames() {
+        if (frames == null) {
+            frames = new ArrayDeque<>();
+        }
+        return frames;
+    }
+
+    /**
+     * True when a decision of the game's players is to be recorded or replayed here (not inside another decision).
+     */
+    public boolean isLogged() {
+        Frame top = frames().peek();
+        return top == null || top.type == FrameType.ACTION;
+    }
+
+    UUID currentDecisionPlayer() {
+        Frame top = frames().peek();
+        return top != null && top.type == FrameType.DECISION ? top.playerId : null;
+    }
+
+    // record
+
+    Entry begin(UUID playerId, String method) {
+        Entry entry = new Entry(Kind.BEGIN, playerId, method);
+        entries.add(entry);
+        return entry;
+    }
+
+    Entry end(UUID playerId, String method) {
+        Entry entry = new Entry(Kind.END, playerId, method);
+        entries.add(entry);
+        return entry;
+    }
+
+    // the log of the decision being made on this thread, for actions that get no game (see playerAction)
+    private static final ThreadLocal<DecisionLog> DECIDING = new ThreadLocal<>();
+    private transient Game game; // the game this log belongs to, see attach
+
+    /**
+     * Called by the game that keeps this log.
+     */
+    public void attach(Game game) {
+        this.game = game;
+    }
+
+    Scope enterDecision(UUID playerId, Ability ability, Target target) {
+        frames().push(new Frame(FrameType.DECISION, playerId, ability, target));
+        DecisionLog previous = DECIDING.get();
+        DECIDING.set(this);
+        return () -> {
+            frames().pop();
+            if (previous == null) {
+                DECIDING.remove();
+            } else {
+                DECIDING.set(previous);
+            }
+        };
+    }
+
+    /**
+     * Call where a player carries out a decision (activate an ability, declare an attacker, add a target...), around
+     * the whole action: records it if it is done directly inside a decision. The description is only computed then.
+     */
+    public static Scope action(Game game, UUID playerId, String name, Supplier<List<Serializable>> description) {
+        DecisionLog log = game == null ? null : game.getDecisionLog();
+        return log == null ? NO_SCOPE : log.actionHere(playerId, name, description);
+    }
+
+    /**
+     * Same as action, for player methods that get no game (resetPassed): uses the log of the decision being made on
+     * this thread, and only for the player object its game holds (not AI simulation players with the same id).
+     */
+    public static Scope playerAction(Player player, String name) {
+        DecisionLog log = DECIDING.get();
+        if (log == null || log.game == null) {
+            return NO_SCOPE;
+        }
+        Player inGame = log.game.getPlayer(player.getId());
+        if (inGame == null || (inGame != player && inGame.getRealPlayer() != player)) {
+            return NO_SCOPE;
+        }
+        return log.actionHere(player.getId(), name, DecisionLog::values);
+    }
+
+    private Scope actionHere(UUID playerId, String name, Supplier<List<Serializable>> description) {
+        Frame top = frames().peek();
+        if (!replaying && top != null && top.type == FrameType.DECISION) {
+            Entry entry = new Entry(Kind.ACTION, playerId != null ? playerId : top.playerId, name);
+            for (Serializable value : description.get()) {
+                entry.add(value);
+            }
+            entries.add(entry);
+        }
+        frames().push(new Frame(FrameType.ACTION, playerId, null, null));
+        return () -> frames().pop();
+    }
+
+    /**
+     * A target added: recorded with where the target is in the decision being made, so a replay adds it to the
+     * same one: the decision's own target, [mode id, index] in the decision's ability, or unknown.
+     */
+    public static Scope targetAction(Game game, Target target, UUID id, Integer amount, boolean skipEvent, Ability source) {
+        DecisionLog log = game == null ? null : game.getDecisionLog();
+        if (log == null) {
+            return NO_SCOPE;
+        }
+        return log.actionHere(null, "addTarget", () -> values(
+                id, amount, skipEvent, source == null ? null : source.getId(), log.locateTarget(target)));
+    }
+
+    private Serializable locateTarget(Target target) {
+        Frame top = frames().peek();
+        if (top == null) {
+            return UNKNOWN_TARGET;
+        }
+        if (top.target == target) {
+            return DECISION_TARGET;
+        }
+        if (top.ability != null) {
+            for (UUID modeId : top.ability.getModes().getSelectedModes()) {
+                Mode mode = top.ability.getModes().get(modeId);
+                if (mode == null) {
+                    continue;
+                }
+                for (int i = 0; i < mode.getTargets().size(); i++) {
+                    if (mode.getTargets().get(i) == target) {
+                        return values(modeId, i).toArray(new Serializable[0]);
+                    }
+                }
+            }
+        }
+        return UNKNOWN_TARGET;
+    }
+
+    // replay
+
+    private Entry next(String what) {
+        if (position >= entries.size()) {
+            throw new ReplayMismatchException("replay: log ended, but the game asks for " + what);
+        }
+        return entries.get(position);
+    }
+
+    Entry expectBegin(UUID playerId, String method) {
+        Entry entry = next("decision " + method);
+        if (entry.kind != Kind.BEGIN || !entry.name.equals(method) || !entry.playerId.equals(playerId)) {
+            throw new ReplayMismatchException("replay: game asks for decision " + method + " of "
+                    + playerId.toString().substring(0, 8) + ", log has " + entry + " at " + position);
+        }
+        position++;
+        return entry;
+    }
+
+    /**
+     * The next recorded action of the open decision, or null when its END comes next.
+     */
+    Entry nextAction() {
+        Entry entry = next("the end of a decision");
+        if (entry.kind == Kind.ACTION) {
+            position++;
+            return entry;
+        }
+        return null;
+    }
+
+    Entry expectEnd(UUID playerId, String method) {
+        Entry entry = next("end of " + method);
+        if (entry.kind != Kind.END || !entry.name.equals(method) || !entry.playerId.equals(playerId)) {
+            throw new ReplayMismatchException("replay: decision " + method + " ends, log has " + entry + " at " + position);
+        }
+        position++;
+        return entry;
+    }
+
+    // describing game objects in entries
+
+    /**
+     * Ability, with what was chosen for it before it was handed over (modes, targets): AI players prepare those.
+     */
+    public static List<Serializable> describeAbility(Ability ability) {
+        List<Serializable> values = new ArrayList<>();
+        values.add(ability.getSourceId());
+        values.add(ability.getId());
+        Modes modes = ability.getModes();
+        values.add(modes.isPreselected());
+        ArrayList<Serializable> selected = new ArrayList<>();
+        for (UUID modeId : modes.getSelectedModes()) {
+            Mode mode = modes.get(modeId);
+            if (mode == null) {
+                selected.add("duplicate mode"); // a mode chosen twice: not supported yet
+                continue;
+            }
+            ArrayList<Serializable> modeTargets = new ArrayList<>();
+            modeTargets.add(modeId);
+            for (Target target : mode.getTargets()) {
+                modeTargets.add(describeTarget(target));
+            }
+            selected.add(modeTargets);
+        }
+        values.add(selected);
+        return values;
+    }
+
+    public static List<Serializable> values(Serializable... values) {
+        return new ArrayList<>(Arrays.asList(values));
+    }
+
+    /**
+     * A spell cast directly: ability as in describeAbility, then noMana, then whether something allowed it (not
+     * supported by replay yet).
+     */
+    public static List<Serializable> describeCast(Ability ability, boolean noMana, Object approvingObject) {
+        List<Serializable> values = describeAbility(ability);
+        values.add(noMana);
+        values.add(approvingObject == null ? null : "approved by " + approvingObject);
+        return values;
+    }
+
+    /**
+     * Ids and amounts in a target, in order.
+     */
+    public static ArrayList<Serializable> describeTarget(Target target) {
+        ArrayList<Serializable> values = new ArrayList<>();
+        for (UUID id : target.getTargets()) {
+            values.add(id);
+            values.add(target.getTargetAmount(id));
+        }
+        return values;
+    }
+
+    /**
+     * Applies a description made by describeAbility to an ability found by its id.
+     */
+    @SuppressWarnings("unchecked")
+    static void applyAbilityDescription(Ability ability, Entry entry, int offset, Game game) {
+        Modes modes = ability.getModes();
+        boolean preselected = (Boolean) entry.get(offset + 2);
+        List<Serializable> selected = (List<Serializable>) entry.get(offset + 3);
+        modes.clearSelectedModes();
+        for (Serializable item : selected) {
+            if (!(item instanceof List)) {
+                throw new ReplayMismatchException("replay: unsupported recorded ability state: " + item);
+            }
+            List<Serializable> modeTargets = (List<Serializable>) item;
+            UUID modeId = (UUID) modeTargets.get(0);
+            modes.addSelectedMode(modeId);
+            Mode mode = modes.get(modeId);
+            for (int i = 1; i < modeTargets.size(); i++) {
+                Target target = mode.getTargets().get(i - 1);
+                applyTargetDescription(target, (List<Serializable>) modeTargets.get(i), ability, game);
+            }
+        }
+        modes.setPreselected(preselected);
+    }
+
+    /**
+     * Makes the target hold exactly the described ids and amounts, without events (setting up, not choosing).
+     */
+    static void applyTargetDescription(Target target, List<Serializable> description, Ability source, Game game) {
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < description.size(); i += 2) {
+            ids.add((UUID) description.get(i));
+        }
+        for (UUID id : new ArrayList<>(target.getTargets())) {
+            if (!ids.contains(id)) {
+                target.remove(id);
+            }
+        }
+        for (int i = 0; i < description.size(); i += 2) {
+            UUID id = (UUID) description.get(i);
+            int amount = (Integer) description.get(i + 1);
+            if (target instanceof TargetAmount) {
+                // keeps the remaining amount right; skipEvent: setting up, not choosing
+                if (!target.getTargets().contains(id)) {
+                    target.addTarget(id, amount, source, game, true);
+                }
+                continue;
+            }
+            if (!target.getTargets().contains(id)) {
+                target.add(id, game);
+            }
+            if (target.getTargetAmount(id) != amount) {
+                target.setTargetAmount(id, amount, game);
+            }
+        }
+    }
+
+    /**
+     * Finds an ability the player handed over by its source and id: abilities of the source object, abilities given
+     * to it by effects, then everything the player can play.
+     */
+    static Ability findAbility(Game game, Player player, UUID sourceId, UUID abilityId) {
+        MageObject object = game.getObject(sourceId);
+        if (object != null) {
+            Collection<? extends Ability> abilities = object instanceof Card
+                    ? ((Card) object).getAbilities(game) : object.getAbilities();
+            for (Ability ability : abilities) {
+                if (ability.getId().equals(abilityId)) {
+                    return ability;
+                }
+            }
+        }
+        if (game.getState().getAllOtherAbilities(sourceId) != null) {
+            for (Ability ability : game.getState().getAllOtherAbilities(sourceId)) {
+                if (ability.getId().equals(abilityId)) {
+                    return ability;
+                }
+            }
+        }
+        for (Ability ability : player.getPlayable(game, true)) {
+            if (ability.getId().equals(abilityId)) {
+                return ability;
+            }
+        }
+        return null;
+    }
+}

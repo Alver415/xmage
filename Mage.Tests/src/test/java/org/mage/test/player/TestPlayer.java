@@ -620,6 +620,15 @@ public class TestPlayer implements Player {
         }
     }
 
+    /**
+     * Who gives scripted random results (coin flips, die rolls): the object the game holds for this player when it
+     * wraps this one (RecordingPlayer records them as decisions, a replay feeds them back), else this player.
+     */
+    public Player scriptedResultDecider(Game game) {
+        Player inGame = game.getPlayer(getId());
+        return inGame != null && RecordingPlayer.unwrap(inGame) == this ? inGame : this;
+    }
+
     private boolean canActivateQuietly(ActivatedAbility ability, Game game) {
         try (ObjectIds.Scope ignored = ObjectIds.suspend()) { // a query: must not use the game's ids
             return ability.canActivate(this.getId(), game).canActivate();
@@ -653,7 +662,9 @@ public class TestPlayer implements Player {
         }
 
         // fake test ability for triggers and events
-        Ability source = new SimpleStaticAbility(Zone.OUTSIDE, new InfoEffect("fake ability"));
+        // (derived ids: made on every priority, so it must not use up the game's ids, see ObjectIds.createDerived)
+        Ability source = ObjectIds.createDerived(this.getId(), "TestPlayer.fakeAbility",
+                () -> new SimpleStaticAbility(Zone.OUTSIDE, new InfoEffect("fake ability")));
         source.setControllerId(this.getId());
 
         int numberOfActions = actions.size();

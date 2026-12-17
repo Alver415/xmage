@@ -3,6 +3,7 @@ package org.mage.test.determinism;
 import mage.game.Game;
 import mage.game.GameFingerprint;
 import mage.game.GameImpl;
+import mage.players.DecisionLog;
 import mage.players.RecordingPlayer;
 import mage.util.ObjectIds;
 import mage.util.RandomUtil;
@@ -126,6 +127,10 @@ public final class TwinGameCheck {
             copy2 = game.copy();
         }
         TwinGameCheck check = new TwinGameCheck(copy1, copy2, RandomUtil.newGameSeed());
+        if (RecordingPlayer.isEnabled()) {
+            // the main game records its decisions, the second copy replays them instead of playing itself
+            game.setDecisionLog(DecisionLog.record());
+        }
         check.main.startTracing(game);
         RandomUtil.setSeed(check.aiSeed);
         return check;
@@ -144,15 +149,41 @@ public final class TwinGameCheck {
             append(AI_IDS_REPORT, main.aiIds + " " + testName + " | " + main.firstAiId);
         }
         Run run1 = play(copy1, startingPlayerId);
+        DecisionLog recorded = mainGame.getDecisionLog();
+        mainGame.setDecisionLog(null);
+        if (recorded != null) {
+            copy2.setDecisionLog(DecisionLog.replay(recorded));
+        }
         Run run2 = play(copy2, startingPlayerId);
 
         String status;
-        String details = describe(run1, run2, "copy1", "copy2");
-        if (details != null) {
-            status = "NONDET";
+        String details;
+        if (recorded == null) {
+            details = describe(run1, run2, "copy1", "copy2");
+            if (details != null) {
+                status = "NONDET";
+            } else {
+                details = describe(main, run1, "main", "copy");
+                status = details == null ? "SAME" : "COPY";
+            }
         } else {
+            // copy2 replayed the main game's decisions: compare it with the main game
             details = describe(main, run1, "main", "copy");
             status = details == null ? "SAME" : "COPY";
+            String replay = describe(main, run2, "main", "replay");
+            DecisionLog replayed = copy2.getDecisionLog();
+            if (replay == null && !replayed.isReplayComplete()) {
+                replay = "replay used " + replayed.getPosition() + " of " + recorded.getEntries().size() + " log entries";
+            }
+            status += replay == null ? " REPLAY_OK" : " REPLAY_DIFF";
+            if (replay != null) {
+                details = (details == null ? "" : details + "\n") + "replay (" + recorded.getEntries().size()
+                        + " log entries, stopped at " + replayed.getPosition() + "): " + replay;
+                List<DecisionLog.Entry> entries = recorded.getEntries();
+                for (int i = Math.max(0, replayed.getPosition() - 20); i < Math.min(entries.size(), replayed.getPosition() + 6); i++) {
+                    details += "\n  " + (i == replayed.getPosition() ? "> " : "  ") + i + " " + entries.get(i);
+                }
+            }
         }
         report(status, testName, details == null ? "(" + main.states.size() + " states)" : "\n" + details);
         if (details != null && "fail".equals(System.getProperty(PROPERTY))) {

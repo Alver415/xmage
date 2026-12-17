@@ -1354,7 +1354,8 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public boolean cast(SpellAbility originalAbility, Game game, boolean noMana, ApprovingObject approvingObject) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "cast", () -> DecisionLog.describeCast(originalAbility, noMana, approvingObject))) {
             return castApplying(originalAbility, game, noMana, approvingObject);
         }
     }
@@ -1448,7 +1449,8 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public boolean playLand(Card card, Game game, boolean ignoreTiming) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "playLand", () -> DecisionLog.values(card.getId(), ignoreTiming))) {
             return playLandApplying(card, game, ignoreTiming);
         }
     }
@@ -1715,7 +1717,11 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public boolean activateAbility(ActivatedAbility ability, Game game) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             // a PassAbility (made by the AI while deciding, so with random ids) only passes
+             DecisionLog.Scope logged = ability instanceof PassAbility
+                     ? DecisionLog.action(game, getId(), "pass", DecisionLog::values)
+                     : DecisionLog.action(game, getId(), "activate", () -> DecisionLog.describeAbility(ability))) {
             return activateAbilityApplying(ability, game);
         }
     }
@@ -1806,7 +1812,8 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public boolean triggerAbility(TriggeredAbility triggeredAbility, Game game) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "trigger", () -> DecisionLog.describeAbility(triggeredAbility))) {
             return triggerAbilityApplying(triggeredAbility, game);
         }
     }
@@ -2719,13 +2726,18 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public void pass(Game game) {
-        this.passed = true;
-        resetStoredBookmark(game);
+        try (DecisionLog.Scope logged = DecisionLog.action(game, getId(), "pass", DecisionLog::values)) {
+            this.passed = true;
+            resetStoredBookmark(game);
+        }
     }
 
     @Override
     public void resetPassed() {
-        this.passed = !this.isInGame();
+        // a decision may reset it too (test players, AI after blocking): that is an action to replay
+        try (DecisionLog.Scope logged = DecisionLog.playerAction(this, "resetPassed")) {
+            this.passed = !this.isInGame();
+        }
     }
 
     @Override
@@ -2978,7 +2990,8 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public void declareAttacker(UUID attackerId, UUID defenderId, Game game, boolean allowUndo) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "attack", () -> DecisionLog.values(attackerId, defenderId, allowUndo))) {
             declareAttackerApplying(attackerId, defenderId, game, allowUndo);
         }
     }
@@ -3005,7 +3018,8 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public void declareBlocker(UUID defenderId, UUID blockerId, UUID attackerId, Game game, boolean allowUndo) {
         // applying a decision always uses the game's ids, also when called from a decision (see ObjectIds.useGame)
-        try (ObjectIds.Scope ignored = ObjectIds.useGame(game)) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "block", () -> DecisionLog.values(defenderId, blockerId, attackerId, allowUndo))) {
             declareBlockerApplying(defenderId, blockerId, attackerId, game, allowUndo);
         }
     }

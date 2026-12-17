@@ -68,6 +68,7 @@ import mage.game.turn.Step;
 import mage.game.turn.Turn;
 import mage.game.turn.TurnMod;
 import mage.players.Player;
+import mage.players.DecisionLog;
 import mage.players.PlayerList;
 import mage.players.RecordingPlayer;
 import mage.players.Players;
@@ -431,6 +432,22 @@ public abstract class GameImpl implements Game {
     @Override
     public MeldCard getMeldCard(UUID meldId) {
         return meldCards.get(meldId);
+    }
+
+    // not copied: saved states and AI simulations must neither record nor replay decisions
+    private transient DecisionLog decisionLog;
+
+    @Override
+    public DecisionLog getDecisionLog() {
+        return decisionLog;
+    }
+
+    @Override
+    public void setDecisionLog(DecisionLog decisionLog) {
+        this.decisionLog = decisionLog;
+        if (decisionLog != null) {
+            decisionLog.attach(this);
+        }
     }
 
     @Override
