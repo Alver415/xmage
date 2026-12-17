@@ -405,6 +405,8 @@ public final class DecisionLog implements Serializable {
             values.add(id);
             values.add(target.getTargetAmount(id));
         }
+        // the player pressed done (a partial or empty selection): without it the game would ask again
+        values.add(target.isSkipChoice());
         return values;
     }
 
@@ -437,8 +439,10 @@ public final class DecisionLog implements Serializable {
      * Makes the target hold exactly the described ids and amounts, without events (setting up, not choosing).
      */
     static void applyTargetDescription(Target target, List<Serializable> description, Ability source, Game game) {
+        // id and amount pairs, then whether the player pressed done
+        int pairs = description.size() - description.size() % 2;
         List<UUID> ids = new ArrayList<>();
-        for (int i = 0; i < description.size(); i += 2) {
+        for (int i = 0; i < pairs; i += 2) {
             ids.add((UUID) description.get(i));
         }
         for (UUID id : new ArrayList<>(target.getTargets())) {
@@ -446,7 +450,10 @@ public final class DecisionLog implements Serializable {
                 target.remove(id);
             }
         }
-        for (int i = 0; i < description.size(); i += 2) {
+        if (pairs < description.size()) {
+            target.setSkipChoice((Boolean) description.get(pairs));
+        }
+        for (int i = 0; i < pairs; i += 2) {
             UUID id = (UUID) description.get(i);
             int amount = (Integer) description.get(i + 1);
             if (target instanceof TargetAmount) {
