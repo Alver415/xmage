@@ -495,6 +495,17 @@ public class HumanPlayer extends PlayerImpl {
         }
         if (source != null) {
             //options.put(Constants.Option.ORIGINAL_ID, "")
+            UUID sourceId = source.getSourceId();
+            if (sourceId != null && game.getPermanent(sourceId) == null) {
+                // not on the battlefield yet ("as ~ enters"): the whole card, as clients see it (not one face of it)
+                Card sourceCard = game.getCard(sourceId);
+                if (sourceCard != null && sourceCard.getMainCard() != null) {
+                    sourceId = sourceCard.getMainCard().getId();
+                }
+            }
+            if (sourceId != null) {
+                options.put(Constants.Option.SOURCE_ID, sourceId.toString());
+            }
             String sourceName = getRelatedObjectName(source, game);
             if (sourceName != null) {
                 autoAnswerMessage = autoAnswerMessage.replace(sourceName, "{this}");
@@ -900,6 +911,8 @@ public class HumanPlayer extends PlayerImpl {
             options.put("UI.right.btn.text", "Done");
         }
         options.put("targetZone", target.getZone());
+        options.put(Constants.Option.MIN_TARGETS, target.getMinNumberOfTargets());
+        options.put(Constants.Option.MAX_TARGETS, target.getMaxNumberOfTargets());
         return options;
     }
 

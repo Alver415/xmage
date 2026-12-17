@@ -60,5 +60,10 @@ public final class Constants {
         public static final String SECOND_MESSAGE = "secondMessage";
         public static final String HINT_TEXT = "hintText";
         public static final String AUTO_ANSWER_MESSAGE = "autoAnswerMessage";
+        // the object a question is about (the source of the ability asking), so a client can show the question on it
+        public static final String SOURCE_ID = "sourceId";
+        // how many objects a choice of targets or cards takes, so a client can collect them all before sending any
+        public static final String MIN_TARGETS = "minTargets";
+        public static final String MAX_TARGETS = "maxTargets";
     }
 }
