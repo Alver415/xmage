@@ -174,10 +174,10 @@ public class RecordingPlayer implements Player {
             }
             case "cast": {
                 SpellAbility ability = (SpellAbility) findRecordedAbility(action, game);
-                if (action.get(5) != null) {
-                    throw new DecisionLog.ReplayMismatchException("replay: cast " + action.get(5) + " is not supported yet");
+                if (action.get(6) != null) {
+                    throw new DecisionLog.ReplayMismatchException("replay: cast " + action.get(6) + " is not supported yet");
                 }
-                delegate.cast(ability, game, (Boolean) action.get(4), null);
+                delegate.cast(ability, game, (Boolean) action.get(5), null);
                 return;
             }
             case "playLand":
@@ -195,16 +195,44 @@ public class RecordingPlayer implements Player {
             case "resetPassed":
                 actingPlayer(action, game).resetPassed();
                 return;
+            case "bookmark": {
+                int bookmark;
+                try (ObjectIds.Scope ignored = idScope((Boolean) action.get(1), game)) {
+                    bookmark = game.bookmarkState();
+                }
+                if (bookmark != (Integer) action.get(0)) {
+                    throw new DecisionLog.ReplayMismatchException("replay: bookmark " + bookmark + " instead of " + action);
+                }
+                return;
+            }
+            case "restore":
+                try (ObjectIds.Scope ignored = idScope((Boolean) action.get(2), game)) {
+                    if ((Boolean) action.get(1)) {
+                        game.restoreStateKeepingStack((Integer) action.get(0), "replay");
+                    } else {
+                        game.restoreState((Integer) action.get(0), "replay");
+                    }
+                }
+                return;
+            case "removeBookmark":
+                game.removeBookmark((Integer) action.get(0));
+                return;
+            case "unlockManaType":
+                actingPlayer(action, game).getManaPool().unlockManaType((mage.constants.ManaType) action.get(0));
+                return;
             case "addTarget": {
                 Target target = recordedTarget(action, decisionTarget, decisionSource);
                 UUID sourceId = (UUID) action.get(3);
                 Ability source;
                 if (sourceId == null) {
                     source = null;
-                } else if (decisionSource != null && decisionSource.getId().equals(sourceId)) {
+                } else if (decisionSource != null && (decisionSource.getId().equals(sourceId)
+                        || decisionSource.getOriginalId().equals(action.get(5)))) {
                     source = decisionSource;
                 } else {
-                    throw new DecisionLog.ReplayMismatchException("replay: target added for another ability: " + action);
+                    throw new DecisionLog.ReplayMismatchException("replay: target added for another ability: " + action
+                            + (decisionSource == null ? ", decision has no ability"
+                            : ", decision is for " + decisionSource.getId() + " / " + decisionSource.getOriginalId()));
                 }
                 UUID id = (UUID) action.get(0);
                 Integer amount = (Integer) action.get(1);
@@ -219,6 +247,13 @@ public class RecordingPlayer implements Player {
             default:
                 throw new DecisionLog.ReplayMismatchException("replay: action not supported yet: " + action);
         }
+    }
+
+    /**
+     * Ids as they were when an action was recorded: the game's, or suspended (inside AI thinking).
+     */
+    private static ObjectIds.Scope idScope(boolean gameIdsWereActive, Game game) {
+        return gameIdsWereActive ? ObjectIds.useGame(game) : ObjectIds.suspend();
     }
 
     /**
@@ -261,7 +296,7 @@ public class RecordingPlayer implements Player {
     private Ability findRecordedAbility(DecisionLog.Entry action, Game game) {
         UUID sourceId = (UUID) action.get(0);
         UUID abilityId = (UUID) action.get(1);
-        Ability found = DecisionLog.findAbility(game, delegate, sourceId, abilityId);
+        Ability found = DecisionLog.findAbility(game, delegate, sourceId, abilityId, (UUID) action.get(4));
         if (found == null) {
             throw new DecisionLog.ReplayMismatchException("replay: ability not found: " + action);
         }
@@ -271,7 +306,7 @@ public class RecordingPlayer implements Player {
     }
 
     private static Serializable describeChosenAbility(Ability ability) {
-        return ability == null ? null : DecisionLog.values(ability.getSourceId(), ability.getId()).toArray(new Serializable[0]);
+        return ability == null ? null : DecisionLog.values(ability.getSourceId(), ability.getId(), ability.getOriginalId()).toArray(new Serializable[0]);
     }
 
     private Ability findChosenAbility(Game game, Card card, Serializable value) {
@@ -285,7 +320,7 @@ public class RecordingPlayer implements Player {
                 return ability;
             }
         }
-        Ability found = DecisionLog.findAbility(game, delegate, (UUID) ids[0], abilityId);
+        Ability found = DecisionLog.findAbility(game, delegate, (UUID) ids[0], abilityId, (UUID) ids[2]);
         if (found == null) {
             throw new DecisionLog.ReplayMismatchException("replay: chosen ability not found: " + Arrays.toString(ids));
         }

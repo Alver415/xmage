@@ -1094,11 +1094,16 @@ public abstract class GameImpl implements Game {
 
     @Override
     public int bookmarkState() {
-        saveState(true);
-        if (logger.isTraceEnabled()) {
-            logger.trace("Bookmarking state: " + bookmarkStates.getSize());
+        // a player may bookmark and restore while deciding (test players, AI): replayed like its other actions,
+        // with ids as they were (copying the state can make ids)
+        try (DecisionLog.Scope logged = DecisionLog.action(this, null, "bookmark",
+                () -> DecisionLog.values(bookmarkStates.getSize() + 1, ObjectIds.isActive()))) {
+            saveState(true);
+            if (logger.isTraceEnabled()) {
+                logger.trace("Bookmarking state: " + bookmarkStates.getSize());
+            }
+            return bookmarkStates.getSize();
         }
-        return bookmarkStates.getSize();
     }
 
     /**
@@ -1119,6 +1124,13 @@ public abstract class GameImpl implements Game {
     }
 
     private GameState restoreState(int bookmark, String context, boolean keepStack) {
+        try (DecisionLog.Scope logged = DecisionLog.action(this, null, "restore",
+                () -> DecisionLog.values(bookmark, keepStack, ObjectIds.isActive()))) {
+            return restoreStateApplying(bookmark, context, keepStack);
+        }
+    }
+
+    private GameState restoreStateApplying(int bookmark, String context, boolean keepStack) {
         if (!this.hasEnded()) { // if player left or game is over no undo is possible - this could lead to wrong winner
             if (bookmark > 0) {
                 if (bookmark > bookmarkStates.getSize()) {
@@ -1144,8 +1156,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void removeBookmark(int bookmark) {
-        if (bookmark > 0) {
-            bookmarkStates.remove(bookmark - 1);
+        try (DecisionLog.Scope logged = DecisionLog.action(this, null, "removeBookmark", () -> DecisionLog.values(bookmark))) {
+            if (bookmark > 0) {
+                bookmarkStates.remove(bookmark - 1);
+            }
         }
     }
 

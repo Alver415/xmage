@@ -2,6 +2,7 @@ package mage.players;
 
 import mage.MageObject;
 import mage.abilities.Ability;
+import mage.abilities.ActivatedAbility;
 import mage.abilities.Mode;
 import mage.abilities.Modes;
 import mage.cards.Card;
@@ -243,6 +244,21 @@ public final class DecisionLog implements Serializable {
         return log.actionHere(player.getId(), name, DecisionLog::values);
     }
 
+    /**
+     * Same as playerAction, for a player's mana pool (paying from the pool by hand: unlockManaType).
+     */
+    public static Scope poolAction(ManaPool pool, UUID playerId, String name, Supplier<List<Serializable>> description) {
+        DecisionLog log = DECIDING.get();
+        if (log == null || log.game == null) {
+            return NO_SCOPE;
+        }
+        Player inGame = log.game.getPlayer(playerId);
+        if (inGame == null || inGame.getManaPool() != pool) {
+            return NO_SCOPE;
+        }
+        return log.actionHere(playerId, name, description);
+    }
+
     private Scope actionHere(UUID playerId, String name, Supplier<List<Serializable>> description) {
         Frame top = frames().peek();
         if (!replaying && top != null && top.type == FrameType.DECISION) {
@@ -266,7 +282,8 @@ public final class DecisionLog implements Serializable {
             return NO_SCOPE;
         }
         return log.actionHere(null, "addTarget", () -> values(
-                id, amount, skipEvent, source == null ? null : source.getId(), log.locateTarget(target)));
+                id, amount, skipEvent, source == null ? null : source.getId(), log.locateTarget(target),
+                source == null ? null : source.getOriginalId()));
     }
 
     private Serializable locateTarget(Target target) {
@@ -359,6 +376,8 @@ public final class DecisionLog implements Serializable {
             selected.add(modeTargets);
         }
         values.add(selected);
+        // copies made with a new id (abilities gained from effects) keep the original one: found by it on replay
+        values.add(ability.getOriginalId());
         return values;
     }
 
@@ -367,8 +386,8 @@ public final class DecisionLog implements Serializable {
     }
 
     /**
-     * A spell cast directly: ability as in describeAbility, then noMana, then whether something allowed it (not
-     * supported by replay yet).
+     * A spell cast directly: ability as in describeAbility (5 values), then noMana, then whether something allowed it
+     * (not supported by replay yet).
      */
     public static List<Serializable> describeCast(Ability ability, boolean noMana, Object approvingObject) {
         List<Serializable> values = describeAbility(ability);
@@ -448,29 +467,37 @@ public final class DecisionLog implements Serializable {
 
     /**
      * Finds an ability the player handed over by its source and id: abilities of the source object, abilities given
-     * to it by effects, then everything the player can play.
+     * to it by effects, special actions, then everything the player can play. By id, else by original id (a copy
+     * made with a new id) among abilities of the same source.
      */
-    static Ability findAbility(Game game, Player player, UUID sourceId, UUID abilityId) {
-        MageObject object = game.getObject(sourceId);
+    static Ability findAbility(Game game, Player player, UUID sourceId, UUID abilityId, UUID originalId) {
+        List<Ability> candidates = new ArrayList<>();
+        MageObject object = sourceId == null ? null : game.getObject(sourceId);
         if (object != null) {
-            Collection<? extends Ability> abilities = object instanceof Card
-                    ? ((Card) object).getAbilities(game) : object.getAbilities();
-            for (Ability ability : abilities) {
-                if (ability.getId().equals(abilityId)) {
-                    return ability;
-                }
-            }
+            candidates.addAll(object instanceof Card ? ((Card) object).getAbilities(game) : object.getAbilities());
         }
-        if (game.getState().getAllOtherAbilities(sourceId) != null) {
-            for (Ability ability : game.getState().getAllOtherAbilities(sourceId)) {
-                if (ability.getId().equals(abilityId)) {
-                    return ability;
-                }
-            }
+        if (sourceId != null && game.getState().getAllOtherAbilities(sourceId) != null) {
+            candidates.addAll(game.getState().getAllOtherAbilities(sourceId));
         }
-        for (Ability ability : player.getPlayable(game, true)) {
+        // special actions, such as convoke or delve payments made while paying a cost
+        candidates.addAll(game.getState().getSpecialActions());
+        for (Ability ability : candidates) {
             if (ability.getId().equals(abilityId)) {
                 return ability;
+            }
+        }
+        List<ActivatedAbility> playable = player.getPlayable(game, true);
+        for (Ability ability : playable) {
+            if (ability.getId().equals(abilityId)) {
+                return ability;
+            }
+        }
+        if (originalId != null) {
+            candidates.addAll(playable);
+            for (Ability ability : candidates) {
+                if (originalId.equals(ability.getOriginalId()) && Objects.equals(sourceId, ability.getSourceId())) {
+                    return ability;
+                }
             }
         }
         return null;

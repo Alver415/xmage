@@ -629,6 +629,16 @@ public class TestPlayer implements Player {
         return inGame != null && RecordingPlayer.unwrap(inGame) == this ? inGame : this;
     }
 
+    /**
+     * A query made by scripted commands (which otherwise run with the game's ids): must not use them up, since a
+     * replay doesn't run the script.
+     */
+    private static <T> T quietly(java.util.function.Supplier<T> query) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            return query.get();
+        }
+    }
+
     private boolean canActivateQuietly(ActivatedAbility ability, Game game) {
         try (ObjectIds.Scope ignored = ObjectIds.suspend()) { // a query: must not use the game's ids
             return ability.canActivate(this.getId(), game).canActivate();
@@ -723,7 +733,7 @@ public class TestPlayer implements Player {
 
                     for (MageObject mageObject : manaObjects) {
                         if (mageObject instanceof Permanent) {
-                            for (Ability manaAbility : ((Permanent) mageObject).getAbilities(game).getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, this.getId(), game)) {
+                            for (Ability manaAbility : quietly(() -> ((Permanent) mageObject).getAbilities(game).getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, this.getId(), game))) {
                                 if (hasAbilityTargetNameOrAlias(game, manaAbility, groups[0])) {
                                     Ability newManaAbility = manaAbility.copy();
                                     computerPlayer.activateAbility((ActivatedAbility) newManaAbility, game);
@@ -732,7 +742,7 @@ public class TestPlayer implements Player {
                                 }
                             }
                         } else if (mageObject instanceof Card) {
-                            for (Ability manaAbility : ((Card) mageObject).getAbilities(game).getAvailableActivatedManaAbilities(game.getState().getZone(mageObject.getId()), this.getId(), game)) {
+                            for (Ability manaAbility : quietly(() -> ((Card) mageObject).getAbilities(game).getAvailableActivatedManaAbilities(game.getState().getZone(mageObject.getId()), this.getId(), game))) {
                                 if (hasAbilityTargetNameOrAlias(game, manaAbility, groups[0])) {
                                     Ability newManaAbility = manaAbility.copy();
                                     computerPlayer.activateAbility((ActivatedAbility) newManaAbility, game);
@@ -741,7 +751,7 @@ public class TestPlayer implements Player {
                                 }
                             }
                         } else {
-                            for (Ability manaAbility : mageObject.getAbilities().getAvailableActivatedManaAbilities(game.getState().getZone(mageObject.getId()), this.getId(), game)) {
+                            for (Ability manaAbility : quietly(() -> mageObject.getAbilities().getAvailableActivatedManaAbilities(game.getState().getZone(mageObject.getId()), this.getId(), game))) {
                                 if (hasAbilityTargetNameOrAlias(game, manaAbility, groups[0])) {
                                     Ability newManaAbility = manaAbility.copy();
                                     computerPlayer.activateAbility((ActivatedAbility) newManaAbility, game);
@@ -756,7 +766,7 @@ public class TestPlayer implements Player {
                         manaPermsWithCost = computerPlayer.getAvailableManaProducersWithCost(game);
                     }
                     for (Permanent perm : manaPermsWithCost) {
-                        for (ActivatedManaAbilityImpl manaAbility : perm.getAbilities().getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, this.getId(), game)) {
+                        for (ActivatedManaAbilityImpl manaAbility : quietly(() -> perm.getAbilities().getAvailableActivatedManaAbilities(Zone.BATTLEFIELD, this.getId(), game))) {
                             if (hasAbilityTargetNameOrAlias(game, manaAbility, groups[0])
                                     && canActivateQuietly(manaAbility, game)) {
                                 Ability newManaAbility = manaAbility.copy();

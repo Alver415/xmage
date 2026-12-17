@@ -487,7 +487,10 @@ public class ManaPool implements Serializable {
     }
 
     public void unlockManaType(ManaType manaType) {
-        this.unlockedManaType = manaType;
+        // paying from the pool by hand: an action of the player's mana payment decision (see DecisionLog)
+        try (DecisionLog.Scope logged = DecisionLog.poolAction(this, playerId, "unlockManaType", () -> DecisionLog.values(manaType))) {
+            this.unlockedManaType = manaType;
+        }
     }
 
     public void lockManaType() {
