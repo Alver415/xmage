@@ -13,7 +13,6 @@ import mage.game.permanent.Permanent;
 import mage.target.common.TargetCreaturePermanent;
 import mage.target.targetpointer.FixedTarget;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -62,7 +61,7 @@ class HapatosMightEffect extends OneShotEffect {
         if (permanent == null) {
             return false;
         }
-        int number = RandomUtil.nextInt(7);
+        int number = game.getRandom().nextInt(7);
         game.informPlayers(CardUtil.getSourceLogName(game, source) + ": " + number + " was chosen at random");
         game.addEffect(new BoostTargetEffect(number, 0, Duration.EndOfTurn)
                 .setTargetPointer(new FixedTarget(permanent, game)), source);

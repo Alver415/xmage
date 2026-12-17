@@ -17,7 +17,6 @@ import mage.constants.SubType;
 import mage.constants.SuperType;
 import mage.game.Game;
 import mage.players.Player;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -99,7 +98,7 @@ class AlexanderShipsFoolEffect extends OneShotEffect {
         if (maxManaValue < 1) {
             return true;
         }
-        Player opponent = game.getPlayer(RandomUtil.randomFromCollection(game.getOpponents(controller.getId())));
+        Player opponent = game.getPlayer(game.getRandom().randomFromCollection(game.getOpponents(controller.getId())));
         if (opponent != null) {
             opponent.damage(maxManaValue, source.getSourceId(), source, game);
         }

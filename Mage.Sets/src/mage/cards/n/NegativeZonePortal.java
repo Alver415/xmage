@@ -19,7 +19,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCardInOpponentsGraveyard;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 import mage.filter.StaticFilters;
 
 import java.util.UUID;
@@ -136,7 +135,7 @@ class NegativeZonePortalFlipEffect extends OneShotEffect {
         if (exileZone == null || exileZone.isEmpty()) {
             return true;
         }
-        Card card = RandomUtil.randomFromCollection(exileZone.getCards(game));
+        Card card = game.getRandom().randomFromCollection(exileZone.getCards(game));
         if (card != null) {
             Player owner = game.getPlayer(card.getOwnerId());
             if (owner != null) {

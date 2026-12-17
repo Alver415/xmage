@@ -9,7 +9,6 @@ import mage.constants.Outcome;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -57,7 +56,7 @@ class AshuzasBreathEffect extends OneShotEffect {
         for (Permanent permanent : game.getBattlefield().getActivePermanents(
                 StaticFilters.FILTER_PERMANENT_CREATURE, source.getControllerId(), source, game
         )) {
-            int number = RandomUtil.nextInt(3);
+            int number = game.getRandom().nextInt(3);
             game.informPlayers(permanent.getLogName() + ": " + number + " was chosen at random");
             if (number > 0) {
                 permanent.damage(number, source.getSourceId(), source, game);

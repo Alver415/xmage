@@ -12,7 +12,6 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetPermanent;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -60,7 +59,7 @@ class SajisTorrentEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        int number = RandomUtil.nextInt(6);
+        int number = game.getRandom().nextInt(6);
         game.informPlayers(CardUtil.getSourceLogName(game, source) + ": " + number + " was chosen at random");
         int count = Math.min(number, game.getBattlefield().count(
                 StaticFilters.FILTER_PERMANENT_CREATURE, source.getControllerId(), source, game

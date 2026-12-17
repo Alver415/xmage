@@ -13,7 +13,6 @@ import mage.game.Game;
 import mage.game.permanent.token.Token;
 import mage.game.permanent.token.ZombieToken;
 import mage.util.CardUtil;
-import mage.util.RandomUtil;
 
 import java.util.UUID;
 
@@ -59,7 +58,7 @@ class MurgishCemeteryEffect extends OneShotEffect {
 
     @Override
     public boolean apply(Game game, Ability source) {
-        int number = 2 + RandomUtil.nextInt(5);
+        int number = 2 + game.getRandom().nextInt(5);
         game.informPlayers(CardUtil.getSourceLogName(game, source) + ": " + number + " was chosen at random");
         Token token = new ZombieToken();
         token.setPower(number);

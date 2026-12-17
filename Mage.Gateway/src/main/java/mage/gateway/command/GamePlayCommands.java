@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
+import mage.game.timeline.TimelinePosition;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -70,6 +71,10 @@ final class GamePlayCommands {
             PlayerAction action = args.enumValue("action", PlayerAction.class);
             return session.sendPlayerAction(action, args.uuid("gameId"), actionData(action, args));
         });
+        // timeline (games with matchOptions.timelineEnabled): changes come as GAME_TIMELINE events
+        registry.register("getTimeline", (session, args) -> session.getTimeline(args.uuid("gameId")));
+        registry.register("seekTimeline", (session, args) -> session.seekTimeline(
+                args.uuid("gameId"), new TimelinePosition(args.integer("branch"), args.integer("point"))));
     }
 
     /**

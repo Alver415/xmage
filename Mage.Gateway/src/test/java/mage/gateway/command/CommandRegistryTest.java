@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import mage.cards.decks.DeckCardLists;
 import mage.constants.PlayerAction;
 import mage.game.match.MatchOptions;
+import mage.game.timeline.TimelinePosition;
 import mage.gateway.FakeXmage;
 import mage.gateway.json.GatewayJson;
 import mage.players.PlayerType;
@@ -116,6 +117,19 @@ public class CommandRegistryTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("takes no data");
         assertThatThrownBy(() -> run("sendPlayerAction", "{\"action\":\"SHOUT\"," + game + "}"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must be one of");
+    }
+
+    @Test
+    public void timelineCommands() throws Exception {
+        String game = "\"gameId\":\"" + GAME + "\"";
+        run("getTimeline", "{" + game + "}");
+        assertThat(xmage.last("getTimeline")).containsExactly(GAME);
+
+        run("seekTimeline", "{" + game + ",\"branch\":1,\"point\":7}");
+        assertThat(xmage.last("seekTimeline")).containsExactly(GAME, new TimelinePosition(1, 7));
+
+        assertThatThrownBy(() -> run("seekTimeline", "{" + game + ",\"branch\":1}"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Missing argument 'point'");
     }
 
     @Test
