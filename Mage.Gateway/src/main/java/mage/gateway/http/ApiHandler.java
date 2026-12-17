@@ -213,7 +213,7 @@ public final class ApiHandler implements HttpHandler {
     private Library library() {
         if (library == null) {
             throw new GatewayException(503, "library_unavailable",
-                    "Library operations need XMage's card database: run the gateway inside Mage.Server");
+                    "Library operations need XMage's card database: start the gateway with its own server (--local)");
         }
         return library;
     }

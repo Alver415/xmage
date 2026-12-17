@@ -13,6 +13,10 @@ public final class MainTestAccess {
     }
 
     public static GatewayConfig parse(String[] args, String token) {
-        return Main.parse(args, token);
+        return Main.parse(args, token).gateway.build();
+    }
+
+    public static boolean local(String[] args) {
+        return Main.parse(args, null).local;
     }
 }

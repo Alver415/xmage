@@ -41,4 +41,13 @@ public class GatewayConfigTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("token");
         assertThat(MainTestAccess.parse(new String[]{"--bind", "0.0.0.0"}, "t").isLoopbackOnly()).isFalse();
     }
+
+    @Test
+    public void localStartsItsOwnServerInsteadOfNamingOne() {
+        assertThat(MainTestAccess.local(new String[]{"--local", "--port", "18000"})).isTrue();
+        assertThat(MainTestAccess.parse(new String[]{"--local", "--port", "18000"}, null).getPort()).isEqualTo(18000);
+        assertThat(MainTestAccess.local(new String[]{"--server", "xmage.example:17171"})).isFalse();
+        assertThatThrownBy(() -> MainTestAccess.local(new String[]{"--local", "--server", "xmage.example:17171"}))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("--local");
+    }
 }

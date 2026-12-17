@@ -19,7 +19,7 @@ import java.util.TreeSet;
 
 /**
  * What XMage's client does with its own card database: deck import, deck validation and card lookup. Needs the card
- * database and the deck types of a server, so it is offered by a gateway embedded in Mage.Server.
+ * database and the deck types of a server, so it is offered by a gateway that runs its own server (standalone.Main --local).
  *
  * @author Alex Alvarez
  */

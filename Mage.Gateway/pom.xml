@@ -12,13 +12,20 @@
     <artifactId>mage-gateway</artifactId>
     <packaging>jar</packaging>
     <name>Mage Gateway</name>
-    <description>XMage's client protocol over HTTP and server-sent events, embedded in the server or standalone</description>
+    <description>XMage's client protocol over HTTP and server-sent events, in front of a server or with its own</description>
 
     <dependencies>
         <dependency>
             <groupId>org.mage</groupId>
             <artifactId>mage-common</artifactId>
             <version>${mage-version}</version>
+        </dependency>
+        <dependency>
+            <!-- local mode starts a server in the gateway JVM; the server lib folder supplies it at run time -->
+            <groupId>org.mage</groupId>
+            <artifactId>mage-server</artifactId>
+            <version>${mage-version}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
@@ -31,6 +38,16 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-install-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <configuration>
+                    <appendAssemblyId>false</appendAssemblyId>
+                    <finalName>mage-gateway</finalName>
+                    <descriptors>
+                        <descriptor>src/main/assembly/distribution.xml</descriptor>
+                    </descriptors>
+                </configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-jar-plugin</artifactId>

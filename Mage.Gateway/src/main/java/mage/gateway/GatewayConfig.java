@@ -105,7 +105,7 @@ public final class GatewayConfig {
     }
 
     /**
-     * Whether connections must stay remote even inside the server's own JVM (embedded mode)
+     * Whether connections must stay remote even when the server runs in the gateway's JVM (--local)
      */
     public boolean isForceRemote() {
         return forceRemote;

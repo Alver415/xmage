@@ -26,7 +26,7 @@ import java.util.function.Function;
 /**
  * Mage.Gateway: XMage's client protocol over HTTP and server-sent events, for clients that can't use XMage's Java
  * client. Each gateway session is an ordinary XMage client session (SessionImpl), so the server's own checks apply
- * and the gateway adds no game logic. Runs embedded in Mage.Server or standalone (see standalone.Main).
+ * and the gateway adds no game logic. Runs in front of a running server, or with a server of its own in the same JVM (see standalone.Main).
  *
  * @author Alex Alvarez
  */
@@ -67,7 +67,7 @@ public final class GatewayServer implements AutoCloseable {
     }
 
     /**
-     * Starts the gateway with library operations, in a process with XMage's card database and deck types (Mage.Server)
+     * Starts the gateway with library operations, in a JVM holding a server, with its card database and deck types (standalone.Main --local)
      */
     public static GatewayServer start(GatewayConfig config, Library library) throws IOException {
         return start(config, SessionImpl::new, library);
