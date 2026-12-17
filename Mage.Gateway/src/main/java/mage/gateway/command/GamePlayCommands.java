@@ -75,6 +75,7 @@ final class GamePlayCommands {
         registry.register("getTimeline", (session, args) -> session.getTimeline(args.uuid("gameId")));
         registry.register("seekTimeline", (session, args) -> session.seekTimeline(
                 args.uuid("gameId"), new TimelinePosition(args.integer("branch"), args.integer("point"))));
+        registry.register("holdTimeline", (session, args) -> session.holdTimeline(args.uuid("gameId"), args.bool("hold")));
     }
 
     /**

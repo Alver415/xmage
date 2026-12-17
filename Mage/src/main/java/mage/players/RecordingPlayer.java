@@ -231,6 +231,9 @@ public class RecordingPlayer implements Player {
             case "unscripted":
                 // custom code of a test (not replayable): the replay goes on without it, see DecisionLog.unscripted
                 return;
+            case "setStock":
+                actingPlayer(action, game).getManaPool().setStock();
+                return;
             case "unlockManaType":
                 actingPlayer(action, game).getManaPool().unlockManaType((mage.constants.ManaType) action.get(0));
                 return;
@@ -586,11 +589,6 @@ public class RecordingPlayer implements Player {
     }
 
     @Override
-    public void clearCastSourceIdManaCosts() {
-        delegate.clearCastSourceIdManaCosts();
-    }
-
-    @Override
     public void concede(mage.game.Game p0) {
         delegate.concede(p0);
     }
@@ -773,18 +771,13 @@ public class RecordingPlayer implements Player {
     }
 
     @Override
-    public java.util.Map<java.util.UUID, java.util.Map<mage.MageIdentifier, mage.abilities.costs.Costs<mage.abilities.costs.Cost>>> getCastSourceIdCosts() {
-        return delegate.getCastSourceIdCosts();
+    public java.util.Map<java.util.UUID, mage.players.PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts() {
+        return delegate.getCastSourceIdWithAlternateCosts();
     }
 
     @Override
-    public java.util.Map<java.util.UUID, java.util.Map<mage.MageIdentifier, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost>>> getCastSourceIdManaCosts() {
-        return delegate.getCastSourceIdManaCosts();
-    }
-
-    @Override
-    public java.util.Map<java.util.UUID, java.util.Set<mage.MageIdentifier>> getCastSourceIdWithAlternateMana() {
-        return delegate.getCastSourceIdWithAlternateMana();
+    public void clearCastSourceIdWithAlternateCosts() {
+        delegate.clearCastSourceIdWithAlternateCosts();
     }
 
     @Override
@@ -1391,7 +1384,14 @@ public class RecordingPlayer implements Player {
 
     @Override
     public boolean priority(mage.game.Game p0) {
-        return decideValue(p0, "priority", null, null, null, () -> delegate.priority(p0));
+        return decideValue(p0, "priority", null, null, null, () -> {
+            if (p0.executingRollback()) {
+                // the game unwinds to go back (a held game's seek, see GameTimeline.hold): a pass, without thinking
+                delegate.pass(p0);
+                return false;
+            }
+            return delegate.priority(p0);
+        });
     }
 
     @Override
@@ -1622,13 +1622,8 @@ public class RecordingPlayer implements Player {
     }
 
     @Override
-    public void setCastSourceIdWithAlternateMana(java.util.UUID p0, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost> p1, mage.abilities.costs.Costs<mage.abilities.costs.Cost> p2, mage.MageIdentifier p3) {
-        delegate.setCastSourceIdWithAlternateMana(p0, p1, p2, p3);
-    }
-
-    @Override
-    public void setCastSourceIdWithAlternateMana(java.util.UUID p0, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost> p1, mage.abilities.costs.Costs<mage.abilities.costs.Cost> p2) {
-        delegate.setCastSourceIdWithAlternateMana(p0, p1, p2);
+    public void setCastSourceIdWithAlternateCosts(java.util.UUID p0, mage.abilities.costs.mana.ManaCosts<mage.abilities.costs.mana.ManaCost> p1, mage.abilities.costs.Costs<mage.abilities.costs.Cost> p2, mage.MageIdentifier p3) {
+        delegate.setCastSourceIdWithAlternateCosts(p0, p1, p2, p3);
     }
 
     @Override

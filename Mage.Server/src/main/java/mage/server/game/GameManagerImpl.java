@@ -141,6 +141,11 @@ public class GameManagerImpl implements GameManager {
         return requireGameController(gameId).seekTimeline(userId, position);
     }
 
+    @Override
+    public TimelineSeekStatus holdTimeline(UUID gameId, UUID userId, boolean hold) {
+        return requireGameController(gameId).holdTimeline(userId, hold);
+    }
+
     private GameController requireGameController(UUID gameId) {
         GameController gameController = getGameControllerSafe(gameId);
         if (gameController == null) {

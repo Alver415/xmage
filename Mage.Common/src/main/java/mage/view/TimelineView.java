@@ -29,6 +29,7 @@ public class TimelineView implements Serializable {
     private final int firstSeekablePoint;
     private final UUID seekRequestedBy;
     private final TimelinePosition seekRequested;
+    private final UUID heldBy;
 
     /**
      * Call with the timeline locked (GameTimeline.inspect).
@@ -48,6 +49,7 @@ public class TimelineView implements Serializable {
         this.firstSeekablePoint = timeline.getFirstSeekablePoint();
         this.seekRequestedBy = seekRequestedBy;
         this.seekRequested = seekRequested;
+        this.heldBy = timeline.getHeldBy();
     }
 
     public UUID getGameId() {
@@ -91,9 +93,16 @@ public class TimelineView implements Serializable {
     }
 
     /**
-     * Position of the seek waiting for acceptance, or null.
+     * Position of the seek waiting for acceptance, or null (none, or a hold waits for it).
      */
     public TimelinePosition getSeekRequested() {
         return seekRequested;
+    }
+
+    /**
+     * Player holding the game (MageServer.gameHoldTimeline), or null.
+     */
+    public UUID getHeldBy() {
+        return heldBy;
     }
 }

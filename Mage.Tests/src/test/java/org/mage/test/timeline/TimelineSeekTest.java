@@ -10,6 +10,7 @@ import mage.view.TimelinePointView;
 import mage.view.TimelineView;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mage.test.player.TestPlayer;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
 /**
@@ -101,6 +102,244 @@ public class TimelineSeekTest extends CardTestPlayerBase {
         assertLife(playerB, 20 - 3);
         assertGraveyardCount(playerA, "Lightning Bolt", 1);
         assertPermanentCount(playerA, "Mountain", 1);
+        GameTimeline timeline = currentGame.getTimeline();
+        Assert.assertEquals("the same decisions again: no new branch", 1, timeline.getBranches().size());
+        Assert.assertEquals(new TimelinePosition(0, timeline.getBranch(0).getPointCount()), timeline.getPosition());
+    }
+
+    /**
+     * Go back to before a spell, and cast it the same way again: the game follows its branch on, no new one.
+     */
+    @Test
+    public void test_SeekBack_DecideTheSame_NoNewBranch() {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        timelineSeek(3, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.PRECOMBAT_MAIN);
+        rollbackAfterActionsStart();
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        rollbackAfterActionsEnd();
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        assertLife(playerB, 20 - 3);
+        assertGraveyardCount(playerA, "Lightning Bolt", 1);
+        // The same bolt: no branch forks at it, the game followed branch 0 on. (A test player's later passes can
+        // still fork: what its priority returns depends on its script, which differs after a seek; a human's doesn't.)
+        GameTimeline timeline = currentGame.getTimeline();
+        int bolt = firstPoint(timeline.getBranch(0), 1, PhaseStep.PRECOMBAT_MAIN, playerA);
+        for (TimelineBranch branch : timeline.getBranches()) {
+            if (branch.getId() != 0) {
+                Assert.assertEquals("forks from the followed branch", 0, branch.getParentId());
+                Assert.assertTrue("not at the bolt: it was followed", branch.getForkPoint() > bolt);
+            }
+        }
+    }
+
+    /**
+     * A point keeps what the game log said while its decision was made, and after it until the next one: the cast
+     * with the decision that cast it, the resolution after the pass that let it resolve.
+     */
+    @Test
+    public void test_Log_TellsWhatTheDecisionDidAndWhatFollowed() {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        setStrictChooseMode(true);
+        setStopAt(2, PhaseStep.END_TURN);
+        execute();
+
+        GameTimeline timeline = currentGame.getTimeline();
+        TimelineBranch branch = timeline.getBranch(0);
+        int bolt = firstPoint(branch, 1, PhaseStep.PRECOMBAT_MAIN, playerA);
+        Assert.assertTrue("the cast: " + branch.getPoint(bolt).getLog(),
+                branch.getPoint(bolt).getLog().stream().anyMatch(line -> line.contains("casts") && line.contains("Lightning Bolt")));
+        // A passes with the bolt on the stack, then B passes: it resolves after B's pass
+        Assert.assertTrue(branch.getPoint(bolt + 1).getLog().isEmpty());
+        Assert.assertTrue(branch.getPoint(bolt + 1).getLogAfter().isEmpty());
+        Assert.assertEquals(playerB.getId(), branch.getPoint(bolt + 2).getPlayerId());
+        Assert.assertTrue("a pass does nothing: " + branch.getPoint(bolt + 2).getLog(), branch.getPoint(bolt + 2).getLog().isEmpty());
+        Assert.assertTrue("the resolution: " + branch.getPoint(bolt + 2).getLogAfter(),
+                branch.getPoint(bolt + 2).getLogAfter().stream().anyMatch(line -> line.contains("loses 3 life")));
+        for (int i = 0; i < branch.getPointCount(); i++) {
+            Assert.assertTrue(branch.getPoint(i).getLog().size() <= GameTimeline.MAX_LOG_LINES);
+            Assert.assertTrue(branch.getPoint(i).getLogAfter().size() <= GameTimeline.MAX_LOG_LINES);
+        }
+        TimelineView view = timeline.inspect(t -> new TimelineView(currentGame.getId(), t, null, null));
+        TimelinePointView seen = view.getBranches().get(0).getPoints().get(bolt + 2);
+        Assert.assertEquals("what clients get", branch.getPoint(bolt + 2).getLogAfter(), seen.getLogAfter());
+    }
+
+    /**
+     * A replay that goes another way than the recorded game (here: the log lost the bolt's cast) can't reach its
+     * target: the game goes to where the replay started, the turn's start, instead of failing again and again.
+     */
+    @Test
+    public void test_ReplayFails_GameGoesToTheReplaysStart() {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        runCode("lose the cast", 2, PhaseStep.UPKEEP, playerA, (info, player, game) -> {
+            java.util.UUID bolt = game.getPlayer(playerA.getId()).getGraveyard().getCards(game).stream()
+                    .filter(card -> card.getName().equals("Lightning Bolt")).findFirst().get().getId();
+            java.util.List<mage.players.DecisionLog.Entry> line = game.getDecisionLog().line();
+            Assert.assertTrue("the cast was recorded", line.removeIf(entry -> entry.getKind() == mage.players.DecisionLog.Kind.ACTION
+                    && entry.size() > 0 && bolt.equals(entry.get(0))));
+        });
+
+        // back to after the bolt: the replay starts at turn 1, and can't cast it
+        timelineSeek(3, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.POSTCOMBAT_MAIN);
+        rollbackAfterActionsStart();
+        rollbackAfterActionsEnd();
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        Assert.assertEquals("the game went on", 3, currentGame.getTurnNum());
+        GameTimeline timeline = currentGame.getTimeline();
+        Assert.assertFalse(timeline.isSeeking());
+        // from turn 1's start again: the bolt is still in hand (its cast was the test's, done already)
+        assertLife(playerB, 20);
+        assertHandCount(playerA, "Lightning Bolt", 1);
+    }
+
+    /**
+     * A player holds the game: it waits before its next decision (AI players' too), goes where seeks take it and
+     * waits there, and plays on from there once released.
+     */
+    @Test
+    public void test_Hold_GameWaitsAndGoesWhereSeeksTakeIt() throws Exception {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        java.util.List<String> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> failed = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<TimelinePosition> heldAt = new java.util.concurrent.atomic.AtomicReference<>();
+        runCode("hold", 2, PhaseStep.UPKEEP, playerA, (info, player, game) -> {
+            GameTimeline timeline = game.getTimeline();
+            timeline.addListener(event -> events.add(event.getKind().name()));
+            // what players are sent to redraw the game
+            game.addTableEventListener(event -> {
+                if (event.getEventType() == mage.game.events.TableEvent.EventType.UPDATE) {
+                    events.add("UPDATE");
+                }
+            });
+            Assert.assertTrue(timeline.hold(playerA.getId()));
+            Assert.assertFalse("held already", timeline.hold(playerB.getId()));
+            int bolt = firstPoint(timeline.getBranch(0), 1, PhaseStep.PRECOMBAT_MAIN, playerA);
+            // another thread, as a client: back to before the bolt, then, once the game waits there, let it go on
+            Thread driver = new Thread(() -> {
+                try {
+                    Thread.sleep(200);
+                    Assert.assertTrue("the game waits", timeline.getPosition().getPoint() > bolt);
+                    game.seekTimeline(new TimelinePosition(0, bolt));
+                    long until = System.currentTimeMillis() + 20000;
+                    while (timeline.isSeeking() && System.currentTimeMillis() < until) {
+                        Thread.sleep(20);
+                    }
+                    Thread.sleep(200);
+                    heldAt.set(timeline.getPosition());
+                    timeline.release(playerB.getId());
+                } catch (Throwable e) {
+                    failed.set(e);
+                    timeline.release(null);
+                }
+            });
+            driver.setDaemon(true);
+            driver.start();
+        });
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        if (failed.get() != null) {
+            throw new AssertionError("the driver failed", failed.get());
+        }
+        GameTimeline timeline = currentGame.getTimeline();
+        int bolt = firstPoint(timeline.getBranch(0), 1, PhaseStep.PRECOMBAT_MAIN, playerA);
+        Assert.assertEquals("waited where the seek took it, before the bolt", new TimelinePosition(0, bolt), heldAt.get());
+        java.util.List<String> held = events.subList(events.indexOf("HELD"), events.indexOf("RELEASED") + 1).stream()
+                .filter(kind -> !kind.startsWith("POINT") && !kind.equals("BRANCH_ADDED") && !kind.equals("MOVED"))
+                .collect(java.util.stream.Collectors.toList());
+        // waiting, the game is sent to the players as it is (it asks nothing, so nothing else would show it)
+        Assert.assertEquals(java.util.Arrays.asList("HELD", "UPDATE", "SEEK_STARTED", "SEEK_DONE", "UPDATE", "RELEASED"), held);
+        Assert.assertNull(timeline.getHeldBy());
+        // played on from before the bolt: its cast was done already, so no bolt this time
+        assertLife(playerB, 20);
+        assertHandCount(playerA, "Lightning Bolt", 1);
+    }
+
+    /** Index of the first decision of the player in the turn and step along the branch's own points. */
+    private static int firstPoint(TimelineBranch branch, int turn, PhaseStep step, TestPlayer player) {
+        for (mage.game.timeline.TimelinePoint point : branch.getPoints()) {
+            if (point.getTurn() == turn && point.getStep() == step && player.getId().equals(point.getPlayerId())) {
+                return point.getIndex();
+            }
+        }
+        throw new AssertionError("no decision of " + player.getName() + " in turn " + turn + " " + step);
+    }
+
+    /**
+     * Decide differently (a new branch), go back to the same point, and decide as on that new branch: the game
+     * follows it, no third branch.
+     */
+    @Test
+    public void test_SeekBack_DecideAsAnotherBranch_FollowsIt() {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 1);
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+
+        // turn 3: back before the bolt, bolt A instead (branch 1)
+        timelineSeek(3, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.PRECOMBAT_MAIN);
+        rollbackAfterActionsStart();
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerA);
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        // turn 2 of branch 1: back before the bolt again, and bolt A again
+        timelineSeek(2, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.PRECOMBAT_MAIN);
+        rollbackAfterActionsStart();
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", playerA);
+        rollbackAfterActionsEnd();
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        assertLife(playerA, 20 - 3);
+        assertLife(playerB, 20);
+        // The bolt at A was followed on branch 1: no branch forks from branch 0 at the bolt again (see above for forks
+        // after it).
+        GameTimeline timeline = currentGame.getTimeline();
+        TimelineBranch boltAtA = timeline.getBranch(1);
+        Assert.assertEquals(0, boltAtA.getParentId());
+        for (TimelineBranch branch : timeline.getBranches()) {
+            if (branch.getId() > 1) {
+                Assert.assertEquals("forks from the followed branch", 1, branch.getParentId());
+                Assert.assertTrue("not at the bolt: it was followed", branch.getForkPoint() > boltAtA.getForkPoint());
+            }
+        }
+        Assert.assertTrue("on branch 1 or a later fork of it", timeline.getPosition().getBranch() >= 1);
     }
 
     /**

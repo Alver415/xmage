@@ -131,10 +131,19 @@ public final class DecisionLog implements Serializable {
         void wentLive(DecisionLog log);
 
         /**
-         * The first decision made live after a replay that stopped before the end of its line: the log now records
-         * into a new list, a copy of the line up to here, see line().
+         * The first decision made live after a replay that stopped before the end of its line was not one already
+         * recorded (see followedLine): the log now records into a new list, a copy of the line up to here, see line().
+         * Called when that decision is complete, before afterTopLevelDecision.
          */
         void forked(DecisionLog log);
+
+        /**
+         * A decision made live after a replay that stopped before the end of its line, given as its entries made at
+         * the line's index position: the line to follow on if a recorded line has the same decision there (the line
+         * the log replayed, or another one that forked from it there), or null to record it as a new line (forked).
+         * Called when that decision is complete; afterTopLevelDecision is not called for it.
+         */
+        List<Entry> followedLine(DecisionLog log, int position, List<Entry> decision);
 
         /**
          * A top-level decision is about to be recorded; its BEGIN entry will be at entryIndex.
@@ -152,6 +161,7 @@ public final class DecisionLog implements Serializable {
     private int position; // next entry to replay
     private int liveFrom = Integer.MAX_VALUE; // replays until this entry, then records (see replayUntil)
     private boolean forkPending; // live, but the line still has the entries of the old future after position
+    private List<Entry> oldLine; // recording the first decision after forkPending into a copy, see afterDecision
     private volatile boolean frozen; // records and replays nothing (a seek is on its way, see freeze)
     private int openTopLevel = -1; // recording: entry index of the open top-level decision's BEGIN
     private transient Listener listener;
@@ -236,7 +246,12 @@ public final class DecisionLog implements Serializable {
      * Game thread, after freeze: drops a top-level decision that was begun but not finished.
      */
     public void discardOpenDecision() {
-        if (openTopLevel >= 0 && !replaying && !forkPending) {
+        if (oldLine != null) {
+            // the copy made for the open decision goes: back on the line it was replaying
+            entries = oldLine;
+            oldLine = null;
+            forkPending = position < entries.size();
+        } else if (openTopLevel >= 0 && !replaying && !forkPending) {
             entries.subList(openTopLevel, entries.size()).clear();
         }
         openTopLevel = -1;
@@ -262,11 +277,10 @@ public final class DecisionLog implements Serializable {
             return;
         }
         if (forkPending) {
+            // recorded into a copy: whether it forks is known once the decision is complete (afterDecision)
+            oldLine = entries;
             entries = new ArrayList<>(entries.subList(0, position));
             forkPending = false;
-            if (listener != null) {
-                listener.forked(this);
-            }
         }
         openTopLevel = entries.size();
         if (listener != null) {
@@ -284,9 +298,67 @@ public final class DecisionLog implements Serializable {
         }
         int begun = openTopLevel;
         openTopLevel = -1;
+        if (oldLine != null) {
+            // the first decision after a replay that stopped early: the same as a recorded one follows that line on,
+            // anything else starts a new one
+            List<Entry> decision = new ArrayList<>(entries.subList(begun, entries.size()));
+            List<Entry> next = listener != null ? listener.followedLine(this, position, decision)
+                    : (sameDecision(oldLine, position, decision) ? oldLine : null);
+            if (next != null) {
+                entries = next;
+                oldLine = null;
+                position += decision.size();
+                forkPending = position < entries.size();
+                return;
+            }
+            oldLine = null;
+            if (listener != null) {
+                listener.forked(this);
+            }
+        }
         if (listener != null) {
             listener.afterTopLevelDecision(this, begun);
         }
+    }
+
+    /**
+     * Whether line has the given decision (its entries, BEGIN to END) at index position: the same entries, values and
+     * all, so the same decision with the same result.
+     */
+    public static boolean sameDecision(List<Entry> line, int position, List<Entry> decision) {
+        if (position < 0 || position + decision.size() > line.size()) {
+            return false;
+        }
+        for (int i = 0; i < decision.size(); i++) {
+            Entry recorded = line.get(position + i);
+            Entry made = decision.get(i);
+            if (recorded.kind != made.kind || !Objects.equals(recorded.playerId, made.playerId)
+                    || !Objects.equals(recorded.name, made.name) || !sameValue(recorded.values, made.values)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // values as recorded: lists and arrays (such as a target's description) compare element by element
+    private static boolean sameValue(Object a, Object b) {
+        if (a instanceof Object[] && b instanceof Object[]) {
+            return sameValue(Arrays.asList((Object[]) a), Arrays.asList((Object[]) b));
+        }
+        if (a instanceof List && b instanceof List) {
+            List<?> x = (List<?>) a;
+            List<?> y = (List<?>) b;
+            if (x.size() != y.size()) {
+                return false;
+            }
+            for (int i = 0; i < x.size(); i++) {
+                if (!sameValue(x.get(i), y.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return Objects.equals(a, b);
     }
 
     /**
@@ -482,10 +554,19 @@ public final class DecisionLog implements Serializable {
         return entries.get(position);
     }
 
+    // a mismatch, with the log around it: what the recorded game did there
+    private ReplayMismatchException mismatch(String message) {
+        StringBuilder text = new StringBuilder(message).append("; log around it:");
+        for (int i = Math.max(0, position - 12); i < Math.min(entries.size(), position + 4); i++) {
+            text.append(i == position ? "\n  > " : "\n    ").append(i).append(' ').append(entries.get(i));
+        }
+        return new ReplayMismatchException(text.toString());
+    }
+
     Entry expectBegin(UUID playerId, String method) {
         Entry entry = next("decision " + method);
         if (entry.kind != Kind.BEGIN || !entry.name.equals(method) || !entry.playerId.equals(playerId)) {
-            throw new ReplayMismatchException("replay: game asks for decision " + method + " of "
+            throw mismatch("replay: game asks for decision " + method + " of "
                     + playerId.toString().substring(0, 8) + ", log has " + entry + " at " + position);
         }
         position++;
@@ -507,7 +588,7 @@ public final class DecisionLog implements Serializable {
     Entry expectEnd(UUID playerId, String method) {
         Entry entry = next("end of " + method);
         if (entry.kind != Kind.END || !entry.name.equals(method) || !entry.playerId.equals(playerId)) {
-            throw new ReplayMismatchException("replay: decision " + method + " ends, log has " + entry + " at " + position);
+            throw mismatch("replay: decision " + method + " ends, log has " + entry + " at " + position);
         }
         position++;
         return entry;

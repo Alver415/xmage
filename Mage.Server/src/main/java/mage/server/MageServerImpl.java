@@ -861,6 +861,18 @@ public class MageServerImpl implements MageServer {
     }
 
     @Override
+    public TimelineSeekStatus gameHoldTimeline(final UUID gameId, final String sessionId, final boolean hold) throws MageException {
+        return executeWithResult("gameHoldTimeline", sessionId, new ActionWithNullNegativeResult<TimelineSeekStatus>() {
+            @Override
+            public TimelineSeekStatus execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                return managerFactory.gameManager().holdTimeline(gameId, userId, hold);
+            }
+        });
+    }
+
+    @Override
     public boolean roomWatchTable(final String sessionId, final UUID roomId, final UUID tableId) throws MageException {
         return executeWithResult("setUserData", sessionId, new ActionWithBooleanResult() {
             @Override

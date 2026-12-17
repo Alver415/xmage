@@ -80,6 +80,10 @@ public final class TimelineBranch {
         points.add(point);
     }
 
+    void replacePoint(TimelinePoint point) {
+        points.set(point.getIndex() - forkPoint, point);
+    }
+
     boolean isAnnounced() {
         return announced;
     }

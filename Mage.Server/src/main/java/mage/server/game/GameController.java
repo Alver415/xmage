@@ -100,6 +100,7 @@ public class GameController implements GameCallback {
     // timeline seek waiting for the other players to accept it, see seekTimeline
     private UUID userRequestingSeek;
     private TimelinePosition seekRequested;
+    private boolean holdRequested; // the request is to hold the game (see holdTimeline), not to seek
     private final Set<UUID> usersToAcceptSeek = new HashSet<>();
 
     public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
@@ -607,8 +608,8 @@ public class GameController implements GameCallback {
                 }
                 break;
             case ADD_PERMISSION_TO_ROLLBACK_TURN:
-                if (seekRequested != null && usersToAcceptSeek.contains(userId)) {
-                    // the same answer accepts a timeline seek
+                if (isTimelineRequestOpen() && usersToAcceptSeek.contains(userId)) {
+                    // the same answer accepts a timeline seek or hold
                     acceptSeek(userId);
                     break;
                 }
@@ -624,7 +625,7 @@ public class GameController implements GameCallback {
                 break;
             case DENY_PERMISSION_TO_ROLLBACK_TURN: // one player has denied - so cancel the request
             {
-                if (seekRequested != null && usersToAcceptSeek.contains(userId)) {
+                if (isTimelineRequestOpen() && usersToAcceptSeek.contains(userId)) {
                     denySeek(userId);
                     break;
                 }
@@ -748,31 +749,26 @@ public class GameController implements GameCallback {
      */
     public synchronized TimelineSeekStatus seekTimeline(UUID userId, TimelinePosition position) {
         GameTimeline timeline = requireTimeline();
-        UUID playerId = getPlayerId(userId);
-        Player player = playerId == null ? null : game.getPlayer(playerId);
-        if (player == null || !player.isInGame()) {
-            throw new IllegalStateException("Only a player in the game can go back or forward");
-        }
+        UUID playerId = requireTimelinePlayer(userId);
         if (game.hasEnded()) {
             throw new IllegalStateException("The game is over");
         }
-        if (!playerId.equals(game.getPriorityPlayerId())) {
+        UUID heldBy = timeline.getHeldBy();
+        if (heldBy != null && !heldBy.equals(playerId)) {
+            throw new IllegalStateException("Another player holds the game: only they go back or forward meanwhile");
+        }
+        if (heldBy == null && !playerId.equals(game.getPriorityPlayerId())) {
             throw new IllegalStateException("You can only go back or forward when you have priority");
         }
-        if (seekRequested != null) {
+        if (isTimelineRequestOpen()) {
             throw new IllegalStateException("Another request waits for the players to accept it");
         }
         if (game.executingRollback() || timeline.isSeeking()) {
             throw new IllegalStateException("The game is already going back or forward");
         }
         TimelinePosition target = timeline.checkSeek(position);
-        Set<UUID> toAsk = new HashSet<>();
-        for (Player other : game.getState().getPlayers().values()) {
-            Optional<User> otherUser = getUserByPlayerId(other.getId());
-            if (other.isInGame() && other.isHuman() && otherUser.isPresent() && !otherUser.get().getId().equals(userId)) {
-                toAsk.add(otherUser.get().getId());
-            }
-        }
+        // holding the game, the player was let go back and forth already
+        Set<UUID> toAsk = heldBy != null ? Collections.emptySet() : otherHumanUsers(userId);
         if (toAsk.isEmpty()) {
             game.seekTimeline(target);
             return TimelineSeekStatus.STARTED;
@@ -789,6 +785,74 @@ public class GameController implements GameCallback {
         }
         broadcastTimeline(TimelineEventView.seekRequested(game.getId(), target, playerId));
         return TimelineSeekStatus.WAITING_FOR_PERMISSION;
+    }
+
+    /**
+     * A player holds the game, to go back and forth on its timeline (hold true), or ends a hold (false): see
+     * GameTimeline.hold. Holding it, the player seeks without priority and without asking anyone; the other human
+     * players accept the hold first (asked here, as a seek). Any player in the game can end a hold.
+     *
+     * @throws IllegalStateException if it isn't possible now (with the reason)
+     */
+    public synchronized TimelineSeekStatus holdTimeline(UUID userId, boolean hold) {
+        GameTimeline timeline = requireTimeline();
+        UUID playerId = requireTimelinePlayer(userId);
+        if (!hold) {
+            timeline.release(playerId);
+            return TimelineSeekStatus.STARTED;
+        }
+        if (game.hasEnded()) {
+            throw new IllegalStateException("The game is over");
+        }
+        if (timeline.getHeldBy() != null) {
+            throw new IllegalStateException("The game is held already");
+        }
+        if (isTimelineRequestOpen()) {
+            throw new IllegalStateException("Another request waits for the players to accept it");
+        }
+        Set<UUID> toAsk = otherHumanUsers(userId);
+        if (toAsk.isEmpty()) {
+            timeline.hold(playerId);
+            return TimelineSeekStatus.STARTED;
+        }
+        userRequestingSeek = userId;
+        holdRequested = true;
+        usersToAcceptSeek.addAll(toAsk);
+        Player player = game.getPlayer(playerId);
+        String question = "Allow " + player.getName() + " to hold the game, to go back and forth? The game waits meanwhile.";
+        for (Map.Entry<UUID, GameSessionPlayer> entry : getGameSessionsMap().entrySet()) {
+            Optional<User> asked = getUserByPlayerId(entry.getKey());
+            if (asked.isPresent() && toAsk.contains(asked.get().getId())) {
+                entry.getValue().requestPermissionToSeek(userId, question);
+            }
+        }
+        broadcastTimeline(TimelineEventView.seekRequested(game.getId(), null, playerId));
+        return TimelineSeekStatus.WAITING_FOR_PERMISSION;
+    }
+
+    private UUID requireTimelinePlayer(UUID userId) {
+        UUID playerId = getPlayerId(userId);
+        Player player = playerId == null ? null : game.getPlayer(playerId);
+        if (player == null || !player.isInGame()) {
+            throw new IllegalStateException("Only a player in the game can go back or forward");
+        }
+        return playerId;
+    }
+
+    // the human players to ask to accept a seek or hold of the given user
+    private Set<UUID> otherHumanUsers(UUID userId) {
+        Set<UUID> users = new HashSet<>();
+        for (Player other : game.getState().getPlayers().values()) {
+            Optional<User> otherUser = getUserByPlayerId(other.getId());
+            if (other.isInGame() && other.isHuman() && otherUser.isPresent() && !otherUser.get().getId().equals(userId)) {
+                users.add(otherUser.get().getId());
+            }
+        }
+        return users;
+    }
+
+    private boolean isTimelineRequestOpen() {
+        return seekRequested != null || holdRequested;
     }
 
     private static String describeSeek(GameTimeline timeline, TimelinePosition target) {
@@ -812,8 +876,16 @@ public class GameController implements GameCallback {
         }
         TimelinePosition target = seekRequested;
         UUID requester = userRequestingSeek;
+        boolean hold = holdRequested;
         clearSeekRequest();
         try {
+            if (hold) {
+                if (game.hasEnded()) {
+                    throw new IllegalStateException("the game is over");
+                }
+                requireTimeline().hold(getPlayerId(requester));
+                return;
+            }
             game.seekTimeline(target);
         } catch (RuntimeException e) {
             // the game ended or went somewhere meanwhile
@@ -835,6 +907,7 @@ public class GameController implements GameCallback {
     private void clearSeekRequest() {
         userRequestingSeek = null;
         seekRequested = null;
+        holdRequested = false;
         usersToAcceptSeek.clear();
     }
 

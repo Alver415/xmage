@@ -1488,6 +1488,23 @@ public class SessionImpl implements Session {
     }
 
     @Override
+    public TimelineSeekStatus holdTimeline(UUID gameId, boolean hold) {
+        try {
+            if (isConnected()) {
+                ActionData actionData = new ActionData("HOLD_TIMELINE", gameId, getSessionId());
+                actionData.value = String.valueOf(hold);
+                appendJsonLog(actionData);
+                return server.gameHoldTimeline(gameId, sessionId, hold);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
     public boolean stopWatching(UUID gameId) {
         try {
             if (isConnected()) {

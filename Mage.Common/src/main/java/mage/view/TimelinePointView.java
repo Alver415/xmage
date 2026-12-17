@@ -3,11 +3,13 @@ package mage.view;
 import mage.game.timeline.TimelinePoint;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * A decision on a game's timeline (see TimelineView): who decided, what kind of decision, and when. Seeking to it
- * goes back to just before it. What was chosen is not part of it.
+ * goes back to just before it. What was chosen is not part of it, only what the game log said of it.
  */
 public class TimelinePointView implements Serializable {
 
@@ -19,6 +21,8 @@ public class TimelinePointView implements Serializable {
     private final UUID activePlayerId;
     private final UUID playerId;
     private final String decision;
+    private final ArrayList<String> log;
+    private final ArrayList<String> logAfter;
 
     public TimelinePointView(TimelinePoint point) {
         this.index = point.getIndex();
@@ -27,6 +31,8 @@ public class TimelinePointView implements Serializable {
         this.activePlayerId = point.getActivePlayerId();
         this.playerId = point.getPlayerId();
         this.decision = point.getDecision();
+        this.log = new ArrayList<>(point.getLog());
+        this.logAfter = new ArrayList<>(point.getLogAfter());
     }
 
     /**
@@ -64,5 +70,20 @@ public class TimelinePointView implements Serializable {
      */
     public String getDecision() {
         return decision;
+    }
+
+    /**
+     * The game log while the decision was made (what it did), with its markup; see TimelinePoint.getLog.
+     */
+    public List<String> getLog() {
+        return log;
+    }
+
+    /**
+     * The game log after the decision until the next one (what followed), with its markup; see
+     * TimelinePoint.getLogAfter.
+     */
+    public List<String> getLogAfter() {
+        return logAfter;
     }
 }

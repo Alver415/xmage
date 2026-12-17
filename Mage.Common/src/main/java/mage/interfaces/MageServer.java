@@ -140,6 +140,15 @@ public interface MageServer {
      */
     mage.view.TimelineSeekStatus gameSeekTimeline(UUID gameId, String sessionId, mage.game.timeline.TimelinePosition position) throws MageException;
 
+    /**
+     * A player holds the game (hold true), to go back and forth on its timeline without asking each time: the game
+     * waits before its next decision, for every player, until a player ends the hold (hold false). The other human
+     * players accept a hold first, as a seek.
+     *
+     * @throws MageException with the reason, if it isn't possible now
+     */
+    mage.view.TimelineSeekStatus gameHoldTimeline(UUID gameId, String sessionId, boolean hold) throws MageException;
+
     DraftPickView sendDraftCardPick(UUID draftId, String sessionId, UUID cardId, Set<UUID> hiddenCards) throws MageException;
 
     void sendDraftCardMark(UUID draftId, String sessionId, UUID cardId) throws MageException;

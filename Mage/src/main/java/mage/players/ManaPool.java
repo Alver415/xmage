@@ -497,9 +497,16 @@ public class ManaPool implements Serializable {
         this.unlockedManaType = null;
     }
 
+    /**
+     * Marks the mana in the pool as there before the next payment step (for the "mana already in the pool has to be
+     * used manually" option). A step of the player's mana payment, recorded with their decision (see DecisionLog): a
+     * replay does it from the log, at the same moment.
+     */
     public void setStock() {
-        for (ManaPoolItem mana : manaItems) {
-            mana.setStock(mana.count());
+        try (DecisionLog.Scope logged = DecisionLog.poolAction(this, playerId, "setStock", DecisionLog::values)) {
+            for (ManaPoolItem mana : manaItems) {
+                mana.setStock(mana.count());
+            }
         }
     }
 

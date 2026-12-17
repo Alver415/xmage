@@ -70,4 +70,10 @@ public interface GamePlay {
      */
     mage.view.TimelineSeekStatus seekTimeline(UUID gameId, mage.game.timeline.TimelinePosition position);
 
+    /**
+     * Holds the game on its timeline (hold true), or ends a hold (false): STARTED, or WAITING_FOR_PERMISSION of the
+     * other players; null on error (reported, with the reason).
+     */
+    mage.view.TimelineSeekStatus holdTimeline(UUID gameId, boolean hold);
+
 }

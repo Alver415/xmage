@@ -33,6 +33,7 @@ import mage.game.match.Match;
 import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.game.tournament.Tournament;
+import mage.players.DecisionLog;
 import mage.players.Player;
 import mage.players.PlayerCastSourceIdWithAlternativeList;
 import mage.players.PlayerImpl;
@@ -1830,7 +1831,7 @@ public class HumanPlayer extends PlayerImpl {
         }
         // Mana already in the pool keeps its "used manually" status once, before all the taps: activateAbility would
         // mark each tap's mana as already in the pool before the next one, and only the last tap would pay by itself.
-        getManaPool().setStock();
+        setPoolStock(game);
         for (ManaPaymentPlanner.Step step : plan) {
             currentlyUnpaidMana = ManaPaymentPlanner.costFor(step.type);
             try {
@@ -2421,8 +2422,17 @@ public class HumanPlayer extends PlayerImpl {
 
     @Override
     public boolean activateAbility(ActivatedAbility ability, Game game) {
-        getManaPool().setStock(); // needed for the "mana already in the pool has to be used manually" option
+        setPoolStock(game); // needed for the "mana already in the pool has to be used manually" option
         return super.activateAbility(ability, game);
+    }
+
+    // a replay of the game's decisions (see DecisionLog) sets the stock where the log has it: an auto payment (which
+    // sets it once) replays as its mana abilities, which come through activateAbility
+    private void setPoolStock(Game game) {
+        DecisionLog log = game.getDecisionLog();
+        if (log == null || !log.isReplaying()) {
+            getManaPool().setStock();
+        }
     }
 
     protected void activateAbility(Map<UUID, ? extends ActivatedAbility> abilities, MageObject object, Game game) {

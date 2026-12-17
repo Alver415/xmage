@@ -2122,6 +2122,16 @@ public abstract class GameImpl implements Game {
                         logger.info(String.format("Stack on error %d: \n%s\n", this.getStack().size(), info));
                         logger.info("---");
 
+                        // a seek's replay went another way than the recorded game: retrying replays it the same way, so the
+                        // game goes to the replay's start instead (nothing to replay there)
+                        if (e instanceof DecisionLog.ReplayMismatchException && timeline != null) {
+                            TimelinePosition fallback = timeline.replayFailed();
+                            if (fallback != null) {
+                                seekTimeline(fallback);
+                                return;
+                            }
+                        }
+
                         // too many errors - end game
                         if (priorityErrorsCount > 15) {
                             throw new MageException("Too many errors, game will be end. Last error: " + e);
@@ -3677,6 +3687,9 @@ public abstract class GameImpl implements Game {
         }
 
         makeSureCalledOutsideLayerEffects();
+        if (timeline != null) {
+            timeline.logged(message);
+        }
         if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.INFO, message, this);
     }
 
