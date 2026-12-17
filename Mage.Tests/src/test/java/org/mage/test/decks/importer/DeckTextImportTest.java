@@ -115,6 +115,19 @@ public class DeckTextImportTest {
     }
 
     @Test
+    public void readsACommanderHeadingWithoutABlankLine() {
+        TestDeckChecker.checker()
+                .addMain("Sol Ring")
+                .addMain("Forest", 98)
+                .addSide("Nicol Bolas, the Ravager")
+                .verify(importText("1 Sol Ring\n98 Forest\n// Commander\n1 Nicol Bolas, the Ravager // Nicol Bolas, the Arisen"), 99, 1);
+        TestDeckChecker.checker()
+                .addMain("Sol Ring")
+                .addSide("Lagrella, the Magpie")
+                .verify(importText("1 Sol Ring\n//Commanders\n1 Lagrella, the Magpie"), 1, 1);
+    }
+
+    @Test
     public void readsCategoriesInPlainTextLists() {
         TestDeckChecker.checker()
                 .addMain("Sol Ring")

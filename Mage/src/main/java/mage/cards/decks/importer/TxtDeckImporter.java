@@ -44,7 +44,9 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
         if (commentString.startsWith("//")) {
             // use start, not contains (card names may contain commands like "Legerdemain")
 
-            if (commentString.startsWith("//sideboard")) {
+            // a section heading, like "//Sideboard" or "// Commander" (commanders and companions go to the sideboard)
+            String heading = commentString.substring(2).trim();
+            if (heading.startsWith("sideboard") || heading.startsWith("commander") || heading.startsWith("companion")) {
                 sideboard = true;
             }
 
