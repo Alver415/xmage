@@ -56,6 +56,7 @@ public class PlayerView implements Serializable {
     private final boolean passedUntilStackResolved; // F8
     private final boolean passedAllTurns; // F9
     private final boolean passedUntilEndStepBeforeMyTurn; // F11
+    private final int turns; // turns this player has begun, extra turns included
     private final boolean monarch;
     private final boolean initiative;
     private final List<String> designationNames = new ArrayList<>();
@@ -151,6 +152,7 @@ public class PlayerView implements Serializable {
         this.passedAllTurns = player.getPassedAllTurns();
         this.passedUntilStackResolved = player.getPassedUntilStackResolved();
         this.passedUntilEndStepBeforeMyTurn = player.getPassedUntilEndStepBeforeMyTurn();
+        this.turns = player.getTurns();
         this.monarch = player.getId().equals(game.getMonarchId());
         this.initiative = player.getId().equals(game.getInitiativeId());
         for (Designation designation : player.getDesignations()) {
@@ -285,6 +287,10 @@ public class PlayerView implements Serializable {
 
     public boolean isTimerActive() {
         return timerActive;
+    }
+
+    public int getTurns() {
+        return turns;
     }
 
     public boolean isPassedTurn() {

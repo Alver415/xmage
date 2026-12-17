@@ -123,6 +123,7 @@ public final class TheHobbit extends ExpansionSet {
         cards.add(new SetCardInfo("Forest", 193, Rarity.LAND, mage.cards.basiclands.Forest.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Forest", 198, Rarity.LAND, mage.cards.basiclands.Forest.class, FULL_ART_USE_VARIOUS));
         cards.add(new SetCardInfo("Front Porch Sentries", 67, Rarity.COMMON, mage.cards.f.FrontPorchSentries.class));
+        cards.add(new SetCardInfo("Galion, Elvenking's Butler", 125, Rarity.UNCOMMON, mage.cards.g.GalionElvenkingsButler.class));
         cards.add(new SetCardInfo("Gandalf, Goblins' Bane", 242, Rarity.MYTHIC, mage.cards.g.GandalfGoblinsBane.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Gandalf, Goblins' Bane", 278, Rarity.MYTHIC, mage.cards.g.GandalfGoblinsBane.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Gandalf, Goblins' Bane", 96, Rarity.MYTHIC, mage.cards.g.GandalfGoblinsBane.class, NON_FULL_USE_VARIOUS));
@@ -206,6 +207,7 @@ public final class TheHobbit extends ExpansionSet {
         cards.add(new SetCardInfo("Nori, Teller of Tales", 161, Rarity.COMMON, mage.cards.n.NoriTellerOfTales.class));
         cards.add(new SetCardInfo("Oin the Brave", 106, Rarity.COMMON, mage.cards.o.OinTheBrave.class));
         cards.add(new SetCardInfo("Old Fat Spider", 132, Rarity.UNCOMMON, mage.cards.o.OldFatSpider.class));
+        cards.add(new SetCardInfo("Old Fat Spider Can't See Me", 50, Rarity.UNCOMMON, mage.cards.o.OldFatSpiderCantSeeMe.class));
         cards.add(new SetCardInfo("Old Thrush", 2, Rarity.COMMON, mage.cards.o.OldThrush.class));
         cards.add(new SetCardInfo("Orcrist, Goblin-cleaver", 177, Rarity.MYTHIC, mage.cards.o.OrcristGoblinCleaver.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Orcrist, Goblin-cleaver", 236, Rarity.MYTHIC, mage.cards.o.OrcristGoblinCleaver.class, NON_FULL_USE_VARIOUS));
@@ -236,11 +238,15 @@ public final class TheHobbit extends ExpansionSet {
         cards.add(new SetCardInfo("Ravenhill Flock", 52, Rarity.UNCOMMON, mage.cards.r.RavenhillFlock.class));
         cards.add(new SetCardInfo("Ravening Warg", 80, Rarity.COMMON, mage.cards.r.RaveningWarg.class));
         cards.add(new SetCardInfo("Reverent Howl", 81, Rarity.COMMON, mage.cards.r.ReverentHowl.class));
+        cards.add(new SetCardInfo("Rhovanion Rampager", 298, Rarity.RARE, mage.cards.r.RhovanionRampager.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Rhovanion Rampager", 82, Rarity.RARE, mage.cards.r.RhovanionRampager.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Riddles in the Dark", 292, Rarity.RARE, mage.cards.r.RiddlesInTheDark.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Riddles in the Dark", 53, Rarity.RARE, mage.cards.r.RiddlesInTheDark.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Roads Go Ever, Ever On", 25, Rarity.RARE, mage.cards.r.RoadsGoEverEverOn.class));
         cards.add(new SetCardInfo("Roll-Roll-Roll-Roll", 54, Rarity.RARE, mage.cards.r.RollRollRollRoll.class));
         cards.add(new SetCardInfo("Settle the Wreckage", 26, Rarity.RARE, mage.cards.s.SettleTheWreckage.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Settle the Wreckage", 288, Rarity.RARE, mage.cards.s.SettleTheWreckage.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Silvan Reveler", 163, Rarity.UNCOMMON, mage.cards.s.SilvanReveler.class));
         cards.add(new SetCardInfo("Smaug's Fury", 111, Rarity.COMMON, mage.cards.s.SmaugsFury.class));
         cards.add(new SetCardInfo("Smaug, the Great Calamity", 109, Rarity.COMMON, mage.cards.s.SmaugTheGreatCalamity.class));
         cards.add(new SetCardInfo("Smaug, Wicked Worm", 164, Rarity.RARE, mage.cards.s.SmaugWickedWorm.class, NON_FULL_USE_VARIOUS));
@@ -318,6 +324,8 @@ public final class TheHobbit extends ExpansionSet {
         cards.add(new SetCardInfo("Troll Negotiations", 138, Rarity.UNCOMMON, mage.cards.t.TrollNegotiations.class));
         cards.add(new SetCardInfo("Troop of Ponies", 199, Rarity.UNCOMMON, mage.cards.t.TroopOfPonies.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Troop of Ponies", 3, Rarity.UNCOMMON, mage.cards.t.TroopOfPonies.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Uncover the Moon-Letters", 293, Rarity.RARE, mage.cards.u.UncoverTheMoonLetters.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Uncover the Moon-Letters", 57, Rarity.RARE, mage.cards.u.UncoverTheMoonLetters.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Uneasy Partings", 58, Rarity.COMMON, mage.cards.u.UneasyPartings.class));
         cards.add(new SetCardInfo("Velvetwing Butterflies", 30, Rarity.COMMON, mage.cards.v.VelvetwingButterflies.class));
         cards.add(new SetCardInfo("Vow to Erebor", 31, Rarity.COMMON, mage.cards.v.VowToErebor.class));

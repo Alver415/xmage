@@ -102,6 +102,10 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
         List<Ability> allActions = new ArrayList<>();
         List<ActivatedAbility> playables = game.getPlayer(playerId).getPlayable(game, isSimulatedPlayer);
         for (ActivatedAbility ability : playables) {
+            if (Thread.currentThread().isInterrupted()) {
+                // think timeout: stop instead of generating options for nothing
+                break;
+            }
             if (ability.isManaAbility()) {
                 continue;
             }
@@ -134,6 +138,9 @@ public final class SimulatedPlayer2 extends ComputerPlayer {
                 int xInstancesCount = variableManaCost.getXInstancesCount();
 
                 for (int mana = variableManaCost.getMinX(); mana <= numAvailable; mana++) {
+                    if (isOptionsLimitReached(options)) {
+                        return;
+                    }
                     if (mana % xInstancesCount == 0) { // use only values dependant from multiplier
                         // find possible X value to pay
                         int xAnnounceValue = mana / xInstancesCount;

@@ -28,6 +28,11 @@ public class TargetOptimization {
     // (it's useless to calc all possible combinations on too much targets)
     static public int AI_MAX_POSSIBLE_TARGETS_TO_CHOOSE = 18;
 
+    // limit all usage variations of one ability (modes x targets x cost targets x X values): each one is
+    // simulated on its own copy of the game, so an ability with several targets on a big board can make thousands
+    // of game copies and run the server out of memory
+    static public int AI_MAX_OPTIONS_PER_ABILITY = 100;
+
     public static void optimizePossibleTargets(Ability source, Game game, Set<UUID> possibleTargets, int maxPossibleTargetsToSimulate) {
         // remove duplicated/same creatures
         // example: distribute 3 damage between 10+ same tokens

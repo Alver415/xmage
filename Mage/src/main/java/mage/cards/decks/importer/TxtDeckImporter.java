@@ -4,7 +4,6 @@ import mage.cards.decks.CardNameUtil;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
 import mage.cards.repository.CardInfo;
-import mage.cards.repository.CardRepository;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -45,7 +44,9 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
         if (commentString.startsWith("//")) {
             // use start, not contains (card names may contain commands like "Legerdemain")
 
-            if (commentString.startsWith("//sideboard")) {
+            // a section heading, like "//Sideboard" or "// Commander" (commanders and companions go to the sideboard)
+            String heading = commentString.substring(2).trim();
+            if (heading.startsWith("sideboard") || heading.startsWith("commander") || heading.startsWith("companion")) {
                 sideboard = true;
             }
 
@@ -58,6 +59,14 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
         if (commentDelim >= 0) {
             line = line.substring(0, commentDelim).trim();
         }
+
+        // archidekt.com marks: *CMDR* and [Category] suffix; the commander goes to the sideboard
+        CardLineMarks marks = CardLineMarks.read(line);
+        if (marks.isExcluded()) {
+            return;
+        }
+        line = marks.getLine();
+        boolean singleLineSideBoard = marks.isCommander() || marks.isSideboard();
 
         // ignore all empty lines until real cards starts
         if (line.isEmpty() && !wasCardLines) {
@@ -78,7 +87,6 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
 
         // single line sideboard card from deckstats.net
         // SB: 3 Carnage Tyrant
-        boolean singleLineSideBoard = false;
         if (line.startsWith("SB:")) {
             line = line.replace("SB:", "").trim();
             singleLineSideBoard = true;
@@ -130,7 +138,7 @@ public class TxtDeckImporter extends PlainTextDeckImporter {
 
         wasCardLines = true;
 
-        CardInfo cardInfo = CardRepository.instance.findPreferredCoreExpansionCard(lineName);
+        CardInfo cardInfo = getCardLookup().lookupCardInfo(lineName);
         if (cardInfo == null) {
             sbMessage.append("Could not find card: '").append(lineName).append("' at line ").append(lineCount).append('\n');
         } else {

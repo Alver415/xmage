@@ -60,6 +60,7 @@ import mage.game.turn.Step;
 import mage.players.net.UserData;
 import mage.target.Target;
 import mage.target.TargetAmount;
+import mage.target.TargetOptimization;
 import mage.target.TargetCard;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetCardInLibrary;
@@ -4737,6 +4738,15 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     /**
+     * AI related code: whether no more usage variations should be generated, because there are enough of them
+     * (see TargetOptimization.AI_MAX_OPTIONS_PER_ABILITY) or the AI's simulation was stopped (think timeout)
+     */
+    protected static boolean isOptionsLimitReached(List<Ability> options) {
+        return options.size() >= TargetOptimization.AI_MAX_OPTIONS_PER_ABILITY
+                || Thread.currentThread().isInterrupted();
+    }
+
+    /**
      * AI related code
      */
     private void addModeOptions(List<Ability> options, Ability option, Game game) {
@@ -4770,6 +4780,9 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         // continue to adding more modes
         for (Mode mode : availableModes) {
+            if (isOptionsLimitReached(options)) {
+                return;
+            }
             Ability newOption = option.copy();
             newOption.getModes().addSelectedMode(mode.getId());
             newOption.getModes().setActiveMode(mode);
@@ -4796,6 +4809,9 @@ public abstract class PlayerImpl implements Player, Serializable {
             // now we have added mode with combination of filled targets
             // add it recursively with additional modes
             for (Ability filled : withTargetsFilled) {
+                if (isOptionsLimitReached(options)) {
+                    return;
+                }
                 addModeOptions(options, filled, game);
             }
         }
@@ -4825,6 +4841,9 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         // analyse all possible use cases
         for (Target targetOption : currentTarget.getTargetOptions(this.playerId, option, game)) {
+            if (isOptionsLimitReached(options)) {
+                return;
+            }
             // fill target
             Ability newOption = option.copy();
             if (targetOption instanceof TargetAmount) {
@@ -4859,6 +4878,9 @@ public abstract class PlayerImpl implements Player, Serializable {
      */
     private void addCostTargetOptions(List<Ability> options, Ability option, int targetNum, Game game) {
         for (UUID targetId : option.getCosts().getTargets().get(targetNum).possibleTargets(playerId, option, game)) {
+            if (isOptionsLimitReached(options)) {
+                return;
+            }
             Ability newOption = option.copy();
             newOption.getCosts().getTargets().get(targetNum).addTarget(targetId, option, game, true);
             if (targetNum < option.getCosts().getTargets().size() - 1) {

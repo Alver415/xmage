@@ -1,6 +1,7 @@
 package mage.util;
 
 import mage.cards.decks.DeckValidator;
+import mage.cards.decks.importer.MtgaImporter;
 import org.apache.log4j.Logger;
 
 import java.io.BufferedWriter;
@@ -49,6 +50,17 @@ public final class DeckUtil {
             h = 31 * h + string.charAt(i);
         }
         return h;
+    }
+
+    /**
+     * Write pasted deck text to a temp file whose extension selects its importer: MTGA (Arena exports and lists with
+     * set codes, e.g. from Moxfield or Archidekt) or plain text (MTGO and most other sites)
+     */
+    public static String writeDeckTextToTempFile(String text) {
+        if (MtgaImporter.isMTGA(text)) {
+            return writeTextToTempFile("cbimportdeck", ".mtga", text);
+        }
+        return writeTextToTempFile(text);
     }
 
     public static String writeTextToTempFile(String text) {

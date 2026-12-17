@@ -27,6 +27,7 @@ import mage.counters.Counter;
 import mage.counters.CounterType;
 import mage.designations.Designation;
 import mage.filter.FilterMana;
+import mage.game.Controllable;
 import mage.game.ControllableOrOwnerable;
 import mage.game.Game;
 import mage.game.command.Dungeon;
@@ -45,6 +46,7 @@ import mage.target.Targets;
 import mage.util.CardUtil;
 import mage.util.ManaUtil;
 import mage.util.SubTypes;
+import org.apache.log4j.Logger;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -55,6 +57,7 @@ import java.util.stream.Collectors;
 public class CardView extends SimpleCardView {
 
     private static final long serialVersionUID = 1L;
+    private static final Logger LOGGER = Logger.getLogger(CardView.class);
 
     protected UUID parentId;
     @Expose
@@ -65,6 +68,8 @@ public class CardView extends SimpleCardView {
     protected String displayFullName;
     @Expose
     protected List<String> rules;
+    @Expose
+    protected List<String> printedRules; // printed on the card (no granted abilities, copy effects or game info), null if same as rules
     @Expose
     protected String power;
     @Expose
@@ -129,6 +134,9 @@ public class CardView extends SimpleCardView {
     protected List<CounterView> counters;
 
     protected boolean controlledByOwner = true;
+    // the controller of a permanent, spell or stack ability (public information), null for other objects
+    protected UUID controllerId;
+    protected String controllerName;
 
     protected Zone zone;
 
@@ -192,6 +200,7 @@ public class CardView extends SimpleCardView {
         this.displayName = cardView.displayName;
         this.displayFullName = cardView.displayFullName;
         this.rules = new ArrayList<>(cardView.rules);
+        this.printedRules = cardView.printedRules == null ? null : new ArrayList<>(cardView.printedRules);
 
         this.power = cardView.power;
         this.toughness = cardView.toughness;
@@ -254,6 +263,8 @@ public class CardView extends SimpleCardView {
         }
 
         this.controlledByOwner = cardView.controlledByOwner;
+        this.controllerId = cardView.controllerId;
+        this.controllerName = cardView.controllerName;
         this.zone = cardView.zone;
         this.rotate = cardView.rotate;
         this.hideInfo = cardView.hideInfo;
@@ -542,6 +553,13 @@ public class CardView extends SimpleCardView {
                 this.isToken = false;
             }
 
+            if (game != null && this.rules != null) {
+                List<String> printed = findPrintedRules(sourceCard);
+                if (printed != null && !printed.equals(this.rules)) {
+                    this.printedRules = printed;
+                }
+            }
+
             this.extraDeckCard = card.isExtraDeckCard();
 
             if (card instanceof PermanentCard && card.isTransformable()) {
@@ -673,6 +691,20 @@ public class CardView extends SimpleCardView {
             // add card icons at the end, so it will have full card view data
             this.generateCardIcons(null, card, game);
         }
+
+        setController(sourceCard, game);
+    }
+
+    /**
+     * Sets the controller for objects that have one: permanents, spells and abilities on the stack
+     */
+    protected void setController(MageObject object, Game game) {
+        if (game == null || !(object instanceof Controllable)) {
+            return;
+        }
+        this.controllerId = ((Controllable) object).getControllerId();
+        Player controller = controllerId == null ? null : game.getPlayer(controllerId);
+        this.controllerName = controller == null ? null : controller.getName();
     }
 
     /**
@@ -884,6 +916,7 @@ public class CardView extends SimpleCardView {
         this.startingLoyalty = CardUtil.convertLoyaltyOrDefense(object.getStartingLoyalty());
         // Starting defense
         this.startingDefense = CardUtil.convertLoyaltyOrDefense(object.getStartingDefense());
+        setController(object, game);
     }
 
     protected CardView() {
@@ -1261,6 +1294,34 @@ public class CardView extends SimpleCardView {
         return rules;
     }
 
+    /**
+     * Rules printed on the card: its own abilities only, without abilities granted by effects, copy effects or the
+     * game's additional info and hints (like commander casts)
+     *
+     * @return null if the same as getRules()
+     */
+    public List<String> getPrintedRules() {
+        return printedRules;
+    }
+
+    private static List<String> findPrintedRules(Card sourceCard) {
+        try {
+            if (sourceCard instanceof PermanentCard) {
+                return ((PermanentCard) sourceCard).getCard().getRules();
+            }
+            if (sourceCard instanceof PermanentToken) {
+                return ((PermanentToken) sourceCard).getToken().getAbilities().getRules();
+            }
+            if (sourceCard instanceof Spell) {
+                return ((Spell) sourceCard).getCard().getRules();
+            }
+            return sourceCard.getRules();
+        } catch (Exception e) {
+            LOGGER.error("Can't find printed rules for " + sourceCard.getName(), e);
+            return null;
+        }
+    }
+
     public void overrideRules(List<String> rules) {
         this.rules = new ArrayList<>(rules);
     }
@@ -1549,6 +1610,17 @@ public class CardView extends SimpleCardView {
 
     public boolean isControlledByOwner() {
         return controlledByOwner;
+    }
+
+    /**
+     * @return the controller of a permanent, spell or stack ability, null for other objects
+     */
+    public UUID getControllerId() {
+        return controllerId;
+    }
+
+    public String getControllerName() {
+        return controllerName;
     }
 
     public Zone getZone() {

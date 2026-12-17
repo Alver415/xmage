@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.mage</groupId>
+        <artifactId>mage-root</artifactId>
+        <version>1.4.63</version>
+    </parent>
+
+    <artifactId>mage-gateway</artifactId>
+    <packaging>jar</packaging>
+    <name>Mage Gateway</name>
+    <description>XMage's client protocol over HTTP and server-sent events, in front of a server or with its own</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.mage</groupId>
+            <artifactId>mage-common</artifactId>
+            <version>${mage-version}</version>
+        </dependency>
+        <dependency>
+            <!-- local mode starts a server in the gateway JVM; the server lib folder supplies it at run time -->
+            <groupId>org.mage</groupId>
+            <artifactId>mage-server</artifactId>
+            <version>${mage-version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-install-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <configuration>
+                    <appendAssemblyId>false</appendAssemblyId>
+                    <finalName>mage-gateway</finalName>
+                    <descriptors>
+                        <descriptor>src/main/assembly/distribution.xml</descriptor>
+                    </descriptors>
+                </configuration>
+            </plugin>
+            <plugin>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addClasspath>true</addClasspath>
+                            <mainClass>mage.gateway.standalone.Main</mainClass>
+                        </manifest>
+                        <manifestEntries>
+                            <!-- JBoss serialization in XMage's client needs it on Java 17+, as the client and server
+                                 scripts pass with add-opens; used by java -jar, ignored by Java 8 -->
+                            <Add-Opens>java.base/java.io</Add-Opens>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <properties>
+        <root.dir>${project.basedir}/..</root.dir>
+    </properties>
+</project>
