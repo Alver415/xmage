@@ -755,6 +755,15 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     }
 
     /**
+     * Before the game starts: it starts with a saved timeline (see mage.game.timeline.TimelineRecord), replays it up to
+     * the record's position, and the players decide from there. The game must start the way the saved one did (its
+     * seeds, players and cards), else the replay goes another way and stops at the last turn start that still matched.
+     */
+    default void loadTimeline(mage.game.timeline.TimelineRecord record) {
+        throw new UnsupportedOperationException("this game can't load a timeline");
+    }
+
+    /**
      * Add counters to permanent before ETB. Use it before put real permanent to battlefield.
      */
     void setEnterWithCounters(UUID sourceId, Counters counters);

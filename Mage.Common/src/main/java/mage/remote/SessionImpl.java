@@ -1471,6 +1471,20 @@ public class SessionImpl implements Session {
     }
 
     @Override
+    public String exportTimeline(UUID gameId) {
+        try {
+            if (isConnected()) {
+                return server.gameExportTimeline(gameId, sessionId);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
     public TimelineSeekStatus seekTimeline(UUID gameId, TimelinePosition position) {
         try {
             if (isConnected()) {

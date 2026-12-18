@@ -24,6 +24,10 @@ import mage.game.timeline.TimelineBranch;
 import mage.game.timeline.TimelineEvent;
 import mage.game.timeline.TimelinePoint;
 import mage.game.timeline.TimelinePosition;
+import mage.game.timeline.TimelineRecord;
+import mage.game.timeline.SavedGameJson;
+import mage.game.match.Match;
+import mage.cards.decks.DeckCardLists;
 import mage.interfaces.Action;
 import mage.players.Player;
 import mage.server.Main;
@@ -738,6 +742,40 @@ public class GameController implements GameCallback {
             TimelinePosition requested = seekRequested;
             return timeline.inspect(t -> new TimelineView(game.getId(), t, requestedBy, requested));
         }
+    }
+
+    /**
+     * The game as a saved game (SavedGameJson), for one of its players: a saved game holds every player's decisions
+     * and the seeds, so hidden information too.
+     *
+     * @throws IllegalStateException if the user is not one of the game's players, the game has no timeline, or it is
+     *                               going to another point of its timeline
+     */
+    public String exportTimeline(UUID userId) {
+        if (getPlayerId(userId) == null) {
+            throw new IllegalStateException("Only the game's players can save it");
+        }
+        TimelineRecord record = requireTimeline().record();
+        Table table = managerFactory.tableManager().getTable(tableId);
+        Match match = table == null ? null : table.getMatch();
+        if (match == null) {
+            throw new IllegalStateException("The game's match is gone");
+        }
+        List<String> names = new ArrayList<>();
+        List<Boolean> humans = new ArrayList<>();
+        List<DeckCardLists> decks = new ArrayList<>();
+        for (UUID playerId : record.getPlayers()) {
+            Player player = game.getPlayer(playerId);
+            MatchPlayer matchPlayer = match.getPlayer(playerId);
+            if (player == null || matchPlayer == null || matchPlayer.getDeck() == null) {
+                throw new IllegalStateException("The game's seat " + playerId + " has no player with a deck");
+            }
+            names.add(player.getName());
+            humans.add(player.isHuman());
+            decks.add(matchPlayer.getDeck().prepareCardsOnlyDeck());
+        }
+        return SavedGameJson.write(record, Main.getVersion().toString(), match.getOptions().getGameType(),
+                match.getOptions().getDeckType(), game.getTurnNum(), names, humans, decks);
     }
 
     /**

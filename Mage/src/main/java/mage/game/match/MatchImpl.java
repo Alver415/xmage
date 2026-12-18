@@ -10,9 +10,12 @@ import mage.game.events.TableEvent.EventType;
 import mage.game.events.TableEventSource;
 import mage.game.result.ResultProtos.MatchProto;
 import mage.game.result.ResultProtos.MatchQuitStatus;
+import mage.game.timeline.TimelineRecord;
+import mage.game.timeline.TimelineRecordJson;
 import mage.players.Player;
 import mage.util.CardUtil;
 import mage.util.DateFormat;
+import mage.util.ObjectIds;
 import mage.util.RandomUtil;
 import mage.util.ThreadUtils;
 import org.apache.log4j.Logger;
@@ -193,14 +196,74 @@ public abstract class MatchImpl implements Match {
 
     protected void initGame(Game game) throws GameException {
         game.setTableId(this.tableId);
+        // the first game loads a saved one: it starts the way the saved game did (see MatchOptions.setSavedGame)
+        TimelineRecord saved = games.isEmpty() ? savedGame() : null;
         addGame(); // raises only the number
-        shufflePlayers();
+        if (saved != null) {
+            game.setRandomSeed(saved.getRandomSeed());
+            game.getState().initIdGenerator(saved.getIdSeed());
+            seatAsSaved();
+        } else {
+            shufflePlayers();
+        }
+        // a timeline game can be saved and loaded again (see TimelineRecord): its starting state must follow from its
+        // seeds, so players and cards are set up with the game's own ids, the cards made again from the decklists
+        boolean rebuildable = saved != null || options.isTimelineEnabled();
+        try (ObjectIds.Scope ignored = rebuildable ? ObjectIds.use(game.getState().getIdGenerator()) : null) {
+            initPlayers(game, rebuildable);
+        }
+        if (saved != null) {
+            List<UUID> seats = new ArrayList<>(game.getState().getPlayers().keySet());
+            game.loadTimeline(saved.withPlayers(seats));
+        }
+        game.setPriorityTime(options.getMatchTimeLimit().getPrioritySecs());
+        game.setBufferTime(options.getMatchBufferTime().getBufferSecs());
+    }
+
+    private TimelineRecord savedGame() throws GameException {
+        if (options.getSavedGame() == null || options.getSavedGame().isEmpty()) {
+            return null;
+        }
+        try {
+            return TimelineRecordJson.read(options.getSavedGame());
+        } catch (IllegalArgumentException e) {
+            throw new GameException("The saved game can't be read: " + e.getMessage());
+        }
+    }
+
+    // the players in the saved game's order, by name (MatchOptions.getSavedGameSeats)
+    private void seatAsSaved() throws GameException {
+        List<String> seats = options.getSavedGameSeats();
+        if (seats.size() != players.size()) {
+            throw new GameException("The saved game has " + seats.size() + " players, the match " + players.size() + ".");
+        }
+        List<MatchPlayer> ordered = new ArrayList<>();
+        for (String name : seats) {
+            MatchPlayer found = null;
+            for (MatchPlayer player : players) {
+                if (player.getName().equals(name) && !ordered.contains(player)) {
+                    found = player;
+                    break;
+                }
+            }
+            if (found == null || found.hasQuit() || found.getDeck() == null) {
+                throw new GameException("The saved game's seat " + name + " has no player with a deck.");
+            }
+            ordered.add(found);
+        }
+        players.clear();
+        players.addAll(ordered);
+    }
+
+    private void initPlayers(Game game, boolean rebuildDecks) throws GameException {
         for (MatchPlayer matchPlayer : this.players) {
             if (!matchPlayer.hasQuit() && matchPlayer.getDeck() != null) {
                 matchPlayer.getPlayer().init(game);
-                game.loadCards(matchPlayer.getDeck().getCards(), matchPlayer.getPlayer().getId());
-                game.loadCards(matchPlayer.getDeck().getSideboard(), matchPlayer.getPlayer().getId());
-                game.addPlayer(matchPlayer.getPlayer(), matchPlayer.getDeck()); // TODO: keeps old player?!
+                // the deck's cards were made when the player joined, with random ids: the game gets its own
+                Deck deck = rebuildDecks ? Deck.load(matchPlayer.getDeck().prepareCardsOnlyDeck(), false, false) : matchPlayer.getDeck();
+                game.loadCards(deck.getCards(), matchPlayer.getPlayer().getId());
+                game.loadCards(deck.getSideboard(), matchPlayer.getPlayer().getId());
+                game.addPlayer(matchPlayer.getPlayer(), deck); // TODO: keeps old player?!
                 // time limits
                 matchPlayer.getPlayer().setBufferTimeLeft(options.getMatchBufferTime().getBufferSecs());
                 if (games.isEmpty()) {
@@ -218,8 +281,6 @@ public abstract class MatchImpl implements Match {
                 }
             }
         }
-        game.setPriorityTime(options.getMatchTimeLimit().getPrioritySecs());
-        game.setBufferTime(options.getMatchBufferTime().getBufferSecs());
     }
 
     protected void shufflePlayers() {

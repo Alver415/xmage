@@ -154,6 +154,7 @@ public abstract class GameImpl implements Game {
 
     // whole history of the game, see GameOptions.timelineEnabled
     private transient GameTimeline timeline;
+    private transient mage.game.timeline.TimelineRecord timelineToLoad; // see loadTimeline
 
     /**
      * What a timeline checkpoint keeps: the state, and the game's data outside it (as a game copy does).
@@ -1227,7 +1228,7 @@ public abstract class GameImpl implements Game {
     }
 
     // before the first decision: players' decisions go through recording wrappers, into the timeline's log
-    private void startTimeline() {
+    private void startTimeline(UUID choosingPlayerId) {
         state.getPlayers().replaceAll((id, player) -> player instanceof RecordingPlayer ? player : new RecordingPlayer(player));
         timeline = new GameTimeline(this, new GameTimeline.CheckpointStore() {
             @Override
@@ -1246,7 +1247,16 @@ public abstract class GameImpl implements Game {
                 tableEventSource.fireTimelineEvent(event, this);
             }
         });
-        setDecisionLog(timeline.start());
+        setDecisionLog(timelineToLoad != null ? timeline.load(timelineToLoad) : timeline.start(choosingPlayerId));
+        timelineToLoad = null;
+    }
+
+    @Override
+    public void loadTimeline(mage.game.timeline.TimelineRecord record) {
+        if (timeline != null) {
+            throw new IllegalStateException("the game has started");
+        }
+        timelineToLoad = record;
     }
 
     private void restoreTimelineCheckpoint(TimelineCheckpoint checkpoint) {
@@ -1297,8 +1307,12 @@ public abstract class GameImpl implements Game {
         try (ObjectIds.Scope ignored = ObjectIds.use(state.getIdGenerator())) {
             startTime = new Date();
             DataCollectorServices.getInstance().onGameStart(this);
-            if (gameOptions.timelineEnabled && timeline == null) {
-                startTimeline();
+            if ((gameOptions.timelineEnabled || timelineToLoad != null) && timeline == null) {
+                if (timelineToLoad != null) {
+                    // the toss as the saved game had it (no chooser: the game picks one, with its seeded random)
+                    choosingPlayerId = timelineToLoad.getChoosingPlayerId();
+                }
+                startTimeline(choosingPlayerId);
             }
             if (state.getPlayers().values().iterator().hasNext()) {
                 init(choosingPlayerId);

@@ -65,6 +65,11 @@ public interface GamePlay {
     mage.view.TimelineView getTimeline(UUID gameId);
 
     /**
+     * The game as a saved game, JSON (see MageServer.gameExportTimeline); null on error (reported, with the reason).
+     */
+    String exportTimeline(UUID gameId);
+
+    /**
      * Asks to go to a position of the game's timeline: STARTED, or WAITING_FOR_PERMISSION of the other players;
      * null on error (reported, with the reason).
      */

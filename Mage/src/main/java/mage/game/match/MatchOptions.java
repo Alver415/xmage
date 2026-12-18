@@ -36,6 +36,8 @@ public class MatchOptions implements Serializable {
     protected SkillLevel skillLevel = SkillLevel.CASUAL;
     protected boolean rollbackTurnsAllowed;
     protected boolean timelineEnabled; // whole game history: go back to any decision and forward again, see GameOptions
+    protected String savedGame; // the first game loads this saved timeline (TimelineRecordJson), see setSavedGame
+    protected List<String> savedGameSeats = new ArrayList<>();
     protected boolean spectatorsAllowed;
     protected boolean planeChase;
     protected int quitRatio;
@@ -208,6 +210,24 @@ public class MatchOptions implements Serializable {
 
     public void setTimelineEnabled(boolean timelineEnabled) {
         this.timelineEnabled = timelineEnabled;
+    }
+
+    /**
+     * A saved game (mage.game.timeline.TimelineRecordJson) for the match's first game to load: it starts as the saved
+     * one did and replays it to the saved point. The players must have the saved game's decks. seats: the players'
+     * names, the n-th taking the place of the saved game's n-th player (the game's turn order).
+     */
+    public void setSavedGame(String savedGame, List<String> seats) {
+        this.savedGame = savedGame;
+        this.savedGameSeats = seats == null ? new ArrayList<>() : new ArrayList<>(seats);
+    }
+
+    public String getSavedGame() {
+        return savedGame;
+    }
+
+    public List<String> getSavedGameSeats() {
+        return savedGameSeats == null ? Collections.emptyList() : Collections.unmodifiableList(savedGameSeats);
     }
 
     public boolean isSpectatorsAllowed() {

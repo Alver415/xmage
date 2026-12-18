@@ -137,6 +137,11 @@ public class GameManagerImpl implements GameManager {
     }
 
     @Override
+    public String exportTimeline(UUID gameId, UUID userId) {
+        return requireGameController(gameId).exportTimeline(userId);
+    }
+
+    @Override
     public TimelineSeekStatus seekTimeline(UUID gameId, UUID userId, TimelinePosition position) {
         return requireGameController(gameId).seekTimeline(userId, position);
     }

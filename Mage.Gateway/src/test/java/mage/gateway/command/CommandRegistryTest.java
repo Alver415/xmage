@@ -125,6 +125,12 @@ public class CommandRegistryTest {
         run("getTimeline", "{" + game + "}");
         assertThat(xmage.last("getTimeline")).containsExactly(GAME);
 
+        // the saved game is the result itself, not a string holding it
+        Object saved = run("exportTimeline", "{" + game + "}");
+        assertThat(xmage.last("exportTimeline")).containsExactly(GAME);
+        assertThat(saved).isInstanceOf(com.google.gson.JsonObject.class);
+        assertThat(((com.google.gson.JsonObject) saved).get("savedGame").getAsInt()).isEqualTo(1);
+
         run("seekTimeline", "{" + game + ",\"branch\":1,\"point\":7}");
         assertThat(xmage.last("seekTimeline")).containsExactly(GAME, new TimelinePosition(1, 7));
 

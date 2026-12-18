@@ -40,6 +40,11 @@ public interface GameManager {
     mage.view.TimelineView getTimeline(UUID gameId, UUID userId);
 
     /**
+     * The game as a saved game, JSON (see GameController.exportTimeline).
+     */
+    String exportTimeline(UUID gameId, UUID userId);
+
+    /**
      * Asks to go to a position of the game's timeline (see GameController.seekTimeline).
      */
     mage.view.TimelineSeekStatus seekTimeline(UUID gameId, UUID userId, mage.game.timeline.TimelinePosition position);

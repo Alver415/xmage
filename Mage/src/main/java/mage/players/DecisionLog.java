@@ -46,6 +46,15 @@ public final class DecisionLog implements Serializable {
             this.name = name;
         }
 
+        /**
+         * An entry as it was recorded, read back from a saved timeline (see mage.game.timeline.TimelineRecord).
+         */
+        public static Entry of(Kind kind, UUID playerId, String name, List<? extends Serializable> values) {
+            Entry entry = new Entry(kind, playerId, name);
+            entry.values.addAll(values);
+            return entry;
+        }
+
         public Kind getKind() {
             return kind;
         }
@@ -69,6 +78,10 @@ public final class DecisionLog implements Serializable {
 
         public int size() {
             return values.size();
+        }
+
+        public List<Serializable> getValues() {
+            return Collections.unmodifiableList(values);
         }
 
         @Override

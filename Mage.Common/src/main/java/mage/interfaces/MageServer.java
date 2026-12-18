@@ -133,6 +133,15 @@ public interface MageServer {
     mage.view.TimelineView gameGetTimeline(UUID gameId, String sessionId) throws MageException;
 
     /**
+     * The game as a saved game, for one of its players: JSON with the XMage version, the seats (names and decks, in
+     * turn order) and the whole timeline (mage.game.timeline.TimelineRecordJson). A new match loads it with
+     * MatchOptions.setSavedGame.
+     *
+     * @throws MageException with the reason, if the user is not a player of the game or it can't be saved now
+     */
+    String gameExportTimeline(UUID gameId, String sessionId) throws MageException;
+
+    /**
      * A player asks to go to a position of the game's timeline (back, or forward along a branch). As a turn rollback:
      * the player must have priority, and the other human players are asked to accept.
      *

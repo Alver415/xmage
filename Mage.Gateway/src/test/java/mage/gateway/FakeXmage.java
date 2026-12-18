@@ -68,6 +68,8 @@ public final class FakeXmage implements InvocationHandler {
                 return "";
             case "getMainRoomId":
                 return MAIN_ROOM;
+            case "exportTimeline":
+                return "{\"savedGame\":1,\"seats\":[]}";
             case "getTable":
             case "getRoomChatId":
             case "getTableChatId":

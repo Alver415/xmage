@@ -849,6 +849,18 @@ public class MageServerImpl implements MageServer {
     }
 
     @Override
+    public String gameExportTimeline(final UUID gameId, final String sessionId) throws MageException {
+        return executeWithResult("gameExportTimeline", sessionId, new ActionWithNullNegativeResult<String>() {
+            @Override
+            public String execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                return managerFactory.gameManager().exportTimeline(gameId, userId);
+            }
+        });
+    }
+
+    @Override
     public TimelineSeekStatus gameSeekTimeline(final UUID gameId, final String sessionId, final TimelinePosition position) throws MageException {
         return executeWithResult("gameSeekTimeline", sessionId, new ActionWithNullNegativeResult<TimelineSeekStatus>() {
             @Override

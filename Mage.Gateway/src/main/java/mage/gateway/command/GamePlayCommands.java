@@ -1,6 +1,7 @@
 package mage.gateway.command;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
@@ -73,6 +74,11 @@ final class GamePlayCommands {
         });
         // timeline (games with matchOptions.timelineEnabled): changes come as GAME_TIMELINE events
         registry.register("getTimeline", (session, args) -> session.getTimeline(args.uuid("gameId")));
+        // the game as a saved game (JSON, see MageServer.gameExportTimeline): the result is that JSON itself
+        registry.register("exportTimeline", (session, args) -> {
+            String saved = session.exportTimeline(args.uuid("gameId"));
+            return saved == null ? null : JsonParser.parseString(saved);
+        });
         registry.register("seekTimeline", (session, args) -> session.seekTimeline(
                 args.uuid("gameId"), new TimelinePosition(args.integer("branch"), args.integer("point"))));
         registry.register("holdTimeline", (session, args) -> session.holdTimeline(args.uuid("gameId"), args.bool("hold")));

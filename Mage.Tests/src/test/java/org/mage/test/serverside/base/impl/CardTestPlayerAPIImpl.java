@@ -158,6 +158,13 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
 
     protected GameOptions gameOptions;
 
+    /**
+     * Set before execute: startCopy is then a copy of the game taken right before it starts, the same starting state
+     * (seeds, players, cards and ids), to play again (a saved timeline loaded into it, see TimelineRecordTest).
+     */
+    protected boolean keepStartCopy;
+    protected Game startCopy;
+
     protected String deckNameA;
     protected String deckNameB;
     protected String deckNameC;
@@ -328,6 +335,12 @@ public abstract class CardTestPlayerAPIImpl extends MageTestPlayerBase implement
         gameOptions.stopOnTurn = stopOnTurn;
         gameOptions.stopAtStep = stopAtStep;
         currentGame.setGameOptions(gameOptions);
+        if (keepStartCopy && !currentGame.isPaused()) {
+            // the same ids as the game's own copy constructors would make, without using up the game's (see TwinGameCheck)
+            try (mage.util.ObjectIds.Scope ignored = mage.util.ObjectIds.use(currentGame.getState().getIdGenerator().copy())) {
+                startCopy = currentGame.copy();
+            }
+        }
         TwinGameCheck twinGameCheck = TwinGameCheck.prepare(currentGame); // optional determinism check, see TwinGameCheck
         if (currentGame.isPaused()) {
             currentGame.resume();// needed if execute() is performed multiple times
