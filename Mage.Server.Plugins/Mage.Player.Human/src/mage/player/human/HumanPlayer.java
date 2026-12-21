@@ -867,7 +867,7 @@ public class HumanPlayer extends PlayerImpl {
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {
                     game.fireSelectTargetEvent(getId(), new MessageToClient(target.getMessage(game), getRelatedObjectName(source, game)),
-                            possibleTargets, required, getOptions(target, options));
+                            possibleTargets, required, getTargetingOptions(target, options, source, game));
                 }
                 waitForResponse(game);
                 responseId = getFixedResponseUUID(game);
@@ -904,6 +904,22 @@ public class HumanPlayer extends PlayerImpl {
         return target.isChosen(game) && target.getTargets().size() > 0;
     }
 
+    private Map<String, Serializable> getTargetingOptions(Target target, Map<String, Serializable> options, Ability source, Game game) {
+        Map<String, Serializable> result = getOptions(target, options);
+        if (source != null && !target.isNotTarget()) {
+            result.put("targeting", true);
+            // When changing targets, this ability can belong to a different stack object than the resolving effect.
+            UUID abilityId = source.getId();
+            game.getStack().stream()
+                    .filter(item -> item.getStackAbility().getId().equals(abilityId)
+                            || (item instanceof Spell && ((Spell) item).getSpellAbilities().stream()
+                                    .anyMatch(ability -> ability.getId().equals(abilityId))))
+                    .findFirst()
+                    .ifPresent(item -> result.put("targetingSourceId", item.getId().toString()));
+        }
+        return result;
+    }
+
     private Map<String, Serializable> getOptions(Target target, Map<String, Serializable> options) {
         if (options == null) {
             options = new HashMap<>();
@@ -912,6 +928,7 @@ public class HumanPlayer extends PlayerImpl {
                 && !options.containsKey("UI.right.btn.text")) {
             options.put("UI.right.btn.text", "Done");
         }
+        options.put("targeting", false);
         options.put("targetZone", target.getZone());
         options.put(Constants.Option.MIN_TARGETS, target.getMinNumberOfTargets());
         options.put(Constants.Option.MAX_TARGETS, target.getMaxNumberOfTargets());
@@ -1051,7 +1068,7 @@ public class HumanPlayer extends PlayerImpl {
 
             // manual choice
             if (responseId == null) {
-                Map<String, Serializable> options = getOptions(target, null);
+                Map<String, Serializable> options = getTargetingOptions(target, null, source, game);
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
 
                 if (!possibleTargets.isEmpty()) {
@@ -1158,7 +1175,7 @@ public class HumanPlayer extends PlayerImpl {
                 }
 
                 // selected
-                Map<String, Serializable> options = getOptions(target, null);
+                Map<String, Serializable> options = getTargetingOptions(target, null, source, game);
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
                 if (!possibleTargets.isEmpty()) {
                     options.put("possibleTargets", (Serializable) possibleTargets);
