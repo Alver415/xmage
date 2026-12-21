@@ -9,6 +9,8 @@ import mage.constants.*;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.game.permanent.token.Token;
+import mage.game.permanent.token.TreasureToken;
+import mage.target.targetpointer.EachTargetPointer;
 import mage.util.CardUtil;
 
 /**
@@ -87,6 +89,13 @@ public class BecomesCreatureTargetEffect extends ContinuousEffectImpl {
     @Override
     public BecomesCreatureTargetEffect copy() {
         return new BecomesCreatureTargetEffect(this);
+    }
+
+    /** Whether this effect applies the fixed Treasure characteristics used by Kitesail Larcenist. */
+    public boolean isFixedTreasureTransformation() {
+        return token.getClass() == TreasureToken.class && duration == Duration.UntilSourceLeavesBattlefield
+                && loseAllAbilities && !loseName && !keepPriorTypes && !keepPriorColors
+                && getTargetPointer().getClass() == EachTargetPointer.class && getTargetPointer().isInitialized();
     }
 
     @Override

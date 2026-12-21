@@ -9,6 +9,7 @@ import mage.constants.PhaseStep;
 import mage.constants.TurnPhase;
 import mage.constants.Zone;
 import mage.designations.Designation;
+import mage.game.CombatDamagePreview;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.GameState;
@@ -26,6 +27,7 @@ import mage.players.PlayableObjectsList;
 import mage.players.Player;
 import mage.util.CardUtil;
 import mage.util.ObjectIds;
+import mage.util.ThreadUtils;
 import org.apache.log4j.Logger;
 
 import java.io.Serializable;
@@ -63,6 +65,7 @@ public class GameView implements Serializable {
     private final List<LookedAtView> lookedAt = new ArrayList<>();
     private final List<RevealedView> companion = new ArrayList<>();
     private final List<CombatGroupView> combat = new ArrayList<>();
+    private final CombatDamagePreview combatPreview;
     private final TurnPhase phase;
     private final PhaseStep step;
     private final UUID activePlayerId;
@@ -78,6 +81,22 @@ public class GameView implements Serializable {
     private int totalErrorsCount;
     private int totalEffectsCount;
     private int gameCycle;
+
+    private static CombatDamagePreview buildCombatPreview(GameState state, Game game) {
+        if (state != game.getState() || !ThreadUtils.isRunGameThread()) {
+            return null;
+        }
+        try {
+            return CombatDamagePreview.calculate(game);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Unable to build combat preview for game " + game.getId(), e);
+            return null;
+        }
+    }
+
+    public CombatDamagePreview getCombatPreview() {
+        return combatPreview;
+    }
 
     public GameView(GameState state, Game game, UUID createdForPlayerId, UUID watcherUserId) {
         // debug only
@@ -223,6 +242,7 @@ public class GameView implements Serializable {
             for (CombatGroup combatGroup : state.getCombat().getGroups()) {
                 combat.add(new CombatGroupView(combatGroup, game));
             }
+            this.combatPreview = buildCombatPreview(state, game);
             if (this.myPlayerId != null) { // no watcher
                 // has only to be set for active player with priority (e.g. pay mana by delve or Quenchable Fire special action)
                 if (priorityPlayer != null && createdForPlayer != null && createdForPlayer.isGameUnderControl()

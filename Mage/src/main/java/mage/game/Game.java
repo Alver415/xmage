@@ -349,6 +349,14 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     Game createSimulationForAI();
 
+    /** Whether combat assignment should use the engine's default for a forecast. */
+    default boolean isCombatDamagePreview() {
+        return false;
+    }
+
+    default void recordDefaultCombatAssignment() {
+    }
+
     /**
      * Prepare game for any playable calc (available mana/abilities)
      */

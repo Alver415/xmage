@@ -115,6 +115,7 @@ public abstract class GameImpl implements Game {
     private transient Player losingPlayer; // temporary data, used in AI simulations
 
     protected boolean simulation = false; // for inner simulations (game without user messages)
+    private transient CombatDamagePreview.Simulation combatDamagePreview;
     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
     protected boolean readOnlyMode = false; // for LKI and other snapshots, make sure no game state change
@@ -351,6 +352,31 @@ public abstract class GameImpl implements Game {
     @Override
     public boolean isSimulation() {
         return simulation;
+    }
+
+    GameImpl forkCombatDamagePreview(CombatDamagePreview.Simulation preview) {
+        try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+            GameImpl copy = (GameImpl) copy();
+            copy.simulation = true;
+            copy.combatDamagePreview = preview;
+            return copy;
+        }
+    }
+
+    @Override
+    public boolean isCombatDamagePreview() {
+        return combatDamagePreview != null;
+    }
+
+    @Override
+    public void recordDefaultCombatAssignment() {
+        combatDamagePreview.defaultAssignment = true;
+    }
+
+    private void requireLiveChoice() {
+        if (isCombatDamagePreview()) {
+            throw new CombatDamagePreview.UnsupportedChoice();
+        }
     }
 
     @Override
@@ -980,6 +1006,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void setConcedingPlayer(UUID playerId) {
+        if (isCombatDamagePreview()) {
+            // Human player copies share their live response object. Stop before signaling it.
+            throw new CombatDamagePreview.UnsupportedChoice();
+        }
         // request to concede a player (can be called for any player at any moment by concede button, connection fail, etc)
         // warning, it's important to process real concede in game thread only (on priority)
 
@@ -1840,6 +1870,10 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void end() {
+        if (isCombatDamagePreview()) {
+            state.endGame();
+            return;
+        }
         // it's real game end, do not use any game dialogs/rules/events here
         if (!state.isGameOver()) {
             logger.debug("END of gameId: " + this.getId());
@@ -2537,6 +2571,10 @@ public abstract class GameImpl implements Game {
      */
     @Override
     public void addTriggeredAbility(TriggeredAbility ability, GameEvent triggeringEvent) {
+        if (isCombatDamagePreview()) {
+            // Trigger detection can run on the copy. A trigger that actually fires needs a continuation policy.
+            throw new CombatDamagePreview.UnsupportedChoice();
+        }
         if (ability.getControllerId() == null) {
             String sourceName = "no sourceId";
             if (ability.getSourceId() != null) {
@@ -2750,7 +2788,11 @@ public abstract class GameImpl implements Game {
     @Override
     public boolean checkStateAndTriggered() {
         boolean somethingHappened = false;
+        int previewPasses = 0;
         while (!isPaused() && !checkIfGameIsOver()) {
+            if (isCombatDamagePreview() && ++previewPasses > 20) {
+                throw new CombatDamagePreview.UnsupportedChoice();
+            }
             if (!checkStateBasedActions()) {
                 // nothing happened so check triggers
                 state.handleSimultaneousEvent(this);
@@ -2779,6 +2821,7 @@ public abstract class GameImpl implements Game {
                 if (abilities.isEmpty()) {
                     break;
                 }
+                requireLiveChoice();
                 // triggered abilities that don't use the stack have to be executed first (e.g. Banisher Priest Return exiled creature
                 for (Iterator<TriggeredAbility> it = abilities.iterator(); it.hasNext(); ) {
                     TriggeredAbility triggeredAbility = it.next();
@@ -2899,6 +2942,7 @@ public abstract class GameImpl implements Game {
                     .forEach(commanders::add);
             commanders.removeIf(card -> state.checkCommanderShouldStay(card, this));
             for (Card card : commanders) {
+                requireLiveChoice();
                 Zone currentZone = this.getState().getZone(card.getId());
                 String currentZoneInfo = (currentZone == null ? "(error)" : "(" + currentZone.name() + ")");
                 if (player.chooseUse(Outcome.Benefit, "Move " + card.getLogName()
@@ -3269,6 +3313,7 @@ public abstract class GameImpl implements Game {
                         .noneMatch(perm.getId()::equals)
                         && this.getPlayer(perm.getProtectorId()) == null
                         || perm.isControlledBy(perm.getProtectorId())) {
+                    requireLiveChoice();
                     perm.chooseProtector(this, null);
                     if (this.getPlayer(perm.getProtectorId()) == null) {
                         logger.error("Something wrong, battle without protector: " + perm + ", " + this);
@@ -3400,6 +3445,7 @@ public abstract class GameImpl implements Game {
                 Target targetLegendaryToKeep = new TargetPermanent(filterLegendName);
                 targetLegendaryToKeep.withNotTarget(true);
                 targetLegendaryToKeep.withTargetName(legend.getName() + " to keep (Legendary Rule)?");
+                requireLiveChoice();
                 controller.choose(Outcome.Benefit, targetLegendaryToKeep, null, this);
                 for (Permanent dupLegend : getBattlefield().getActivePermanents(filterLegendName, legend.getControllerId(), this)) {
                     if (!targetLegendaryToKeep.getTargets().contains(dupLegend.getId())) {
@@ -3480,6 +3526,7 @@ public abstract class GameImpl implements Game {
                         filter.add(SubType.ROLE.getPredicate());
                         final Target targetRoleToKeep = new TargetPermanent(filter)
                             .withNotTarget(true).withTargetName("Role to keep attached to " + attachedTo.getName() + "?");
+                        requireLiveChoice();
                         controller.choose(Outcome.Benefit, targetRoleToKeep, null, this);
                         permanentRoles.getValue().stream()
                             .filter(permanent -> !targetRoleToKeep.getTargets().contains(permanent.getId()))
@@ -4018,16 +4065,30 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void fireEvent(GameEvent event) {
+        if (combatDamagePreview != null) {
+            combatDamagePreview.record(event);
+        }
         state.handleEvent(event, this);
     }
 
     @Override
     public boolean replaceEvent(GameEvent event) {
-        return state.replaceEvent(event, this);
+        return replaceEvent(event, null);
     }
 
     @Override
     public boolean replaceEvent(GameEvent event, Ability targetAbility) {
+        if (isCombatDamagePreview()) {
+            switch (event.getType()) {
+                case ENTERS_THE_BATTLEFIELD:
+                case ENTERS_THE_BATTLEFIELD_SELF:
+                case ENTERS_THE_BATTLEFIELD_CONTROL:
+                case ENTERS_THE_BATTLEFIELD_COPY:
+                    throw new CombatDamagePreview.UnsupportedChoice();
+                default:
+                    break;
+            }
+        }
         return state.replaceEvent(event, targetAbility, this);
     }
 

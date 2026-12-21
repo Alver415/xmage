@@ -297,7 +297,7 @@ public class CombatGroup implements Serializable, Copyable<CombatGroup> {
                         MultiAmountType dialogue = new MultiAmountType("Assign combat damage (with trample)",
                                 String.format("Assign combat damage among creatures blocking %s, P/T: %d/%d (Unassigned damage tramples through)",
                                         attacker.getLogName(), attacker.getPower().getValue(), attacker.getToughness().getValue()));
-                        amounts = player.getMultiAmountWithIndividualConstraints(Outcome.Damage, damageDivision, damage - remainingDamage, damage, dialogue, game);
+                        amounts = chooseDamageAmounts(player, damageDivision, damage - remainingDamage, damage, dialogue, game);
                     } else {
                         amounts = new ArrayList<>();
                         if (damageDivision.size() == 1) { // Assign all damage to one blocker
@@ -316,7 +316,7 @@ public class CombatGroup implements Serializable, Copyable<CombatGroup> {
                         MultiAmountType dialogue = new MultiAmountType("Assign combat damage",
                                 String.format("Assign combat damage among creatures blocking %s, P/T: %d/%d",
                                         attacker.getLogName(), attacker.getPower().getValue(), attacker.getToughness().getValue()));
-                        amounts = player.getMultiAmountWithIndividualConstraints(Outcome.Damage, damageDivision, damage, damage, dialogue, game);
+                        amounts = chooseDamageAmounts(player, damageDivision, damage, damage, dialogue, game);
                     } else {
                         amounts = new LinkedList<>();
                         if (damageDivision.size() == 1) { // Assign all damage to one blocker
@@ -487,7 +487,7 @@ public class CombatGroup implements Serializable, Copyable<CombatGroup> {
                 MultiAmountType dialogue = new MultiAmountType("Assign blocker combat damage",
                         String.format("Assign combat damage among creatures blocked by %s, P/T: %d/%d",
                                 blocker.getLogName(), blocker.getPower().getValue(), blocker.getToughness().getValue()));
-                amounts = player.getMultiAmountWithIndividualConstraints(Outcome.Damage, damageDivision, damage, damage, dialogue, game);
+                amounts = chooseDamageAmounts(player, damageDivision, damage, damage, dialogue, game);
             } else {
                 amounts = new LinkedList<>();
                 amounts.add(damage);
@@ -544,6 +544,15 @@ public class CombatGroup implements Serializable, Copyable<CombatGroup> {
             // normal damage
             permanent.markDamage(amount, attacker.getId(), null, game, true, true);
         }
+    }
+
+    private static List<Integer> chooseDamageAmounts(Player player, List<MultiAmountMessage> division, int min, int max,
+                                                      MultiAmountType dialogue, Game game) {
+        if (game.isCombatDamagePreview()) {
+            game.recordDefaultCombatAssignment();
+            return MultiAmountType.prepareDefaultValues(division, min, max);
+        }
+        return player.getMultiAmountWithIndividualConstraints(Outcome.Damage, division, min, max, dialogue, game);
     }
 
     public boolean canBlock(Permanent blocker, Game game) {

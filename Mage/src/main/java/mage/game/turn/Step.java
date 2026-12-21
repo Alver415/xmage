@@ -68,10 +68,14 @@ public abstract class Step implements Serializable, Copyable<Step> {
      */
     public void priority(Game game, UUID activePlayerId, boolean resuming) {
         if (hasPriority) {
-            stepPart = StepPart.PRIORITY;
-            game.fireEvent(new GameEvent(stepEvent, null, null, activePlayerId));
+            beginPriority(game, activePlayerId);
             game.playPriority(activePlayerId, resuming);
         }
+    }
+
+    protected void beginPriority(Game game, UUID activePlayerId) {
+        stepPart = StepPart.PRIORITY;
+        game.fireEvent(new GameEvent(stepEvent, null, null, activePlayerId));
     }
 
     public void endStep(Game game, UUID activePlayerId) {

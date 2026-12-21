@@ -1430,7 +1430,7 @@ public class GameController implements GameCallback {
     }
 
     private long getResponseIdleTimeoutSecs() {
-        return Main.isTestMode() ? 3600 : managerFactory.configSettings().getMaxSecondsIdle();
+        return managerFactory.configSettings().getMaxSecondsIdle();
     }
 
     private void stopResponseIdleTimeout() {

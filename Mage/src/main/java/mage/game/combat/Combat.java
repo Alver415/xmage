@@ -740,7 +740,10 @@ public class Combat implements Serializable, Copyable<Combat> {
 
     public void selectBlockers(Game game) {
         if (!game.replaceEvent(GameEvent.getEvent(GameEvent.EventType.DECLARING_BLOCKERS, attackingPlayerId, attackingPlayerId))) {
-            game.getCombat().selectBlockers(null, null, game);
+            // The forecast from declare attackers assumes no blocks, but still runs the declaration events.
+            if (!game.isCombatDamagePreview()) {
+                game.getCombat().selectBlockers(null, null, game);
+            }
         }
         for (UUID attackingCreatureID : game.getCombat().getAttackers()) {
             Permanent permanent = game.getPermanent(attackingCreatureID);

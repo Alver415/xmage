@@ -86,6 +86,10 @@ public class SetBasePowerToughnessSourceEffect extends ContinuousEffectImpl {
 
     @Override
     public boolean apply(Game game, Ability source) {
+        if (game.isCombatDamagePreview() && game.getPermanent(source.getSourceId()) == null) {
+            // Characteristics of off-battlefield cards have no role in this continuation.
+            return true;
+        }
         MageObject mageObject = game.getPermanentEntering(source.getSourceId());
         if (mageObject == null) {
             if (this.characterDefining || this.duration == Duration.WhileOnBattlefield) {

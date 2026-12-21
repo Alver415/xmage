@@ -13,6 +13,7 @@ import mage.filter.FilterCard;
 import mage.filter.predicate.Predicate;
 import mage.filter.predicate.Predicates;
 import mage.filter.predicate.mageobject.CardIdPredicate;
+import mage.game.CombatDamagePreview;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
@@ -891,6 +892,9 @@ public class ContinuousEffects implements Serializable {
             if (onlyOne) {
                 index = 0;
             } else {
+                if (game.isCombatDamagePreview()) {
+                    throw new CombatDamagePreview.UnsupportedChoice();
+                }
                 //20100716 - 616.1c
                 Player player = game.getPlayer(event.getPlayerId());
                 Map<String, String> effectsMap = new LinkedHashMap<>();
@@ -932,6 +936,9 @@ public class ContinuousEffects implements Serializable {
             }
 
             if (rEffect != null) {
+                if (game.isCombatDamagePreview() && rEffect instanceof CommanderReplacementEffect) {
+                    throw new CombatDamagePreview.UnsupportedChoice();
+                }
                 event.getAppliedEffects().add(rEffect.getId());
                 caught = rEffect.replaceEvent(event, rAbility, game);
                 if (Duration.OneUse.equals(rEffect.getDuration())) {
