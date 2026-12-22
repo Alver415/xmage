@@ -39,6 +39,10 @@ public class AbilityView extends CardView {
         return this.sourceCard;
     }
 
+    public String getSourceName() {
+        return this.sourceName;
+    }
+
     public void setName(String name) {
         this.name = name;
     }

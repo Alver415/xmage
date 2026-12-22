@@ -113,6 +113,13 @@ public class PlayableObjectStats implements Serializable, Copyable<PlayableObjec
         // return only important abilities (e.g. show it as card icons)
         return this.other.size();
     }
+
+    public int getPlayableNonManaAmount() {
+        // everything but basic mana abilities (e.g. a land that can only tap for mana has none)
+        return this.basicPlayAbilities.size()
+                + this.basicCastAbilities.size()
+                + this.other.size();
+    }
 }
 
 class PlayableObjectRecord implements Serializable, Copyable<PlayableObjectRecord> {
