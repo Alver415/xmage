@@ -17,6 +17,7 @@ import mage.cards.decks.Deck;
 import mage.choices.Choice;
 import mage.choices.ChoiceHintType;
 import mage.choices.ChoiceImpl;
+import mage.choices.ChoicePurpose;
 import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.filter.common.FilterAttackingCreature;
@@ -141,6 +142,7 @@ public class HumanPlayer extends PlayerImpl {
 
     private void initReplacementDialog() {
         replacementEffectChoice = new ChoiceImpl(true);
+        replacementEffectChoice.setPurpose(ChoicePurpose.REPLACEMENT_EFFECT);
         replacementEffectChoice.setMessage("Choose replacement effect to resolve first");
         replacementEffectChoice.setSpecial(
                 true,
@@ -456,6 +458,7 @@ public class HumanPlayer extends PlayerImpl {
             Map<String, Serializable> options = new HashMap<>();
             options.put("UI.left.btn.text", "Mulligan");
             options.put("UI.right.btn.text", "Keep");
+            options.put(Constants.Option.MULLIGAN, true);
 
             prepareForResponse(game);
             if (!isExecutingMacro()) {
@@ -907,7 +910,7 @@ public class HumanPlayer extends PlayerImpl {
     private Map<String, Serializable> getTargetingOptions(Target target, Map<String, Serializable> options, Ability source, Game game) {
         Map<String, Serializable> result = getOptions(target, options);
         if (source != null && !target.isNotTarget()) {
-            result.put("targeting", true);
+            result.put(Constants.Option.TARGETING, true);
             // When changing targets, this ability can belong to a different stack object than the resolving effect.
             UUID abilityId = source.getId();
             game.getStack().stream()
@@ -915,7 +918,7 @@ public class HumanPlayer extends PlayerImpl {
                             || (item instanceof Spell && ((Spell) item).getSpellAbilities().stream()
                                     .anyMatch(ability -> ability.getId().equals(abilityId))))
                     .findFirst()
-                    .ifPresent(item -> result.put("targetingSourceId", item.getId().toString()));
+                    .ifPresent(item -> result.put(Constants.Option.TARGETING_SOURCE_ID, item.getId().toString()));
         }
         return result;
     }
@@ -928,7 +931,7 @@ public class HumanPlayer extends PlayerImpl {
                 && !options.containsKey("UI.right.btn.text")) {
             options.put("UI.right.btn.text", "Done");
         }
-        options.put("targeting", false);
+        options.put(Constants.Option.TARGETING, false);
         options.put("targetZone", target.getZone());
         options.put(Constants.Option.MIN_TARGETS, target.getMinNumberOfTargets());
         options.put(Constants.Option.MAX_TARGETS, target.getMaxNumberOfTargets());

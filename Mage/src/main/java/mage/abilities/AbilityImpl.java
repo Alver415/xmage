@@ -23,6 +23,7 @@ import mage.cards.Card;
 import mage.choices.Choice;
 import mage.choices.ChoiceHintType;
 import mage.choices.ChoiceImpl;
+import mage.choices.ChoicePurpose;
 import mage.constants.*;
 import mage.filter.FilterMana;
 import mage.filter.StaticFilters;
@@ -608,6 +609,7 @@ public abstract class AbilityImpl implements Ability {
             return false;
         }
         Choice choice = new ChoiceImpl(false); // not required, cancelling will cancel the cast (as you could do once in the pay mana mode).
+        choice.setPurpose(ChoicePurpose.ALTERNATIVE_COST);
         choice.setSubMessage("for casting " + CardUtil.getSourceLogName(game, "", this, "", ""));
         AlternativeSourceCosts alternativeChosen = null;
         if (!possibleAlternatives.isEmpty()) {

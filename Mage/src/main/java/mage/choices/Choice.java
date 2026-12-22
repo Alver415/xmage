@@ -51,6 +51,13 @@ public interface Choice extends Serializable, Copyable<Choice> {
 
     Choice setManaColorChoice(boolean manaColorChoice);
 
+    /**
+     * For GUI: what the choice decides
+     */
+    ChoicePurpose getPurpose();
+
+    Choice setPurpose(ChoicePurpose purpose);
+
     // string choice
     void setChoices(Set<String> choices);
 

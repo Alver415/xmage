@@ -41,6 +41,7 @@ public class ChoiceImpl implements Choice {
     protected String specialHint = "";
 
     protected boolean manaColorChoice = false; // set true to allow automatic choosing with Outcome.PutManaInPool
+    protected ChoicePurpose purpose = ChoicePurpose.GENERAL;
 
     public ChoiceImpl(boolean required) {
         this(required, ChoiceHintType.TEXT);
@@ -73,6 +74,7 @@ public class ChoiceImpl implements Choice {
         this.specialText = choice.specialText;
         this.specialHint = choice.specialHint;
         this.manaColorChoice = choice.manaColorChoice;
+        this.purpose = choice.purpose;
     }
 
     @Override
@@ -332,6 +334,17 @@ public class ChoiceImpl implements Choice {
     @Override
     public ChoiceImpl setManaColorChoice(boolean manaColorChoice) {
         this.manaColorChoice = manaColorChoice;
+        return this;
+    }
+
+    @Override
+    public ChoicePurpose getPurpose() {
+        return purpose;
+    }
+
+    @Override
+    public ChoiceImpl setPurpose(ChoicePurpose purpose) {
+        this.purpose = purpose;
         return this;
     }
 

@@ -1,6 +1,7 @@
 package mage.view;
 
 import mage.cards.Card;
+import mage.constants.CommanderCardType;
 import mage.counters.Counter;
 import mage.designations.Designation;
 import mage.game.ExileZone;
@@ -11,6 +12,8 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.players.net.UserData;
 import mage.util.CardUtil;
+import mage.watchers.common.CommanderInfoWatcher;
+import mage.watchers.common.CommanderPlaysCountWatcher;
 
 import java.io.Serializable;
 import java.util.*;
@@ -60,6 +63,8 @@ public class PlayerView implements Serializable {
     private final boolean monarch;
     private final boolean initiative;
     private final List<String> designationNames = new ArrayList<>();
+    private final Map<UUID, Integer> commanderPlays = new LinkedHashMap<>(); // commander card id -> casts from the command zone
+    private final Map<UUID, Map<UUID, Integer>> commanderDamage = new LinkedHashMap<>(); // commander card id -> player id -> combat damage
 
     public PlayerView(Player player, GameState state, Game game, UUID createdForPlayerId, UUID watcherUserId) {
         this.playerId = player.getId();
@@ -153,6 +158,16 @@ public class PlayerView implements Serializable {
         this.passedUntilStackResolved = player.getPassedUntilStackResolved();
         this.passedUntilEndStepBeforeMyTurn = player.getPassedUntilEndStepBeforeMyTurn();
         this.turns = player.getTurns();
+        CommanderPlaysCountWatcher playsWatcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
+        for (UUID commanderId : game.getCommandersIds(player, CommanderCardType.ANY, false)) {
+            if (playsWatcher != null && playsWatcher.getPlaysCount(commanderId) > 0) {
+                commanderPlays.put(commanderId, playsWatcher.getPlaysCount(commanderId));
+            }
+            CommanderInfoWatcher damageWatcher = game.getState().getWatcher(CommanderInfoWatcher.class, commanderId);
+            if (damageWatcher != null && !damageWatcher.getDamageToPlayer().isEmpty()) {
+                commanderDamage.put(commanderId, new LinkedHashMap<>(damageWatcher.getDamageToPlayer()));
+            }
+        }
         this.monarch = player.getId().equals(game.getMonarchId());
         this.initiative = player.getId().equals(game.getInitiativeId());
         for (Designation designation : player.getDesignations()) {
@@ -291,6 +306,20 @@ public class PlayerView implements Serializable {
 
     public int getTurns() {
         return turns;
+    }
+
+    /**
+     * How often each of this player's commanders (by card id) was cast from the command zone.
+     */
+    public Map<UUID, Integer> getCommanderPlays() {
+        return commanderPlays;
+    }
+
+    /**
+     * The combat damage each of this player's commanders (by card id) has dealt to each player (by id).
+     */
+    public Map<UUID, Map<UUID, Integer>> getCommanderDamage() {
+        return commanderDamage;
     }
 
     public boolean isPassedTurn() {

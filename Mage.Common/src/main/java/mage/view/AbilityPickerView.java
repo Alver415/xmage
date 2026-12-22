@@ -19,6 +19,7 @@ public class AbilityPickerView implements Serializable {
     private Map<UUID, String> choices = new LinkedHashMap<>();
     private String message;
     private GameView gameView;
+    private boolean modes; // the choices are a spell's or ability's modes, not an object's abilities
 
     public AbilityPickerView(GameView gameView, String objectName, List<? extends Ability> abilities, String message) {
         this.gameView = gameView;
@@ -50,6 +51,7 @@ public class AbilityPickerView implements Serializable {
         this.gameView = gameView;
         this.choices = modes;
         this.message = message;
+        this.modes = true;
     }
 
     private String getAbilityRules(Ability ability, String objectName) {
@@ -69,6 +71,13 @@ public class AbilityPickerView implements Serializable {
 
     public String getMessage() {
         return message;
+    }
+
+    /**
+     * Whether the choices are modes (of a modal spell or ability) rather than an object's abilities.
+     */
+    public boolean isModes() {
+        return modes;
     }
 
     public GameView getGameView() {

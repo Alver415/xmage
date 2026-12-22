@@ -18,6 +18,7 @@ public class DungeonView implements CommandObjectView, Serializable {
     protected int imageNumber = 0;
     protected String expansionSetCode = "";
     protected List<String> rules;
+    protected String currentRoom; // the room the venture marker is in, or null
     protected PlayableObjectStats playableStats = new PlayableObjectStats();
 
     public DungeonView(Dungeon dungeon) {
@@ -27,6 +28,14 @@ public class DungeonView implements CommandObjectView, Serializable {
         this.imageNumber = dungeon.getImageNumber();
         this.expansionSetCode = dungeon.getExpansionSetCode();
         this.rules = dungeon.getRules();
+        this.currentRoom = dungeon.getCurrentRoom() != null ? dungeon.getCurrentRoom().getName() : null;
+    }
+
+    /**
+     * The name of the room the venture marker is in, or null when it is in none.
+     */
+    public String getCurrentRoom() {
+        return currentRoom;
     }
 
     @Override

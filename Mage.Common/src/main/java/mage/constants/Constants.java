@@ -65,5 +65,10 @@ public final class Constants {
         // how many objects a choice of targets or cards takes, so a client can collect them all before sending any
         public static final String MIN_TARGETS = "minTargets";
         public static final String MAX_TARGETS = "maxTargets";
+        // whether a choice of targets is a targeting choice (rule 115), and the stack object whose targets they are
+        public static final String TARGETING = "targeting";
+        public static final String TARGETING_SOURCE_ID = "targetingSourceId";
+        // set on the mulligan question, so a client can tell it from other yes/no questions
+        public static final String MULLIGAN = "mulligan";
     }
 }
