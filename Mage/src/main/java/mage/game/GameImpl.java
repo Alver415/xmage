@@ -524,9 +524,6 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void addPlayer(Player player, Deck deck) {
-        if (RecordingPlayer.isEnabled() && !(player instanceof RecordingPlayer)) {
-            player = new RecordingPlayer(player);
-        }
         player.useDeck(deck, this);
         state.addPlayer(player);
         initPlayerDefaultWatchers(player.getId());

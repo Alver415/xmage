@@ -34,14 +34,7 @@ import java.util.function.Supplier;
  */
 public class RecordingPlayer implements Player {
 
-    // off until replay is complete: -Dxmage.recordDecisions=true wraps every player added to a game
-    private static final boolean ENABLED = Boolean.getBoolean("xmage.recordDecisions");
-
     private final Player delegate;
-
-    public static boolean isEnabled() {
-        return ENABLED;
-    }
 
     /**
      * The wrapped player, or the player itself if it isn't wrapped.

@@ -129,10 +129,6 @@ public final class TwinGameCheck {
             copy2 = game.copy();
         }
         TwinGameCheck check = new TwinGameCheck(copy1, copy2, RandomUtil.newGameSeed());
-        if (RecordingPlayer.isEnabled()) {
-            // the main game records its decisions, the second copy replays them instead of playing itself
-            game.setDecisionLog(DecisionLog.record());
-        }
         check.main.startTracing(game);
         RandomUtil.setSeed(check.aiSeed);
         return check;
