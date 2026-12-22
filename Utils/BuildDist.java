@@ -26,7 +26,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Builds XMage from this checkout into a folder you can play from: the client, the server and the gateway, laid out
+ * Builds XMage from this checkout into a folder you can play from: the client and the server, laid out
  * as XMage's launcher installs a release, with the launcher beside them when its checkout is found.
  * <pre>
  * java Utils/BuildDist.java [options]        (JDK 11 or later; Maven on the PATH)
@@ -41,10 +41,9 @@ import java.util.zip.ZipInputStream;
  * </pre>
  * Result, in DIR:
  * <pre>
- *   XMageLauncher-x.y.z.jar        java -jar it: launch client, server (with the gateway when set), or both
+ *   XMageLauncher-x.y.z.jar        java -jar it: launch client, server, or both
  *   xmage/mage-client/             startClient.*
  *   xmage/mage-server/             startServer.*
- *   xmage/mage-gateway/            startGateway.* (with no --server: starts ../mage-server and the gateway)
  *   installed.properties           the launcher's settings: system Java, this build's version
  *   config.json                    the launcher's "home" for this build, so it never offers to replace it
  * </pre>
@@ -52,7 +51,7 @@ import java.util.zip.ZipInputStream;
  */
 public final class BuildDist {
 
-    private static final String[] APPS = {"Mage.Client:mage-client", "Mage.Server:mage-server", "Mage.Gateway:mage-gateway"};
+    private static final String[] APPS = {"Mage.Client:mage-client", "Mage.Server:mage-server"};
     // what XMage's launcher keeps when it updates an install, plus the card databases (rebuilt only when outdated)
     private static final Set<String> KEPT = new HashSet<>(Arrays.asList("db", "images", "gameLogs", "saved", "backgrounds"));
 
@@ -94,7 +93,7 @@ public final class BuildDist {
             }
         }
 
-        // a running client, server or gateway holds its jars open (Windows refuses to delete them): say so now rather
+        // a running client or server holds its jars open (Windows refuses to delete them): say so now rather
         // than fail with the install half replaced
         requireNotRunning(out);
 
@@ -113,7 +112,7 @@ public final class BuildDist {
         maven(root, offline, build);
 
         // 2. each app's distribution zip
-        List<String> packaging = new ArrayList<>(Arrays.asList("-pl", "Mage.Client,Mage.Server,Mage.Gateway",
+        List<String> packaging = new ArrayList<>(Arrays.asList("-pl", "Mage.Client,Mage.Server",
                 "package", "assembly:single", "-DskipTests"));
         maven(root, offline, packaging);
 
@@ -157,7 +156,7 @@ public final class BuildDist {
         if (!launcherVersion.isEmpty()) {
             System.out.println("  java -jar " + out.resolve("XMageLauncher-" + launcherVersion + ".jar"));
         }
-        System.out.println("  or " + xmage.resolve("mage-gateway") + File.separator + "startGateway (server and gateway)");
+        System.out.println("  or " + xmage.resolve("mage-server") + File.separator + "startServer");
     }
 
     /**
@@ -230,7 +229,7 @@ public final class BuildDist {
             try {
                 Files.move(folder, aside);
             } catch (IOException e) {
-                fail(out.relativize(folder) + " is in use: stop the XMage client, server or gateway running from "
+                fail(out.relativize(folder) + " is in use: stop the XMage client or server running from "
                         + out + " first");
             }
             Files.move(aside, folder);
