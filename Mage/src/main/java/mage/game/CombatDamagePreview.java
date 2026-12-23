@@ -150,8 +150,10 @@ public final class CombatDamagePreview implements Serializable {
         GameState state = game.getState();
         return !game.isSimulation() && !game.isPaused() && !game.executingRollback() && !state.isGameOver()
                 && game.getPhase() instanceof CombatPhase && step != null
+                // Attackers and blockers are chosen in their step's begin part: the forecast shows the choice so far.
                 && (step.getStepPart() == Step.StepPart.PRIORITY
-                    || step.getType() == PhaseStep.DECLARE_ATTACKERS && step.getStepPart() == Step.StepPart.PRE)
+                    || step.getStepPart() == Step.StepPart.PRE && (step.getType() == PhaseStep.DECLARE_ATTACKERS
+                        || step.getType() == PhaseStep.DECLARE_BLOCKERS))
                 && (step.getType() == PhaseStep.DECLARE_ATTACKERS || step.getType() == PhaseStep.DECLARE_BLOCKERS
                     || step.getType() == PhaseStep.FIRST_COMBAT_DAMAGE)
                 && !game.getCombat().noAttackers() && !game.getTurn().isEndTurnRequested();

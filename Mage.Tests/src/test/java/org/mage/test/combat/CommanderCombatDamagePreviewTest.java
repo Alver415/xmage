@@ -1,5 +1,6 @@
 package org.mage.test.combat;
 
+import mage.abilities.Ability;
 import mage.constants.PhaseStep;
 import mage.constants.RangeOfInfluence;
 import mage.constants.Zone;
@@ -24,6 +25,7 @@ import static org.mage.test.player.TestPlayer.CHOICE_SKIP;
 public class CommanderCombatDamagePreviewTest extends CardTestCommanderDuelBase {
 
     private Consumer<Game> onSelectedAttackers;
+    private Consumer<Game> onSelectedBlockers;
 
     @Override
     protected TestPlayer createNewPlayer(String name, RangeOfInfluence range) {
@@ -33,6 +35,14 @@ public class CommanderCombatDamagePreviewTest extends CardTestCommanderDuelBase 
                 super.selectAttackers(game, attackingPlayerId);
                 if (onSelectedAttackers != null && game.getTurnNum() == 1) {
                     onSelectedAttackers.accept(game);
+                }
+            }
+
+            @Override
+            public void selectBlockers(Ability source, Game game, UUID defendingPlayerId) {
+                super.selectBlockers(source, game, defendingPlayerId);
+                if (onSelectedBlockers != null && game.getTurnNum() == 1) {
+                    onSelectedBlockers.accept(game);
                 }
             }
         };
@@ -71,6 +81,33 @@ public class CommanderCombatDamagePreviewTest extends CardTestCommanderDuelBase 
         execute();
 
         assertLife(playerB, 39);
+    }
+
+    @Test
+    public void forecastAppearsWhileTheDefenderChoosesBlockers() {
+        // Blockers are chosen in the declare blockers step's begin part, before any priority: the defender still sees
+        // the forecast, with the blocks chosen so far.
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.BATTLEFIELD, playerA, "Hill Giant");
+        addCard(Zone.BATTLEFIELD, playerB, "Silvercoat Lion");
+        attack(1, playerA, "Grizzly Bears");
+        attack(1, playerA, "Hill Giant");
+        block(1, playerB, "Silvercoat Lion", "Grizzly Bears");
+
+        onSelectedBlockers = game -> {
+            for (UUID viewer : new UUID[]{playerA.getId(), playerB.getId()}) {
+                CombatDamagePreview preview = new GameView(game.getState(), game, viewer, null).getCombatPreview();
+                assertNotNull(preview);
+                assertFalse(preview.isIfUnblocked());
+                CombatDamagePreview.PlayerResult defender = preview.getPlayers().get(playerB.getId());
+                assertEquals(3, defender.getCombatDamageDealt());
+                assertEquals(37, defender.getProjectedLife());
+            }
+        };
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        execute();
+
+        assertLife(playerB, 37);
     }
 
     @Test
