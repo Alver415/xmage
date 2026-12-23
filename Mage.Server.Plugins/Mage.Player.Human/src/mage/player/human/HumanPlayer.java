@@ -798,7 +798,7 @@ public class HumanPlayer extends PlayerImpl {
 
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {
-                    game.fireSelectTargetEvent(getId(), new MessageToClient(target.getMessage(game), getRelatedObjectName(source, game)), possibleTargets, required, getOptions(target, options));
+                    game.fireSelectTargetEvent(getId(), new MessageToClient(target.getMessage(game), getRelatedObjectName(source, game)), possibleTargets, required, getOptions(target, options, source, game));
                 }
                 waitForResponse(game);
                 responseId = getFixedResponseUUID(game);
@@ -908,24 +908,32 @@ public class HumanPlayer extends PlayerImpl {
     }
 
     private Map<String, Serializable> getTargetingOptions(Target target, Map<String, Serializable> options, Ability source, Game game) {
-        Map<String, Serializable> result = getOptions(target, options);
+        Map<String, Serializable> result = getOptions(target, options, source, game);
         if (source != null && !target.isNotTarget()) {
             result.put(Constants.Option.TARGETING, true);
-            // When changing targets, this ability can belong to a different stack object than the resolving effect.
-            UUID abilityId = source.getId();
-            game.getStack().stream()
-                    .filter(item -> item.getStackAbility().getId().equals(abilityId)
-                            || (item instanceof Spell && ((Spell) item).getSpellAbilities().stream()
-                                    .anyMatch(ability -> ability.getId().equals(abilityId))))
-                    .findFirst()
-                    .ifPresent(item -> result.put(Constants.Option.TARGETING_SOURCE_ID, item.getId().toString()));
         }
         return result;
     }
 
     private Map<String, Serializable> getOptions(Target target, Map<String, Serializable> options) {
+        return getOptions(target, options, null, null);
+    }
+
+    private Map<String, Serializable> getOptions(Target target, Map<String, Serializable> options, Ability source, Game game) {
         if (options == null) {
             options = new HashMap<>();
+        }
+        if (source != null) {
+            // The stack object whose ability asks. When changing targets, this ability can belong to a different stack
+            // object than the resolving effect.
+            UUID abilityId = source.getId();
+            Map<String, Serializable> result = options;
+            game.getStack().stream()
+                    .filter(item -> item.getStackAbility().getId().equals(abilityId)
+                            || (item instanceof Spell && ((Spell) item).getSpellAbilities().stream()
+                                    .anyMatch(ability -> ability.getId().equals(abilityId))))
+                    .findFirst()
+                    .ifPresent(item -> result.put(Constants.Option.SOURCE_STACK_ID, item.getId().toString()));
         }
         if (target.getTargets().size() >= target.getMinNumberOfTargets()
                 && !options.containsKey("UI.right.btn.text")) {
@@ -982,7 +990,7 @@ public class HumanPlayer extends PlayerImpl {
 
             // manual choice
             if (responseId == null) {
-                Map<String, Serializable> options = getOptions(target, null);
+                Map<String, Serializable> options = getOptions(target, null, source, game);
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
                 if (!possibleTargets.isEmpty()) {
                     options.put("possibleTargets", (Serializable) possibleTargets);

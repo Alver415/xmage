@@ -1,8 +1,12 @@
 
 package org.mage.test.cards.abilities.keywords;
 
+import mage.constants.ExileLink;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.game.ExileZone;
+import mage.game.permanent.Permanent;
+import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
@@ -44,6 +48,17 @@ public class CipherTest extends CardTestPlayerBase {
         checkPermanentCount("playerA must have Roil Elemental", 2, PhaseStep.PRECOMBAT_MAIN, playerA, "Roil Elemental", 1);
         checkPermanentCount("playerB must have Roil Elemental", 2, PhaseStep.PRECOMBAT_MAIN, playerB, "Roil Elemental", 1);
         checkExileCount("Stolen Identity must be in exile zone", 2, PhaseStep.PRECOMBAT_MAIN, playerA, "Stolen Identity", 1);
+        runCode("the encoded card's zone names its creature", 2, PhaseStep.PRECOMBAT_MAIN, playerA, (info, player, game) -> {
+            ExileZone encoded = game.getExile().getExileZones().stream()
+                    .filter(zone -> zone.getCards(game).stream().anyMatch(card -> card.getName().equals("Stolen Identity")))
+                    .findFirst().orElse(null);
+            Assert.assertNotNull(encoded);
+            Assert.assertEquals(ExileLink.ENCODED, encoded.getLink());
+            Permanent creature = game.getPermanent(encoded.getSourceId());
+            Assert.assertNotNull(creature);
+            Assert.assertEquals("Roil Elemental", creature.getName());
+            Assert.assertEquals(playerA.getId(), creature.getControllerId());
+        });
 
         // Roil Elemental must activated on new land
         playLand(3, PhaseStep.PRECOMBAT_MAIN, playerA, "Mountain");

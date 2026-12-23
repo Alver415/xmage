@@ -9,13 +9,16 @@ import mage.abilities.effects.OneShotEffect;
 import mage.abilities.effects.common.continuous.GainAbilityTargetEffect;
 import mage.cards.Card;
 import mage.constants.Duration;
+import mage.constants.ExileLink;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.ExileZone;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
 
 import java.util.UUID;
 
@@ -80,7 +83,14 @@ public class CipherEffect extends OneShotEffect {
                     if (!game.isSimulation()) {
                         game.informPlayers(sourceCard.getLogName() + ": Spell ciphered to " + targetCreature.getLogName());
                     }
-                    return controller.moveCards(sourceCard, Zone.EXILED, source, game);
+                    UUID exileId = CardUtil.getExileZoneId(game, targetCreature.getId(), targetCreature.getZoneChangeCounter(game));
+                    boolean moved = controller.moveCardsToExile(sourceCard, source, game, true, exileId,
+                            "Encoded on " + targetCreature.getIdName());
+                    ExileZone encoded = game.getExile().getExileZone(exileId);
+                    if (encoded != null) {
+                        encoded.linkTo(targetCreature.getId(), ExileLink.ENCODED);
+                    }
+                    return moved;
                 } else {
                     return false;
                 }

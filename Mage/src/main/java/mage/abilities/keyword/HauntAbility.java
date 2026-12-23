@@ -7,15 +7,20 @@ import mage.abilities.common.ZoneChangeTriggeredAbility;
 import mage.abilities.effects.Effect;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
+import mage.constants.ExileLink;
 import mage.constants.Outcome;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.ExileZone;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.common.TargetCreaturePermanent;
 import mage.target.targetpointer.FixedTarget;
+import mage.util.CardUtil;
+
+import java.util.UUID;
 
 /**
  * 702.53. Haunt
@@ -186,8 +191,13 @@ class HauntEffect extends OneShotEffect {
         if (hauntedCreature == null) {
             return false;
         }
-        if (!player.moveCards(card, Zone.EXILED, source, game)) {
+        UUID exileId = CardUtil.getExileZoneId(game, hauntedCreature.getId(), hauntedCreature.getZoneChangeCounter(game));
+        if (!player.moveCardsToExile(card, source, game, true, exileId, "Haunting " + hauntedCreature.getIdName())) {
             return true;
+        }
+        ExileZone haunting = game.getExile().getExileZone(exileId);
+        if (haunting != null) {
+            haunting.linkTo(hauntedCreature.getId(), ExileLink.HAUNTING);
         }
         // remember the haunted creature
         String key = new StringBuilder("Haunting_")

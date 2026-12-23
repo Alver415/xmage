@@ -1,6 +1,7 @@
 package mage.game;
 
 import mage.cards.CardsImpl;
+import mage.constants.ExileLink;
 
 import java.util.UUID;
 
@@ -13,7 +14,7 @@ public class ExileZone extends CardsImpl {
     private final String name;
     private boolean cleanupOnEndTurn = false; // moved cards from that zone to default on end of turn (to cleanup exile windows)
     private UUID sourceId; // the object whose ability first exiled a card here (null if unknown), so clients can link them
-    private boolean prepared = false; // holds a prepared spell's castable copy (see GameState.addCardPartCopyToExileZone)
+    private ExileLink link = ExileLink.EXILED; // how the cards relate to the source
 
     public ExileZone(UUID id, String name) {
         super();
@@ -27,7 +28,7 @@ public class ExileZone extends CardsImpl {
         this.name = zone.name;
         this.cleanupOnEndTurn = zone.cleanupOnEndTurn;
         this.sourceId = zone.sourceId;
-        this.prepared = zone.prepared;
+        this.link = zone.link;
     }
 
     public UUID getId() {
@@ -54,12 +55,16 @@ public class ExileZone extends CardsImpl {
         this.sourceId = sourceId;
     }
 
-    public boolean isPrepared() {
-        return prepared;
+    public ExileLink getLink() {
+        return link;
     }
 
-    public void setPrepared(boolean prepared) {
-        this.prepared = prepared;
+    /**
+     * Ties the zone's cards to {@code sourceId} as {@code link} (a prepared copy, a card encoded on it or haunting it).
+     */
+    public void linkTo(UUID sourceId, ExileLink link) {
+        this.sourceId = sourceId;
+        this.link = link;
     }
 
     @Override

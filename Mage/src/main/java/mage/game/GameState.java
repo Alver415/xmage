@@ -8,6 +8,7 @@ import mage.abilities.effects.ContinuousEffects;
 import mage.abilities.effects.Effect;
 import mage.cards.*;
 import mage.constants.PhaseStep;
+import mage.constants.ExileLink;
 import mage.constants.TurnPhase;
 import mage.constants.Zone;
 import mage.designations.Designation;
@@ -1644,8 +1645,7 @@ public class GameState implements Serializable, Copyable<GameState> {
         addCardToExile(copiedCard, "Prepared by " + owningCard.getIdName());
         ExileZone prepared = getExile().getExileZone(copiedCard.getId());
         if (prepared != null) {
-            prepared.setSourceId(owningCard.getMainCard().getId());
-            prepared.setPrepared(true);
+            prepared.linkTo(owningCard.getMainCard().getId(), ExileLink.PREPARED);
         }
         this.setValue(COPIED_CARD_KEY + copiedCard.getId(), copiedCard.copy());
         return copiedCard;

@@ -2,8 +2,11 @@
 package org.mage.test.cards.abilities.keywords;
 
 import mage.cards.Card;
+import mage.constants.ExileLink;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
+import mage.game.ExileZone;
+import mage.game.permanent.Permanent;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mage.test.serverside.base.CardTestPlayerBase;
@@ -66,7 +69,14 @@ public class HauntTest extends CardTestPlayerBase {
             }
         }
         Assert.assertTrue("Couldn't find Haunted by rule text displayed for the card", found);
-        
+
+        Permanent roughrider = getPermanent("Goblin Roughrider", playerA);
+        ExileZone haunting = currentGame.getExile().getExileZones().stream()
+                .filter(zone -> zone.getCards(currentGame).stream().anyMatch(card -> card.getName().equals("Blind Hunter")))
+                .findFirst().orElse(null);
+        Assert.assertNotNull("Blind Hunter is exiled in a zone of its own", haunting);
+        Assert.assertEquals("the zone names the haunted creature", roughrider.getId(), haunting.getSourceId());
+        Assert.assertEquals(ExileLink.HAUNTING, haunting.getLink());
     }
 
     // test that Haunted by rule is removed from cards (it is only added to permanent)

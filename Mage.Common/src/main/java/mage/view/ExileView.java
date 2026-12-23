@@ -4,6 +4,7 @@ package mage.view;
 
 import java.util.UUID;
 import mage.cards.Card;
+import mage.constants.ExileLink;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.util.CardUtil;
@@ -18,13 +19,13 @@ public class ExileView extends CardsView {
     private final String name;
     private final UUID id;
     private final UUID sourceId;
-    private final boolean prepared;
+    private final ExileLink link;
 
     public ExileView(ExileZone exileZone, Game game, UUID createdForPlayerId) {
         this.name = exileZone.getName();
         this.id = exileZone.getId();
         this.sourceId = exileZone.getSourceId();
-        this.prepared = exileZone.isPrepared();
+        this.link = exileZone.getLink();
         for (Card card: exileZone.getCards(game)) {
             this.put(card.getId(), new CardView(card, game, CardUtil.canShowAsControlled(card, createdForPlayerId)));
         }
@@ -35,9 +36,9 @@ public class ExileView extends CardsView {
         return sourceId;
     }
 
-    /** Whether this zone holds a prepared spell's castable copy. */
-    public boolean isPrepared() {
-        return prepared;
+    /** How these cards relate to the source. */
+    public ExileLink getLink() {
+        return link;
     }
 
     public String getName() {
