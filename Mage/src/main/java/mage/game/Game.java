@@ -349,6 +349,14 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
      */
     Game createSimulationForAI();
 
+    /**
+     * The forecast of the combat under way, for clients to show (see {@link CombatDamagePreview}); null when there is
+     * none to give. Read on the game thread.
+     */
+    default CombatDamagePreview getCombatDamagePreview() {
+        return null;
+    }
+
     /** Whether combat assignment should use the engine's default for a forecast. */
     default boolean isCombatDamagePreview() {
         return false;

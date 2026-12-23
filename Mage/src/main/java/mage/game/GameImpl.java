@@ -116,6 +116,9 @@ public abstract class GameImpl implements Game {
 
     protected boolean simulation = false; // for inner simulations (game without user messages)
     private transient CombatDamagePreview.Simulation combatDamagePreview;
+    // the last combat forecast given and the game moment it is for (see getCombatDamagePreview)
+    private transient Object forecastMoment;
+    private transient CombatDamagePreview forecast;
     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
     protected boolean readOnlyMode = false; // for LKI and other snapshots, make sure no game state change
@@ -361,6 +364,28 @@ public abstract class GameImpl implements Game {
             copy.combatDamagePreview = preview;
             return copy;
         }
+    }
+
+    /**
+     * Computed once per game moment ({@link CombatDamagePreview#moment}): a client is sent a view per player and
+     * watcher, and each one reads it.
+     */
+    @Override
+    public CombatDamagePreview getCombatDamagePreview() {
+        if (simulation || isPaused() || executingRollback() || !ThreadUtils.isRunGameThread()) {
+            return null;
+        }
+        Object moment = CombatDamagePreview.moment(this);
+        if (!moment.equals(forecastMoment)) {
+            try {
+                forecast = CombatDamagePreview.calculate(this);
+            } catch (RuntimeException e) {
+                logger.warn("Unable to build combat preview for game " + getId(), e);
+                forecast = null;
+            }
+            forecastMoment = moment;
+        }
+        return forecast;
     }
 
     @Override

@@ -63,11 +63,13 @@ import mage.players.Player;
 import mage.util.ObjectIds;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -189,6 +191,23 @@ public final class CombatDamagePreview implements Serializable {
             }
         }
         return new CombatDamagePreview(simulation.defaultAssignment, game.getStep().getType() == PhaseStep.DECLARE_ATTACKERS, players);
+    }
+
+    /**
+     * What a forecast depends on, as a value: two equal moments have the same forecast. Effects applied, the step, the
+     * stack, and the combat itself (declaring attackers applies no effects).
+     */
+    static Object moment(Game game) {
+        GameState state = game.getState();
+        Step step = game.getStep();
+        List<Object> moment = new ArrayList<>(Arrays.asList(state.getApplyEffectsCounter(), state.getStepNum(),
+                step == null ? null : step.getStepPart(), game.getStack().size()));
+        for (CombatGroup group : game.getCombat().getGroups()) {
+            moment.add(group.getDefenderId());
+            moment.add(new ArrayList<>(group.getAttackers()));
+            moment.add(new ArrayList<>(group.getBlockers()));
+        }
+        return moment;
     }
 
     private static boolean canPreview(Game game) {

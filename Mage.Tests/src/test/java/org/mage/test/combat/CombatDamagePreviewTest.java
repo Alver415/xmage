@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mage.test.player.TestPlayer.CHOICE_SKIP;
 
@@ -58,6 +60,28 @@ public class CombatDamagePreviewTest extends CardTestPlayerBase {
         assertNotNull(defender.get());
         assertLife(playerB, defender.get().getProjectedLife());
         assertGraveyardCount(playerB, "Grizzly Bears", 1);
+    }
+
+    @Test
+    public void everyViewOfOneMomentSharesTheGamesForecast() {
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.BATTLEFIELD, playerA, "Duskdale Wurm");
+        attack(1, playerA, "Grizzly Bears");
+
+        runCode("one forecast per moment", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview forAttacker = new GameView(game.getState(), game, playerA.getId(), null).getCombatPreview();
+            CombatDamagePreview forDefender = new GameView(game.getState(), game, playerB.getId(), null).getCombatPreview();
+            assertNotNull(forAttacker);
+            assertSame("computed once, then shared", forAttacker, forDefender);
+            assertEquals(18, forAttacker.getPlayers().get(playerB.getId()).getProjectedLife());
+
+            // The combat changes without any effect applied: the next view gets a new forecast.
+            game.getCombat().removeAttacker(game.getBattlefield().getAllActivePermanents().stream()
+                    .filter(permanent -> permanent.getName().equals("Grizzly Bears")).findFirst().get().getId(), game);
+            assertNotSame(forAttacker, game.getCombatDamagePreview());
+        });
+        setStopAt(1, PhaseStep.END_COMBAT);
+        execute();
     }
 
     @Test
