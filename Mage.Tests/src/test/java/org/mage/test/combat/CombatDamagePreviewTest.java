@@ -63,6 +63,114 @@ public class CombatDamagePreviewTest extends CardTestPlayerBase {
     }
 
     @Test
+    public void triggeredAbilitiesThatDoNotTriggerKeepTheForecast() {
+        // Dour Port-Mage's leave-without-dying trigger and Heronblade Elite's enters trigger cannot trigger in this combat.
+        addCard(Zone.BATTLEFIELD, playerA, "Heronblade Elite");
+        addCard(Zone.BATTLEFIELD, playerA, "Dour Port-Mage");
+        attack(1, playerA, "Heronblade Elite");
+
+        runCode("forecast while declaring", 1, PhaseStep.DECLARE_ATTACKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(19, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        runCode("forecast after blockers", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(19, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertLife(playerB, 19);
+    }
+
+    @Test
+    public void anAnthemOnTheBattlefieldCountsAndOneInHandDoesNot() {
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.BATTLEFIELD, playerA, "Glorious Anthem");
+        addCard(Zone.HAND, playerA, "Glorious Anthem");
+        attack(1, playerA, "Grizzly Bears");
+
+        runCode("forecast after blockers", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(17, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertLife(playerB, 17);
+    }
+
+    @Test
+    public void aCombatDamageTriggerIsIgnored() {
+        // Shadowmage Infiltrator's draw triggers on the copy's combat damage too: the forecast leaves it out.
+        addCard(Zone.BATTLEFIELD, playerA, "Shadowmage Infiltrator");
+        attack(1, playerA, "Shadowmage Infiltrator");
+        setChoice(playerA, true); // the real game's "you may draw"
+
+        runCode("forecast after blockers", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(19, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertLife(playerB, 19);
+    }
+
+    @Test
+    public void changelingCardsOutsideTheBattlefieldKeepTheForecast() {
+        // Changeling works in every zone, even the library: it describes only its own card.
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.LIBRARY, playerA, "Omni-Changeling");
+        addCard(Zone.GRAVEYARD, playerA, "Omni-Changeling");
+        addCard(Zone.HAND, playerB, "Omni-Changeling");
+        attack(1, playerA, "Grizzly Bears");
+
+        runCode("forecast after blockers", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(18, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertLife(playerB, 18);
+    }
+
+    @Test
+    public void hideawayAndEntersTappedKeepTheForecast() {
+        // Watcher for Tomorrow enters tapped and hides a card (its owner may look at it): neither changes this combat.
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
+        addCard(Zone.BATTLEFIELD, playerA, "Island", 2);
+        addCard(Zone.HAND, playerA, "Watcher for Tomorrow");
+        addCard(Zone.LIBRARY, playerA, "Forest", 4);
+        skipInitShuffling();
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Watcher for Tomorrow");
+        setChoice(playerA, "Forest"); // the card hideaway exiles face down
+        attack(1, playerA, "Grizzly Bears");
+
+        runCode("forecast after blockers", 1, PhaseStep.DECLARE_BLOCKERS, playerA, (info, player, game) -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(18, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        });
+        setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertExileCount(playerA, 1);
+        assertLife(playerB, 18);
+    }
+
+    @Test
     public void everyViewOfOneMomentSharesTheGamesForecast() {
         addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears");
         addCard(Zone.BATTLEFIELD, playerA, "Duskdale Wurm");

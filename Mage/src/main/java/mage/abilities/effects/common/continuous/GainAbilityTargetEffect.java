@@ -5,7 +5,6 @@ import mage.abilities.Ability;
 import mage.abilities.Mode;
 import mage.abilities.common.LinkedEffectIdStaticAbility;
 import mage.abilities.effects.ContinuousEffectImpl;
-import mage.abilities.keyword.TrampleAbility;
 import mage.cards.Card;
 import mage.constants.*;
 import mage.game.Game;
@@ -89,10 +88,6 @@ public class GainAbilityTargetEffect extends ContinuousEffectImpl {
     @Override
     public GainAbilityTargetEffect copy() {
         return new GainAbilityTargetEffect(this);
-    }
-
-    public boolean grantsTrampleToFixedPermanents() {
-        return !useOnCard && getAffectedObjectsSet() && ability.getClass() == TrampleAbility.class;
     }
 
     @Override

@@ -41,10 +41,6 @@ public class PreventAllDamageByAllPermanentsEffect extends PreventionEffectImpl 
         return new PreventAllDamageByAllPermanentsEffect(this);
     }
 
-    public boolean isUnfiltered() {
-        return filter == null;
-    }
-
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         if (super.applies(event, source, game) && event instanceof DamageEvent && event.getAmount() > 0) {

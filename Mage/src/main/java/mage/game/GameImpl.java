@@ -2595,8 +2595,8 @@ public abstract class GameImpl implements Game {
     @Override
     public void addTriggeredAbility(TriggeredAbility ability, GameEvent triggeringEvent) {
         if (isCombatDamagePreview()) {
-            // Trigger detection can run on the copy. A trigger that actually fires needs a continuation policy.
-            throw new CombatDamagePreview.UnsupportedChoice();
+            // The forecast ignores triggered abilities: it is made again once they resolve in the game.
+            return;
         }
         if (ability.getControllerId() == null) {
             String sourceName = "no sourceId";

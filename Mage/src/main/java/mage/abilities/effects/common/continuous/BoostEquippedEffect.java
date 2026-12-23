@@ -56,10 +56,6 @@ public class BoostEquippedEffect extends ContinuousEffectImpl {
         return new BoostEquippedEffect(this);
     }
 
-    public boolean hasFixedBoost() {
-        return power instanceof StaticValue && toughness instanceof StaticValue;
-    }
-
     @Override
     public void init(Ability source, Game game) {
         if (fixedTarget) {

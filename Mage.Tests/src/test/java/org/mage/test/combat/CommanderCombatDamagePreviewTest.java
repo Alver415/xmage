@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mage.test.player.TestPlayer.CHOICE_SKIP;
 
@@ -58,11 +57,16 @@ public class CommanderCombatDamagePreviewTest extends CardTestCommanderDuelBase 
     }
 
     @Test
-    public void provisionalForecastStopsWhenAnAttackTriggerActuallyFires() {
+    public void provisionalForecastIgnoresAnAttackTrigger() {
+        // Guide of Souls' attack trigger fires on the copy too: the forecast ignores it (it is made again once it resolves).
         addCard(Zone.BATTLEFIELD, playerA, "Guide of Souls");
         attack(1, playerA, "Guide of Souls");
 
-        onSelectedAttackers = game -> assertNull(CombatDamagePreview.calculate(game));
+        onSelectedAttackers = game -> {
+            CombatDamagePreview preview = CombatDamagePreview.calculate(game);
+            assertNotNull(preview);
+            assertEquals(39, preview.getPlayers().get(playerB.getId()).getProjectedLife());
+        };
         setStopAt(1, PhaseStep.POSTCOMBAT_MAIN);
         execute();
 
