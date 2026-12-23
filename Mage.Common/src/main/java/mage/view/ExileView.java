@@ -17,13 +17,27 @@ public class ExileView extends CardsView {
 
     private final String name;
     private final UUID id;
+    private final UUID sourceId;
+    private final boolean prepared;
 
     public ExileView(ExileZone exileZone, Game game, UUID createdForPlayerId) {
         this.name = exileZone.getName();
         this.id = exileZone.getId();
+        this.sourceId = exileZone.getSourceId();
+        this.prepared = exileZone.isPrepared();
         for (Card card: exileZone.getCards(game)) {
             this.put(card.getId(), new CardView(card, game, CardUtil.canShowAsControlled(card, createdForPlayerId)));
         }
+    }
+
+    /** The object whose ability exiled these cards, if known. */
+    public UUID getSourceId() {
+        return sourceId;
+    }
+
+    /** Whether this zone holds a prepared spell's castable copy. */
+    public boolean isPrepared() {
+        return prepared;
     }
 
     public String getName() {

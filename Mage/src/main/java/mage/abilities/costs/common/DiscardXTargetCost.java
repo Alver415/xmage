@@ -1,5 +1,6 @@
 package mage.abilities.costs.common;
 
+import mage.constants.TargetPurpose;
 import mage.abilities.Ability;
 import mage.abilities.costs.Cost;
 import mage.abilities.costs.VariableCostImpl;
@@ -65,6 +66,7 @@ public class DiscardXTargetCost extends VariableCostImpl {
     @Override
     public Cost getFixedCostsFromAnnouncedValue(int xValue) {
         TargetCardInHand target = new TargetCardInHand(xValue, filter);
+        target.withPurpose(TargetPurpose.DISCARD);
         return new DiscardTargetCost(target, this.isRandom);
     }
 }

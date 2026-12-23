@@ -68,6 +68,8 @@ public final class Constants {
         // whether a choice of targets is a targeting choice (rule 115), and the stack object whose targets they are
         public static final String TARGETING = "targeting";
         public static final String TARGETING_SOURCE_ID = "targetingSourceId";
+        // what a choice of targets or cards is for (a TargetPurpose name); absent for a general one
+        public static final String TARGET_PURPOSE = "targetPurpose";
         // set on the mulligan question, so a client can tell it from other yes/no questions
         public static final String MULLIGAN = "mulligan";
     }

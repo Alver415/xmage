@@ -1,5 +1,6 @@
 package mage.target.common;
 
+import mage.constants.TargetPurpose;
 import mage.constants.TargetController;
 import mage.filter.FilterPermanent;
 import mage.filter.predicate.permanent.CanBeSacrificedPredicate;
@@ -21,6 +22,7 @@ public class TargetSacrifice extends TargetPermanent {
     public TargetSacrifice(int minNumTargets, int maxNumTargets, FilterPermanent filter) {
         super(minNumTargets, maxNumTargets, makeFilter(filter), true);
         this.withChooseHint("to sacrifice");
+        this.purpose = TargetPurpose.SACRIFICE;
     }
 
     protected TargetSacrifice(final TargetSacrifice target) {

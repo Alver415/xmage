@@ -6,6 +6,7 @@ import mage.cards.Card;
 import mage.cards.Cards;
 import mage.constants.AbilityType;
 import mage.constants.Outcome;
+import mage.constants.TargetPurpose;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.events.GameEvent;
@@ -53,6 +54,7 @@ public abstract class TargetImpl implements Target {
 
     protected int targetTag; // can be set if other target check is needed (AnotherTargetPredicate)
     protected String chooseHint = null; // UI choose hints after target name
+    protected TargetPurpose purpose = TargetPurpose.GENERAL;
     protected boolean shouldReportEvents = true; // generates TARGET and TARGETED events (can be disabled in non targeting mode, e.g. on target change)
 
     @Override
@@ -83,6 +85,7 @@ public abstract class TargetImpl implements Target {
         this.abilityController = target.abilityController;
         this.targetTag = target.targetTag;
         this.chooseHint = target.chooseHint;
+        this.purpose = target.purpose;
         this.shouldReportEvents = target.shouldReportEvents;
     }
 
@@ -832,6 +835,17 @@ public abstract class TargetImpl implements Target {
         targets.put(targetId, amount);
         rememberZoneChangeCounter(targetId, game);
         chosen = isChosen(game);
+    }
+
+    @Override
+    public TargetPurpose getPurpose() {
+        return purpose;
+    }
+
+    @Override
+    public Target withPurpose(TargetPurpose purpose) {
+        this.purpose = purpose;
+        return this;
     }
 
     @Override

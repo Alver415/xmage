@@ -4,6 +4,7 @@ import mage.MageObject;
 import mage.abilities.Ability;
 import mage.cards.Cards;
 import mage.constants.Outcome;
+import mage.constants.TargetPurpose;
 import mage.constants.Zone;
 import mage.filter.Filter;
 import mage.game.Game;
@@ -322,6 +323,11 @@ public interface Target extends Copyable<Target>, Serializable {
      * Useful for abilities that have multiple targets and different effects.
      */
     Target withChooseHint(String chooseHint);
+
+    /** What the choice is for (a discard, a sacrifice...); {@link TargetPurpose#GENERAL} by default. */
+    TargetPurpose getPurpose();
+
+    Target withPurpose(TargetPurpose purpose);
 
     String getChooseHint();
 

@@ -377,7 +377,11 @@ public final class ZonesHandler {
                     for (Card card : cardsToMove.getCards(game)) {
                         if (info instanceof ZoneChangeInfo.Exile && ((ZoneChangeInfo.Exile) info).id != null) {
                             ZoneChangeInfo.Exile exileInfo = (ZoneChangeInfo.Exile) info;
-                            game.getExile().createZone(exileInfo.id, exileInfo.name).add(card);
+                            ExileZone zone = game.getExile().createZone(exileInfo.id, exileInfo.name);
+                            if (zone.getSourceId() == null && source != null) {
+                                zone.setSourceId(source.getSourceId());
+                            }
+                            zone.add(card);
                         } else {
                             game.getExile().getPermanentExile().add(card);
                         }

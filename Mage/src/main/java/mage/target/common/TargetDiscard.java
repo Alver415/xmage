@@ -1,6 +1,7 @@
 package mage.target.common;
 
 import mage.constants.Zone;
+import mage.constants.TargetPurpose;
 import mage.filter.FilterCard;
 import mage.filter.StaticFilters;
 import mage.filter.predicate.card.OwnerIdPredicate;
@@ -29,6 +30,7 @@ public class TargetDiscard extends TargetCard {
         super(minNumTargets, maxNumTargets, Zone.HAND, filter.copy());
         this.filter.add(new OwnerIdPredicate(playerId));
         this.targetName = this.filter.getMessage() + " to discard";
+        this.purpose = TargetPurpose.DISCARD;
     }
 
     protected TargetDiscard(final TargetDiscard target) {

@@ -1624,6 +1624,7 @@ public abstract class GameImpl implements Game {
         if (startingPlayerId == null) {
             TargetPlayer targetPlayer = new TargetPlayer();
             targetPlayer.withTargetName("starting player");
+            targetPlayer.withPurpose(TargetPurpose.STARTING_PLAYER);
             if (choosingPlayerId != null) {
                 choosingPlayer = this.getPlayer(choosingPlayerId);
                 if (choosingPlayer != null && !choosingPlayer.canRespond()) {

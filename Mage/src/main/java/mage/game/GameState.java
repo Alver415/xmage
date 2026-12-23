@@ -1642,6 +1642,11 @@ public class GameState implements Serializable, Copyable<GameState> {
         prepareCardForCopy(partToCopy, copiedCard, newController);
         copiedCards.put(copiedCard.getId(), copiedCard);
         addCardToExile(copiedCard, "Prepared by " + owningCard.getIdName());
+        ExileZone prepared = getExile().getExileZone(copiedCard.getId());
+        if (prepared != null) {
+            prepared.setSourceId(owningCard.getMainCard().getId());
+            prepared.setPrepared(true);
+        }
         this.setValue(COPIED_CARD_KEY + copiedCard.getId(), copiedCard.copy());
         return copiedCard;
     }

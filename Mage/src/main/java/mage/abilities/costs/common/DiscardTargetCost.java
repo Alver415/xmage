@@ -1,5 +1,6 @@
 package mage.abilities.costs.common;
 
+import mage.constants.TargetPurpose;
 import mage.abilities.Ability;
 import mage.abilities.costs.Cost;
 import mage.abilities.costs.CostImpl;
@@ -28,6 +29,7 @@ public class DiscardTargetCost extends CostImpl {
     }
 
     public DiscardTargetCost(TargetCardInHand target, boolean randomDiscard) {
+        target.withPurpose(TargetPurpose.DISCARD);
         this.addTarget(target);
         this.randomDiscard = randomDiscard;
         this.text = "discard " + target.getDescription();

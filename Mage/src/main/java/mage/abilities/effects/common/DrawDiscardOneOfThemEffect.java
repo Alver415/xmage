@@ -1,6 +1,7 @@
 
 package mage.abilities.effects.common;
 
+import mage.constants.TargetPurpose;
 import mage.abilities.Ability;
 import mage.abilities.effects.OneShotEffect;
 import mage.cards.Card;
@@ -51,6 +52,7 @@ public class DrawDiscardOneOfThemEffect extends OneShotEffect {
             if (!drawnCards.isEmpty()) {
                 TargetCard cardToDiscard = new TargetCard(Zone.HAND, new FilterCard("card to discard"));
                 cardToDiscard.withNotTarget(true);
+                cardToDiscard.withPurpose(TargetPurpose.DISCARD);
                 if (controller.choose(Outcome.Discard, drawnCards, cardToDiscard, source, game)) {
                     Card card = controller.getHand().get(cardToDiscard.getFirstTarget(), game);
                     if (card != null) {

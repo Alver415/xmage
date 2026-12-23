@@ -935,6 +935,9 @@ public class HumanPlayer extends PlayerImpl {
         options.put("targetZone", target.getZone());
         options.put(Constants.Option.MIN_TARGETS, target.getMinNumberOfTargets());
         options.put(Constants.Option.MAX_TARGETS, target.getMaxNumberOfTargets());
+        if (target.getPurpose() != TargetPurpose.GENERAL) {
+            options.put(Constants.Option.TARGET_PURPOSE, target.getPurpose().name());
+        }
         return options;
     }
 
@@ -2272,8 +2275,10 @@ public class HumanPlayer extends PlayerImpl {
                 responseId = possibleAttackersToBlock.stream().iterator().next();
             } else {
                 prepareForResponse(game);
+                Map<String, Serializable> blockOptions = getOptions(target, null);
+                blockOptions.put(Constants.Option.TARGET_PURPOSE, TargetPurpose.BLOCK.name());
                 game.fireSelectTargetEvent(playerId, new MessageToClient("Select attacker to block", getRelatedObjectName(blockerId, game)),
-                        possibleAttackersToBlock, false, getOptions(target, null));
+                        possibleAttackersToBlock, false, blockOptions);
                 waitForResponse(game);
             }
         }
