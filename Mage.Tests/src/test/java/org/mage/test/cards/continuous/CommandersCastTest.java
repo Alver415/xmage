@@ -71,6 +71,45 @@ public class CommandersCastTest extends CardTestCommander4PlayersWithAIHelps {
     }
 
     @Test
+    public void test_CommanderTaxInView() {
+        // Player order: A -> D -> C -> B
+
+        addCard(Zone.COMMAND, playerA, "Balduvian Bears", 1); // {1}{G}, 2/2, commander
+        addCard(Zone.COMMAND, playerA, "Liesa, Shroud of Dusk", 1); // {2}{W}{W}{B}, commander, tax in life
+        addCard(Zone.BATTLEFIELD, playerA, "Forest", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Plains", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 3);
+
+        runCode("no tax before a cast", 1, PhaseStep.UPKEEP, playerA, (info, player, game) -> {
+            Assert.assertTrue(info, commanderTax(player, game).isEmpty());
+        });
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Balduvian Bears");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Liesa, Shroud of Dusk");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        runCode("the next cast's tax", 1, PhaseStep.POSTCOMBAT_MAIN, playerA, (info, player, game) -> {
+            java.util.Map<String, String> tax = commanderTax(player, game);
+            Assert.assertEquals(info, "{2}", tax.get("Balduvian Bears"));
+            Assert.assertEquals(info, "pay 2 life", tax.get("Liesa, Shroud of Dusk"));
+        });
+
+        setStopAt(1, PhaseStep.END_TURN);
+        setStrictChooseMode(true);
+        execute();
+
+        assertPermanentCount(playerA, "Balduvian Bears", 1);
+        assertPermanentCount(playerA, "Liesa, Shroud of Dusk", 1);
+    }
+
+    /** The player's view of their commanders' tax, by commander name. */
+    private static java.util.Map<String, String> commanderTax(mage.players.Player player, mage.game.Game game) {
+        mage.view.PlayerView view = new mage.view.PlayerView(player, game.getState(), game, player.getId(), null);
+        java.util.Map<String, String> byName = new java.util.HashMap<>();
+        view.getCommanderTax().forEach((id, tax) -> byName.put(game.getCard(id).getName(), tax));
+        return byName;
+    }
+
+    @Test
     public void test_PlayAsLandOneTime() {
         // Player order: A -> D -> C -> B
 

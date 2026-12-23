@@ -1,5 +1,6 @@
 package mage.view;
 
+import mage.abilities.costs.Cost;
 import mage.cards.Card;
 import mage.constants.CommanderCardType;
 import mage.counters.Counter;
@@ -63,7 +64,9 @@ public class PlayerView implements Serializable {
     private final boolean monarch;
     private final boolean initiative;
     private final List<String> designationNames = new ArrayList<>();
+    private final Map<UUID, String> commanderNames = new LinkedHashMap<>(); // commander card id -> name, in the game's order
     private final Map<UUID, Integer> commanderPlays = new LinkedHashMap<>(); // commander card id -> casts from the command zone
+    private final Map<UUID, String> commanderTax = new LinkedHashMap<>(); // commander card id -> the cost its next cast adds
     private final Map<UUID, Map<UUID, Integer>> commanderDamage = new LinkedHashMap<>(); // commander card id -> player id -> combat damage
 
     public PlayerView(Player player, GameState state, Game game, UUID createdForPlayerId, UUID watcherUserId) {
@@ -160,8 +163,16 @@ public class PlayerView implements Serializable {
         this.turns = player.getTurns();
         CommanderPlaysCountWatcher playsWatcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
         for (UUID commanderId : game.getCommandersIds(player, CommanderCardType.ANY, false)) {
+            Card commander = game.getCard(commanderId);
+            if (commander != null) {
+                commanderNames.put(commanderId, commander.getName());
+            }
             if (playsWatcher != null && playsWatcher.getPlaysCount(commanderId) > 0) {
                 commanderPlays.put(commanderId, playsWatcher.getPlaysCount(commanderId));
+            }
+            Cost tax = commander == null ? null : commander.getCommanderTax(game);
+            if (tax != null) {
+                commanderTax.put(commanderId, tax.getText());
             }
             CommanderInfoWatcher damageWatcher = game.getState().getWatcher(CommanderInfoWatcher.class, commanderId);
             if (damageWatcher != null && !damageWatcher.getDamageToPlayer().isEmpty()) {
@@ -311,8 +322,16 @@ public class PlayerView implements Serializable {
     /**
      * How often each of this player's commanders (by card id) was cast from the command zone.
      */
+    public Map<UUID, String> getCommanderNames() {
+        return commanderNames;
+    }
+
     public Map<UUID, Integer> getCommanderPlays() {
         return commanderPlays;
+    }
+
+    public Map<UUID, String> getCommanderTax() {
+        return commanderTax;
     }
 
     /**

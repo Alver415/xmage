@@ -1,7 +1,7 @@
 package mage.cards.l;
 
 import mage.MageInt;
-import mage.abilities.Ability;
+import mage.abilities.costs.Cost;
 import mage.abilities.common.SimpleStaticAbility;
 import mage.abilities.common.SpellCastAllTriggeredAbility;
 import mage.abilities.costs.common.PayLifeCost;
@@ -63,12 +63,9 @@ public final class LiesaShroudOfDusk extends CardImpl {
     }
 
     @Override
-    public boolean commanderCost(Game game, Ability source, Ability abilityToModify) {
+    public Cost getCommanderTax(Game game) {
         CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
-        int castCount = watcher.getPlaysCount(getMainCard().getId());
-        if (castCount > 0) {
-            abilityToModify.addCost(new PayLifeCost(2 * castCount));
-        }
-        return true;
+        int castCount = watcher == null ? 0 : watcher.getPlaysCount(getMainCard().getId());
+        return castCount > 0 ? new PayLifeCost(2 * castCount) : null;
     }
 }

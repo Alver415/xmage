@@ -6,6 +6,8 @@ import mage.Mana;
 import mage.abilities.Abilities;
 import mage.abilities.Ability;
 import mage.abilities.SpellAbility;
+import mage.abilities.costs.Cost;
+import mage.abilities.costs.mana.ManaCost;
 import mage.constants.CardType;
 import mage.constants.Rarity;
 import mage.constants.SubType;
@@ -284,7 +286,20 @@ public interface Card extends MageObject, Ownerable {
     }
 
     /**
-     * Commander tax calculation. Tax logic can be changed (example: from {2} to life cost, see Liesa, Shroud of Dusk)
+     * Commander tax: the cost added to casting this commander from the command zone, or null before its first cast.
+     * Tax logic can be changed (example: from {2} to life cost, see Liesa, Shroud of Dusk)
+     *
+     * @param game
+     * @return
+     */
+    default Cost getCommanderTax(Game game) {
+        CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
+        int castCount = watcher == null ? 0 : watcher.getPlaysCount(getMainCard().getId());
+        return castCount > 0 ? ManaUtil.createManaCost(2 * castCount, false) : null;
+    }
+
+    /**
+     * Adds the commander tax ({@link #getCommanderTax}) to the ability that casts this commander.
      *
      * @param game
      * @param source
@@ -292,10 +307,11 @@ public interface Card extends MageObject, Ownerable {
      * @return
      */
     default boolean commanderCost(Game game, Ability source, Ability abilityToModify) {
-        CommanderPlaysCountWatcher watcher = game.getState().getWatcher(CommanderPlaysCountWatcher.class);
-        int castCount = watcher.getPlaysCount(getMainCard().getId());
-        if (castCount > 0) {
-            abilityToModify.addManaCostsToPay(ManaUtil.createManaCost(2 * castCount, false));
+        Cost tax = getCommanderTax(game);
+        if (tax instanceof ManaCost) {
+            abilityToModify.addManaCostsToPay((ManaCost) tax);
+        } else if (tax != null) {
+            abilityToModify.addCost(tax);
         }
         return true;
     }
