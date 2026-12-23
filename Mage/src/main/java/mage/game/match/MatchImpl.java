@@ -203,6 +203,12 @@ public abstract class MatchImpl implements Match {
             game.setRandomSeed(saved.getRandomSeed());
             game.getState().initIdGenerator(saved.getIdSeed());
             seatAsSaved();
+        } else if (options.getGameSeed() != null) {
+            // a fixed seed: the seating and the game's seeds follow from it, see MatchOptions.setGameSeed
+            Random seeded = new Random(options.getGameSeed() + getNumGames() - 1);
+            Collections.shuffle(this.players, seeded);
+            game.setRandomSeed(seeded.nextLong());
+            game.getState().initIdGenerator(seeded.nextLong());
         } else {
             shufflePlayers();
         }

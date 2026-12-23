@@ -38,6 +38,7 @@ public class MatchOptions implements Serializable {
     protected boolean timelineEnabled; // whole game history: go back to any decision and forward again, see GameOptions
     protected String savedGame; // the first game loads this saved timeline (TimelineRecordJson), see setSavedGame
     protected List<String> savedGameSeats = new ArrayList<>();
+    protected Long gameSeed; // fixed start for the games' randomness and ids instead of a random one, see setGameSeed
     protected boolean spectatorsAllowed;
     protected boolean planeChase;
     protected int quitRatio;
@@ -228,6 +229,20 @@ public class MatchOptions implements Serializable {
 
     public List<String> getSavedGameSeats() {
         return savedGameSeats == null ? Collections.emptyList() : Collections.unmodifiableList(savedGameSeats);
+    }
+
+    /**
+     * Starts the match's games from this seed instead of a random one: the seating, each game's random draws
+     * (shuffles, coin flips) and its object ids then follow from it, so the same seed and the same decisions play the
+     * same game. The n-th game of the match uses the seed plus n. Null (the default): random. A saved game keeps its
+     * own seeds.
+     */
+    public void setGameSeed(Long gameSeed) {
+        this.gameSeed = gameSeed;
+    }
+
+    public Long getGameSeed() {
+        return gameSeed;
     }
 
     public boolean isSpectatorsAllowed() {
