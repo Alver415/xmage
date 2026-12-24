@@ -38,6 +38,7 @@ public class MatchOptions implements Serializable {
     protected boolean timelineEnabled; // whole game history: go back to any decision and forward again, see GameOptions
     protected String savedGame; // the first game loads this saved timeline (TimelineRecordJson), see setSavedGame
     protected List<String> savedGameSeats = new ArrayList<>();
+    protected List<String> seatOrder = new ArrayList<>(); // fixed turn order instead of a shuffled one, see setSeatOrder
     protected Long gameSeed; // fixed start for the games' randomness and ids instead of a random one, see setGameSeed
     protected boolean spectatorsAllowed;
     protected boolean planeChase;
@@ -232,7 +233,21 @@ public class MatchOptions implements Serializable {
     }
 
     /**
-     * Starts the match's games from this seed instead of a random one: the seating, each game's random draws
+     * Seats the players in this order, by name, instead of a shuffled one: the turn passes from each to the next (the
+     * player to their left). It holds for every game of the match; who starts is still random. A player not named here
+     * takes a place whose name nobody has, in the order they joined. Empty (the default): shuffled. A saved game keeps
+     * its own seats.
+     */
+    public void setSeatOrder(List<String> names) {
+        this.seatOrder = names == null ? new ArrayList<>() : new ArrayList<>(names);
+    }
+
+    public List<String> getSeatOrder() {
+        return seatOrder == null ? Collections.emptyList() : Collections.unmodifiableList(seatOrder);
+    }
+
+    /**
+     * Starts the match's games from this seed instead of a random one: the seating (unless there is a seat order), each game's random draws
      * (shuffles, coin flips) and its object ids then follow from it, so the same seed and the same decisions play the
      * same game. The n-th game of the match uses the seed plus n. Null (the default): random. A saved game keeps its
      * own seeds.

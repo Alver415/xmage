@@ -12,6 +12,7 @@ import mage.constants.PlayerAction;
 import mage.constants.TableState;
 import mage.game.Table;
 import mage.game.match.MatchOptions;
+import mage.game.match.MatchOptionsCheck;
 import mage.game.timeline.TimelinePosition;
 import mage.game.tournament.TournamentOptions;
 import mage.interfaces.Action;
@@ -1360,6 +1361,13 @@ public class MageServerImpl implements MageServer {
                 String message = new StringBuilder("Your rating ").append(userRating).append(" is lower than the table requirement ").append(minimumRating).toString();
                 user.showUserMessage("Create table", message);
                 throw new MageException("User " + user.getName() + " can't create table: incompatible rating");
+            }
+
+            // check if the game type and the deck type go together
+            List<String> problems = MatchOptionsCheck.problems(options);
+            if (!problems.isEmpty()) {
+                user.showUserMessage("Create table", problems.get(0));
+                throw new MageException("User " + user.getName() + " can't create table: " + problems.get(0));
             }
 
             GamesRoom room = managerFactory.gamesRoomManager().getRoom(roomId).orElse(null);

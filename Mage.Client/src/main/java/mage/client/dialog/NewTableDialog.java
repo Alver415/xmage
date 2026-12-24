@@ -14,6 +14,7 @@ import mage.constants.MultiplayerAttackOption;
 import mage.constants.RangeOfInfluence;
 import mage.constants.SkillLevel;
 import mage.game.match.MatchOptions;
+import mage.game.match.MatchOptionsCheck;
 import mage.players.PlayerType;
 import mage.view.GameTypeView;
 import mage.view.TableView;
@@ -615,10 +616,7 @@ public class NewTableDialog extends MageDialog {
         options.setEdhPowerLevel((Integer) this.spnEdhPowerLevel.getValue());
         String serverAddress = SessionHandler.getSession().getServerHost();
         options.setBannedUsers(IgnoreList.getIgnoredUsers(serverAddress));
-        options.setLimited(options.getDeckType().startsWith("Limited"));
-        if (options.getDeckType().startsWith("Variant Magic - Freeform Unlimited Commander")) {
-            options.setLimited(true); // limited-style sideboarding with unlimited basics enabled for Freeform Unlimited Commander
-        }
+        options.setLimited(MatchOptionsCheck.isLimited(options.getDeckType()));
 
         customOptions.writeMatchOptionsTo(options);
 
@@ -632,106 +630,10 @@ public class NewTableDialog extends MageDialog {
      * @return
      */
     private boolean checkMatchOptions(MatchOptions options) {
-
-        // deck => game
-        switch (options.getDeckType()) {
-            case "Variant Magic - Commander":
-            case "Variant Magic - Duel Commander":
-            case "Variant Magic - MTGO 1v1 Commander":
-            case "Variant Magic - Centurion Commander":
-            case "Variant Magic - Penny Dreadful Commander":
-                if (!options.getGameType().startsWith("Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Commander needs also a Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Freeform Commander":
-                if (!options.getGameType().startsWith("Freeform Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Freeform Commander needs also a Freeform Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Freeform Unlimited Commander":
-                if (!options.getGameType().startsWith("Freeform Unlimited Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Freeform+ Commander needs also a Freeform Unlimited Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Brawl":
-            case "Variant Magic - Duel Brawl":
-                if (!options.getGameType().startsWith("Brawl")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Brawl needs also a Brawl game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Tiny Leaders":
-                if (!options.getGameType().startsWith("Tiny Leaders")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Tiny Leaders needs also a Tiny Leaders game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Momir Basic":
-                if (!options.getGameType().startsWith("Momir Basic")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Momir Basic needs also a Momir Basic game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Variant Magic - Oathbreaker":
-                if (!options.getGameType().startsWith("Oathbreaker")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Oathbreaker needs also a Oathbreaker game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-        }
-
-        // game => deck
-        switch (options.getGameType()) {
-            case "Commander Two Player Duel":
-            case "Commander Free For All":
-                if (!options.getDeckType().equals("Variant Magic - Commander")
-                        && !options.getDeckType().equals("Variant Magic - Duel Commander")
-                        && !options.getDeckType().equals("Variant Magic - MTGO 1v1 Commander")
-                        && !options.getDeckType().equals("Variant Magic - Centurion Commander")
-                        && !options.getDeckType().equals("Variant Magic - Freeform Commander")
-                        && !options.getDeckType().equals("Variant Magic - Penny Dreadful Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Commander needs also a Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Freeform Commander Two Player Duel":
-            case "Freeform Commander Free For All":
-                if (!options.getDeckType().equals("Variant Magic - Freeform Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Freeform Commander needs also a Freeform Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Freeform Unlimited Commander":
-                if (!options.getDeckType().equals("Variant Magic - Freeform Unlimited Commander")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Freeform Unlimited Commander needs also a Freeform Unlimited Commander game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Brawl Two Player Duel":
-            case "Brawl Free For All":
-                if (!options.getDeckType().equals("Variant Magic - Brawl")
-                        && !options.getDeckType().equals("Variant Magic - Duel Brawl")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Brawl needs also a Brawl game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Tiny Leaders Two Player Duel":
-                if (!options.getDeckType().equals("Variant Magic - Tiny Leaders")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Tiny Leaders needs also a Tiny Leaders game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
-            case "Oathbreaker Two Player Duel":
-            case "Oathbreaker Free For All":
-                if (!options.getDeckType().equals("Variant Magic - Oathbreaker")) {
-                    JOptionPane.showMessageDialog(MageFrame.getDesktop(), "Deck type Oathbreaker needs also a Oathbreaker game type", "Error", JOptionPane.ERROR_MESSAGE);
-                    return false;
-                }
-                break;
+        List<String> problems = MatchOptionsCheck.problems(options);
+        if (!problems.isEmpty()) {
+            JOptionPane.showMessageDialog(MageFrame.getDesktop(), problems.get(0), "Error", JOptionPane.ERROR_MESSAGE);
+            return false;
         }
         return true;
     }

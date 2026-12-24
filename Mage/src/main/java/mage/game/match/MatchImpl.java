@@ -206,11 +206,17 @@ public abstract class MatchImpl implements Match {
         } else if (options.getGameSeed() != null) {
             // a fixed seed: the seating and the game's seeds follow from it, see MatchOptions.setGameSeed
             Random seeded = new Random(options.getGameSeed() + getNumGames() - 1);
-            Collections.shuffle(this.players, seeded);
+            if (options.getSeatOrder().isEmpty()) {
+                Collections.shuffle(this.players, seeded);
+            } else {
+                seatInOrder();
+            }
             game.setRandomSeed(seeded.nextLong());
             game.getState().initIdGenerator(seeded.nextLong());
-        } else {
+        } else if (options.getSeatOrder().isEmpty()) {
             shufflePlayers();
+        } else {
+            seatInOrder();
         }
         // a timeline game can be saved and loaded again (see TimelineRecord): its starting state must follow from its
         // seeds, so players and cards are set up with the game's own ids, the cards made again from the decklists
@@ -235,6 +241,36 @@ public abstract class MatchImpl implements Match {
         } catch (IllegalArgumentException e) {
             throw new GameException("The saved game can't be read: " + e.getMessage());
         }
+    }
+
+    // the players in the match's seat order, by name (MatchOptions.getSeatOrder); the unnamed fill the places left.
+    // The game's turn order runs against the order its players are added in (PlayerList.add puts each before the last)
+    private void seatInOrder() {
+        List<MatchPlayer> unnamed = new ArrayList<>(players);
+        List<MatchPlayer> places = new ArrayList<>();
+        for (String name : options.getSeatOrder()) {
+            MatchPlayer named = null;
+            for (MatchPlayer player : unnamed) {
+                if (player.getName().equals(name)) {
+                    named = player;
+                    break;
+                }
+            }
+            unnamed.remove(named);
+            places.add(named); // null: a place for someone unnamed
+        }
+        List<MatchPlayer> ordered = new ArrayList<>();
+        for (MatchPlayer named : places) {
+            if (named != null) {
+                ordered.add(named);
+            } else if (!unnamed.isEmpty()) {
+                ordered.add(unnamed.remove(0));
+            }
+        }
+        ordered.addAll(unnamed);
+        Collections.reverse(ordered);
+        players.clear();
+        players.addAll(ordered);
     }
 
     // the players in the saved game's order, by name (MatchOptions.getSavedGameSeats)
