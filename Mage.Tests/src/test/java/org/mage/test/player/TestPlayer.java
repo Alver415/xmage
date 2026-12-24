@@ -3094,6 +3094,11 @@ public class TestPlayer implements Player, ScriptedCommands {
     }
 
     @Override
+    public void restoreResult(Player player) {
+        computerPlayer.restoreResult(((TestPlayer) player).computerPlayer);
+    }
+
+    @Override
     public void restore(Player player) {
         if (!(player instanceof TestPlayer)) {
             throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + getSimpleClassName(player.getClass()));

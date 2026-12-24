@@ -107,6 +107,11 @@ public class GameController implements GameCallback {
     private boolean holdRequested; // the request is to hold the game (see holdTimeline), not to seek
     private final Set<UUID> usersToAcceptSeek = new HashSet<>();
 
+    private final Set<UUID> usersWhoLeft = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> usersDone = ConcurrentHashMap.newKeySet(); // agree to the result, see stayOpenAfterEnd
+    private volatile boolean openAfterEnd; // see stayOpenAfterEnd
+    private volatile boolean closed;
+
     public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
         this.managerFactory = managerFactory;
         this.gameExecutor = managerFactory.threadExecutor().getGameExecutor();
@@ -125,6 +130,7 @@ public class GameController implements GameCallback {
     }
 
     public void cleanUp() {
+        closed = true;
         stopResponseIdleTimeout();
         for (PriorityTimer priorityTimer : timers.values()) {
             priorityTimer.cancel();
@@ -551,6 +557,14 @@ public class GameController implements GameCallback {
     public void quitMatch(UUID userId) {
         UUID playerId = getPlayerId(userId);
         if (playerId != null) {
+            boolean leaves = usersWhoLeft.add(userId);
+            if (openAfterEnd && game.hasEnded()) {
+                if (leaves) {
+                    managerFactory.userManager().getUser(userId).ifPresent(user -> user.removeGame(playerId));
+                    game.informPlayers(game.getPlayer(playerId).getLogName() + " has left the game");
+                }
+                return;
+            }
             if (isAllJoined()) {
                 GameSessionPlayer gameSessionPlayer = gameSessions.get(playerId);
                 if (gameSessionPlayer != null) {
@@ -658,6 +672,11 @@ public class GameController implements GameCallback {
                 }
                 break;
             }
+            case DONE_WITH_GAME:
+                if (openAfterEnd && game.hasEnded() && getPlayerId(userId) != null && usersDone.add(userId)) {
+                    game.informPlayers(game.getPlayer(getPlayerId(userId)).getLogName() + " is done with the game");
+                }
+                break;
             case MANA_AUTO_PAYMENT_OFF:
                 game.setManaPaymentMode(getPlayerId(userId), false);
                 break;
@@ -788,14 +807,11 @@ public class GameController implements GameCallback {
     public synchronized TimelineSeekStatus seekTimeline(UUID userId, TimelinePosition position) {
         GameTimeline timeline = requireTimeline();
         UUID playerId = requireTimelinePlayer(userId);
-        if (game.hasEnded()) {
-            throw new IllegalStateException("The game is over");
-        }
         UUID heldBy = timeline.getHeldBy();
         if (heldBy != null && !heldBy.equals(playerId)) {
             throw new IllegalStateException("Another player holds the game: only they go back or forward meanwhile");
         }
-        if (heldBy == null && !playerId.equals(game.getPriorityPlayerId())) {
+        if (heldBy == null && !game.hasEnded() && !playerId.equals(game.getPriorityPlayerId())) {
             throw new IllegalStateException("You can only go back or forward when you have priority");
         }
         if (isTimelineRequestOpen()) {
@@ -839,9 +855,6 @@ public class GameController implements GameCallback {
             timeline.release(playerId);
             return TimelineSeekStatus.STARTED;
         }
-        if (game.hasEnded()) {
-            throw new IllegalStateException("The game is over");
-        }
         if (timeline.getHeldBy() != null) {
             throw new IllegalStateException("The game is held already");
         }
@@ -871,10 +884,35 @@ public class GameController implements GameCallback {
     private UUID requireTimelinePlayer(UUID userId) {
         UUID playerId = getPlayerId(userId);
         Player player = playerId == null ? null : game.getPlayer(playerId);
-        if (player == null || !player.isInGame()) {
+        if (player == null || !isPlaying(player)) {
             throw new IllegalStateException("Only a player in the game can go back or forward");
         }
+        if (game.hasEnded()) {
+            requireEveryone();
+        }
         return playerId;
+    }
+
+    // in the game, or, once it ended, still at the table: going back brings the ones who lost back too
+    private boolean isPlaying(Player player) {
+        return game.hasEnded() ? !player.hasQuit() : player.isInGame();
+    }
+
+    // going back in a game that ended needs all its players: one who left could not be asked anything
+    private void requireEveryone() {
+        if (!openAfterEnd) {
+            throw new IllegalStateException("The game is over");
+        }
+        for (Player player : game.getPlayers().values()) {
+            if (player.hasQuit() || player.isHuman() && !isHere(player)) {
+                throw new IllegalStateException("The game is over, and " + player.getName() + " has left it");
+            }
+        }
+    }
+
+    private boolean isHere(Player player) {
+        Optional<User> user = getUserByPlayerId(player.getId());
+        return user.isPresent() && !usersWhoLeft.contains(user.get().getId());
     }
 
     // the human players to ask to accept a seek or hold of the given user
@@ -882,7 +920,7 @@ public class GameController implements GameCallback {
         Set<UUID> users = new HashSet<>();
         for (Player other : game.getState().getPlayers().values()) {
             Optional<User> otherUser = getUserByPlayerId(other.getId());
-            if (other.isInGame() && other.isHuman() && otherUser.isPresent() && !otherUser.get().getId().equals(userId)) {
+            if (isPlaying(other) && other.isHuman() && otherUser.isPresent() && !otherUser.get().getId().equals(userId)) {
                 users.add(otherUser.get().getId());
             }
         }
@@ -919,7 +957,7 @@ public class GameController implements GameCallback {
         try {
             if (hold) {
                 if (game.hasEnded()) {
-                    throw new IllegalStateException("the game is over");
+                    requireEveryone();
                 }
                 requireTimeline().hold(getPlayerId(requester));
                 return;
@@ -1076,9 +1114,18 @@ public class GameController implements GameCallback {
         // real game end, all data ready here
         DataCollectorServices.getInstance().onGameEndResult(game);
 
-        // send end game message/dialog
         for (final GameSessionPlayer gameSession : getGameSessions()) {
             gameSession.removeGame();
+        }
+        sendGameOver(message);
+
+        // start next game or close finished table
+        managerFactory.tableManager().endGame(tableId);
+    }
+
+    // send end game message/dialog
+    private void sendGameOver(String message) {
+        for (final GameSessionPlayer gameSession : getGameSessions()) {
             try {
                 // it's send gameview so make sure it's safe to continue
                 gameSession.gameOver(message);
@@ -1089,9 +1136,52 @@ public class GameController implements GameCallback {
         for (final GameSessionWatcher gameWatcher : getGameSessionWatchers()) {
             gameWatcher.gameOver(message);
         }
+    }
 
-        // start next game or close finished table
-        managerFactory.tableManager().endGame(tableId);
+    /**
+     * Game thread, after the game's end: it stays open until all its human players are done with it (PlayerAction
+     * DONE_WITH_GAME) or left, so they can go back on its timeline and play on from there. The last end counts: the
+     * match records each instead of the one before (Match.endGame). Returns the users who left the game.
+     */
+    public Set<UUID> stayOpenAfterEnd() {
+        if (game.getTimeline() == null) {
+            return usersWhoLeft;
+        }
+        openAfterEnd = true;
+        // reconnecting users come back to it, see endGame
+        getGameSessionsMap().forEach((playerId, session) ->
+                getUserByPlayerId(playerId).filter(user -> !usersWhoLeft.contains(user.getId()))
+                        .ifPresent(user -> user.addGame(playerId, session)));
+        boolean playedOn = true;
+        while (playedOn) {
+            stopResponseIdleTimeout();
+            try {
+                playedOn = game.playOnAfterEnd(this::isEveryoneDone);
+            } catch (Throwable e) {
+                logger.fatal("Game error after its first end: " + game.getId(), e);
+                error("Game stopped due server error", e, game);
+                game.endWithTechnicalWinner("game thread error: " + e);
+            }
+            if (playedOn) {
+                usersDone.clear(); // they agreed to another result
+                sendGameOver(game.getWinner());
+                managerFactory.tableManager().getMatch(tableId).ifPresent(Match::endGame);
+            }
+        }
+        for (GameSessionPlayer session : getGameSessions()) {
+            session.removeGame();
+        }
+        openAfterEnd = false;
+        return usersWhoLeft;
+    }
+
+    public boolean isOpenAfterEnd() {
+        return openAfterEnd;
+    }
+
+    private boolean isEveryoneDone() {
+        return closed || game.getPlayers().values().stream().noneMatch(player -> player.isHuman() && isHere(player)
+                && !getUserByPlayerId(player.getId()).filter(user -> usersDone.contains(user.getId())).isPresent());
     }
 
     public UUID getSessionId() {

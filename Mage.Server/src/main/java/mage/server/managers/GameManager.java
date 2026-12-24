@@ -10,6 +10,7 @@ import mage.view.GameView;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -61,6 +62,14 @@ public interface GameManager {
     void cheatShow(UUID gameId, UUID userId, UUID playerId);
 
     void removeGame(UUID gameId);
+
+    /**
+     * Game thread, after the game's end: keeps it open until its players are done with it (see
+     * GameController.stayOpenAfterEnd). Returns the users who left the game.
+     */
+    Set<UUID> stayOpenAfterEnd(UUID gameId);
+
+    boolean isOpenAfterEnd(UUID gameId);
 
     boolean saveGame(UUID gameId);
 

@@ -264,6 +264,11 @@ public class GameState implements Serializable, Copyable<GameState> {
      */
     public void restoreForTimeline(GameState state) {
         restoreForRollBack(state);
+        // a turn rollback keeps who won, lost or left; a timeline goes back to before that too, even after the game ended
+        this.gameOver = state.gameOver;
+        for (Player saved : state.players.values()) {
+            players.get(saved.getId()).restoreResult(saved);
+        }
         this.idGenerator.setPosition(state.idGenerator);
     }
 

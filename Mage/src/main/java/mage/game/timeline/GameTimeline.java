@@ -478,6 +478,42 @@ public final class GameTimeline implements DecisionLog.Listener {
         }
     }
 
+    // after the game's end
+
+    /**
+     * Game thread, once the game ended: the last decision gets what the game logged after it, and a seek to there is
+     * done (it has no next decision to stop at). One that ended before its target goes where replayFailed says.
+     */
+    public void gameEnded() {
+        TimelineEvent completed;
+        synchronized (this) {
+            completed = completeLastPoint();
+        }
+        if (completed != null) {
+            fire(completed);
+        }
+        if (pendingSeek == null && !log.goLiveHere()) {
+            TimelinePosition fallback = replayFailed();
+            if (fallback != null) {
+                requestSeek(fallback);
+            }
+        }
+    }
+
+    /**
+     * Game thread, after the game's end: waits a moment for a seek. Returns whether one was asked for.
+     */
+    public synchronized boolean waitForSeek() {
+        if (pendingSeek == null) {
+            try {
+                wait(HOLD_CHECK_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return pendingSeek != null;
+    }
+
     // the game log
 
     /**

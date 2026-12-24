@@ -70,6 +70,11 @@ public class RecordingPlayer implements Player {
     }
 
     @Override
+    public void restoreResult(Player player) {
+        delegate.restoreResult(player instanceof RecordingPlayer ? ((RecordingPlayer) player).delegate : player);
+    }
+
+    @Override
     public String toString() {
         return delegate.toString();
     }
@@ -184,6 +189,12 @@ public class RecordingPlayer implements Player {
                 return;
             case "block":
                 delegate.declareBlocker((UUID) action.get(0), (UUID) action.get(1), (UUID) action.get(2), game, (Boolean) action.get(3));
+                return;
+            case "removeAttacker":
+                game.getCombat().removeAttacker((UUID) action.get(0), game);
+                return;
+            case "removeBlocker":
+                game.getCombat().removeBlocker((UUID) action.get(0), (UUID) action.get(1), game);
                 return;
             case "pass":
                 actingPlayer(action, game).pass(game);

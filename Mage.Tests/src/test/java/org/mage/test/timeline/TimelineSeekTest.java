@@ -218,6 +218,34 @@ public class TimelineSeekTest extends CardTestPlayerBase {
     }
 
     /**
+     * Same as above, outside a priority: here the game asks for blockers where the log has none.
+     */
+    @Test
+    public void test_ReplayFailsInCombat_GameGoesToTheReplaysStart() {
+        enableTimeline();
+        addCard(Zone.BATTLEFIELD, playerA, "Grizzly Bears", 1);
+
+        attack(1, playerA, "Grizzly Bears");
+        runCode("lose the blocks", 2, PhaseStep.UPKEEP, playerA, (info, player, game) -> {
+            java.util.List<mage.players.DecisionLog.Entry> line = game.getDecisionLog().line();
+            Assert.assertTrue("the blocks were asked for", line.removeIf(entry -> "selectBlockers".equals(entry.getName())));
+        });
+
+        timelineSeek(3, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.POSTCOMBAT_MAIN);
+        rollbackAfterActionsStart();
+        rollbackAfterActionsEnd();
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        Assert.assertEquals("the game went on", 3, currentGame.getTurnNum());
+        Assert.assertFalse(currentGame.getTimeline().isSeeking());
+        // from turn 1's start again: the attack was the test's, done already
+        assertLife(playerB, 20);
+    }
+
+    /**
      * A player holds the game: it waits before its next decision (AI players' too), goes where seeks take it and
      * waits there, and plays on from there once released.
      */

@@ -251,6 +251,16 @@ public final class DecisionLog implements Serializable {
         frozen = true;
     }
 
+    /**
+     * Game thread: the game ended. A decision still being made (a player conceded instead of making it) is not recorded:
+     * going back to it asks again.
+     */
+    public void gameEnded() {
+        if (!frames().isEmpty() && openTopLevel >= 0 && !replaying) {
+            freeze();
+        }
+    }
+
     public boolean isFrozen() {
         return frozen;
     }
@@ -278,14 +288,7 @@ public final class DecisionLog implements Serializable {
         if (!frames().isEmpty()) {
             return;
         }
-        if (replaying && position >= liveFrom) {
-            replaying = false;
-            liveFrom = Integer.MAX_VALUE;
-            forkPending = position < entries.size();
-            if (listener != null) {
-                listener.wentLive(this);
-            }
-        }
+        goLiveHere();
         if (replaying) {
             return;
         }
@@ -299,6 +302,22 @@ public final class DecisionLog implements Serializable {
         if (listener != null) {
             listener.beforeTopLevelDecision(this, openTopLevel, playerId, method);
         }
+    }
+
+    /**
+     * Ends a replay that reached its live point (see replayUntil): before the next decision, or when the game ended
+     * without one. Returns whether the players decide now.
+     */
+    public boolean goLiveHere() {
+        if (replaying && position >= liveFrom) {
+            replaying = false;
+            liveFrom = Integer.MAX_VALUE;
+            forkPending = position < entries.size();
+            if (listener != null) {
+                listener.wentLive(this);
+            }
+        }
+        return !replaying;
     }
 
     /**

@@ -2140,7 +2140,7 @@ public class HumanPlayer extends PlayerImpl {
                 }
             }
         }
-        game.getCombat().removeAttacker(attacker.getId(), game);
+        undeclareAttacker(attacker.getId(), game);
     }
 
     /**
@@ -2247,7 +2247,7 @@ public class HumanPlayer extends PlayerImpl {
                     }
 
                     if (removeBlocker) {
-                        game.getCombat().removeBlocker(blocker.getId(), game);
+                        undeclareBlocker(blocker.getId(), null, game);
                     }
                 }
             }
@@ -2304,7 +2304,7 @@ public class HumanPlayer extends PlayerImpl {
                 if (!group.getBlockers().contains(blockerId)) {
                     declareBlocker(defenderId, blockerId, responseId, game);
                 } else { // else remove from block
-                    game.getCombat().removeBlockerGromGroup(blockerId, group, game);
+                    undeclareBlocker(blockerId, responseId, game);
                 }
             }
         }

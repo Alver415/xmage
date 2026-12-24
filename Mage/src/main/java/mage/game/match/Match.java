@@ -49,7 +49,17 @@ public interface Match {
 
     void sideboard();
 
+    /**
+     * Records the result of the last game; again for one played on after its end (see Game.playOnAfterEnd), whose
+     * result then replaces the one before.
+     */
     void endGame();
+
+    /**
+     * Whether the last game ended but is still open, for its players to go back in: its result is not final, so the
+     * match has not ended yet.
+     */
+    void setGameOpen(boolean gameOpen);
 
     Game getGame();
 

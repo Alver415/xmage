@@ -24,6 +24,7 @@ public enum PlayerAction {
     ROLLBACK_TURNS,
     UNDO,
     CONCEDE,
+    DONE_WITH_GAME, // after the game's end: the player agrees to its result, see GameController.stayOpenAfterEnd
     MANA_AUTO_PAYMENT_ON,
     MANA_AUTO_PAYMENT_OFF,
     MANA_AUTO_PAYMENT_RESTRICTED_ON,

@@ -12,9 +12,11 @@ import mage.view.GameView;
 import mage.view.TimelineSeekStatus;
 import mage.view.TimelineView;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -182,6 +184,18 @@ public class GameManagerImpl implements GameManager {
         if (gameController != null) {
             gameController.cheatShow(playerId);
         }
+    }
+
+    @Override
+    public Set<UUID> stayOpenAfterEnd(UUID gameId) {
+        GameController gameController = getGameControllerSafe(gameId);
+        return gameController == null ? Collections.emptySet() : gameController.stayOpenAfterEnd();
+    }
+
+    @Override
+    public boolean isOpenAfterEnd(UUID gameId) {
+        GameController gameController = getGameControllerSafe(gameId);
+        return gameController != null && gameController.isOpenAfterEnd();
     }
 
     @Override

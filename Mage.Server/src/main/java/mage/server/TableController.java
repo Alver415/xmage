@@ -626,6 +626,10 @@ public class TableController {
                         logger.debug("Quit tournament  Id: " + table.getTournament().getId() + '(' + table.getTournament().getTournamentState() + ')');
                         managerFactory.tournamentManager().quit(tournament.getId(), userId);
                     } else {
+                        if (match.getGame() != null && managerFactory.gameManager().isOpenAfterEnd(match.getGame().getId())) {
+                            managerFactory.gameManager().quitMatch(match.getGame().getId(), userId);
+                            return;
+                        }
                         MatchPlayer matchPlayer = match.getPlayer(playerId);
                         if (matchPlayer != null && !match.hasEnded() && !matchPlayer.hasQuit()) {
                             Game game = match.getGame();
@@ -834,15 +838,32 @@ public class TableController {
             return true;
         }
         ThreadUtils.setGameThreadStatus(game.getId(), ThreadUtils.THREAD_GAME_STATUS_AFTER_GAME);
+        // the players can go back in the game and play it to another end; the result is final once they are all done
+        match.setGameOpen(true);
+        Set<UUID> usersWhoLeft;
+        try {
+            match.endGame();
+            usersWhoLeft = managerFactory.gameManager().stayOpenAfterEnd(game.getId());
+        } finally {
+            match.setGameOpen(false);
+        }
+        if (!match.hasEnded()) {
+            // leaving between two games quits the match
+            for (UUID userId : usersWhoLeft) {
+                match.quitMatch(userPlayerMap.get(userId));
+            }
+            if (match.hasEnded()) {
+                game.fireGameEndInfo();
+            }
+        }
         UUID choosingPlayerId = match.getChooser();
-        match.endGame();
         if (managerFactory.configSettings().isSaveGameActivated() && !game.isSimulation()) {
             if (managerFactory.gameManager().saveGame(game.getId())) {
                 match.setReplayAvailable(true);
             }
         }
-        managerFactory.gameManager().removeGame(game.getId());
         ServerMessagesUtil.instance.incGamesEnded();
+        managerFactory.gameManager().removeGame(game.getId());
 
         try {
             if (!match.hasEnded()) {
@@ -1079,6 +1100,11 @@ public class TableController {
             logger.error("- Match without started games:");
             logger.error("-- matchId:" + match.getId());
             return false; // critical error
+        }
+
+        if (managerFactory.gameManager().isOpenAfterEnd(match.getGame().getId())) {
+            // over, but not all players left yet
+            return true;
         }
 
         // find player stats

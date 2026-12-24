@@ -268,6 +268,8 @@ public class FeedbackPanel extends javax.swing.JPanel {
             GamePanel gamePanel = MageFrame.getGame(gameId);
             if (gamePanel != null) {
                 gamePanel.removeGame();
+                // the server keeps a finished game open until its players are done with it
+                SessionHandler.sendPlayerAction(PlayerAction.DONE_WITH_GAME, gameId, null);
             }
         } else {
             SessionHandler.sendPlayerBoolean(gameId, false);

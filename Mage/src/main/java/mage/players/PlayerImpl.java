@@ -401,6 +401,18 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     @Override
+    public void restoreResult(Player player) {
+        if (this.quit) {
+            return;
+        }
+        PlayerImpl saved = (PlayerImpl) player;
+        this.wins = saved.wins;
+        this.draws = saved.draws;
+        this.loses = saved.loses;
+        this.left = saved.left;
+    }
+
+    @Override
     public void useDeck(Deck deck, Game game) {
         library.clear();
         library.addAll(deck.getMaindeckCards(), game);
@@ -2971,6 +2983,28 @@ public abstract class PlayerImpl implements Player, Serializable {
                 && attacker.isControlledBy(playerId)
                 && !game.getCombat().declareAttacker(attackerId, defenderId, playerId, game)) {
             game.undo(playerId);
+        }
+    }
+
+    /**
+     * Takes back a declared attacker, before the attack is confirmed.
+     */
+    protected void undeclareAttacker(UUID attackerId, Game game) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "removeAttacker", () -> DecisionLog.values(attackerId))) {
+            game.getCombat().removeAttacker(attackerId, game);
+        }
+    }
+
+    /**
+     * Takes back a declared blocker, before the blocks are confirmed.
+     *
+     * @param attackerId the attacker it no longer blocks, null for all of them
+     */
+    protected void undeclareBlocker(UUID blockerId, UUID attackerId, Game game) {
+        try (ObjectIds.Scope ignored = ObjectIds.useGame(game);
+             DecisionLog.Scope logged = DecisionLog.action(game, getId(), "removeBlocker", () -> DecisionLog.values(blockerId, attackerId))) {
+            game.getCombat().removeBlocker(blockerId, attackerId, game);
         }
     }
 

@@ -771,6 +771,17 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     }
 
     /**
+     * Game thread, once the game ended: waits until a player goes back on its timeline (seekTimeline), and plays on
+     * from there to the next end. The game is not over meanwhile, and its winner is the last end's.
+     *
+     * @param closed whether to stop waiting, asked every moment
+     * @return true when it was played to another end, false when closed (or the game has no timeline)
+     */
+    default boolean playOnAfterEnd(java.util.function.BooleanSupplier closed) {
+        return false;
+    }
+
+    /**
      * Before the game starts: it starts with a saved timeline (see mage.game.timeline.TimelineRecord), replays it up to
      * the record's position, and the players decide from there. The game must start the way the saved one did (its
      * seeds, players and cards), else the replay goes another way and stops at the last turn start that still matched.

@@ -1991,6 +1991,20 @@ public class Combat implements Serializable, Copyable<Combat> {
     }
 
     /**
+     * Manual player action for undoing a declared blocker: for one attacker, or for all of them (attackerId is null)
+     */
+    public void removeBlocker(UUID blockerId, UUID attackerId, Game game) {
+        if (attackerId == null) {
+            removeBlocker(blockerId, game);
+            return;
+        }
+        CombatGroup group = findGroup(attackerId);
+        if (group != null) {
+            removeBlockerGromGroup(blockerId, group, game);
+        }
+    }
+
+    /**
      * Manual player action for undoing all declared blockers (used for
      * single-blocker creatures and multi-blockers exceeding blocking limit)
      *

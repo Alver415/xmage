@@ -66,26 +66,26 @@ public class GameEndView implements Serializable {
         winsNeeded = match.getOptions().getWinsNeeded();
         StringBuilder additonalText = new StringBuilder();
         for (MatchPlayer matchPlayer : match.getPlayers()) {
-            if (matchPlayer.getPlayer().equals(you)) {
+            if (isPlayer(matchPlayer, you)) {
                 wins = matchPlayer.getWins();
             }
             if (matchPlayer.isMatchWinner()) {
                 matchWinner = matchPlayer;
             }
             if (matchPlayer.getPlayer().hasTimerTimeout()) {
-                if (matchPlayer.getPlayer().equals(you)) {
+                if (isPlayer(matchPlayer, you)) {
                     additonalText.append("You run out of time. ");
                 } else {
                     additonalText.append(matchPlayer.getName()).append(" runs out of time. ");
                 }
             } else if (matchPlayer.getPlayer().hasIdleTimeout()) {
-                if (matchPlayer.getPlayer().equals(you)) {
+                if (isPlayer(matchPlayer, you)) {
                     additonalText.append("You lost the match for being idle. ");
                 } else {
                     additonalText.append(matchPlayer.getName()).append(" lost for being idle. ");
                 }
             } else if (matchPlayer.hasQuit()) {
-                if (matchPlayer.getPlayer().equals(you)) {
+                if (isPlayer(matchPlayer, you)) {
                     additonalText.append("You have quit the match. ");
                 } else {
                     additonalText.append(matchPlayer.getName()).append(" has quit the match. ");
@@ -94,7 +94,7 @@ public class GameEndView implements Serializable {
         }
 
         if (matchWinner != null) {
-            if (matchWinner.getPlayer().equals(you)) {
+            if (isPlayer(matchWinner, you)) {
                 matchInfo = "You won the match!";
             } else {
                 matchInfo = new StringBuilder(matchWinner.getName()).append(" won the match!").toString();
@@ -104,6 +104,11 @@ public class GameEndView implements Serializable {
         }
         additionalInfo = additonalText.toString();
 
+    }
+
+    // by id: in a game with a timeline the game's player is a wrapper of the match's (RecordingPlayer)
+    private static boolean isPlayer(MatchPlayer matchPlayer, Player player) {
+        return player != null && matchPlayer.getPlayer().getId().equals(player.getId());
     }
 
     public Date getStartTime() {

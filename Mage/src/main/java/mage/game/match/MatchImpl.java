@@ -43,6 +43,11 @@ public abstract class MatchImpl implements Match {
     protected Date endTime;
 
     protected int draws;
+
+    private volatile boolean gameOpen; // see setGameOpen
+    private Game recordedGame; // the last result recorded, see endGame
+    private final List<MatchPlayer> recordedWinners = new ArrayList<>();
+    private boolean recordedDraw;
     protected int startedGames;
 
     protected boolean replayAvailable;
@@ -115,6 +120,9 @@ public abstract class MatchImpl implements Match {
 
     @Override
     public boolean hasEnded() {
+        if (gameOpen) {
+            return false;
+        }
         // Some workarounds to end match if for unknown reason the match was not ended regularly
         if (getGame() == null && isDoneSideboarding()) {
             checkIfMatchEnds();
@@ -330,8 +338,19 @@ public abstract class MatchImpl implements Match {
     }
 
     @Override
+    public void setGameOpen(boolean gameOpen) {
+        this.gameOpen = gameOpen;
+    }
+
+    @Override
     public void endGame() {
         Game game = getGame();
+        if (game == recordedGame) {
+            forgetResult();
+        }
+        recordedGame = game;
+        recordedWinners.clear();
+        recordedDraw = game.isADraw();
         for (MatchPlayer matchPlayer : this.players) {
             Player player = game.getPlayer(matchPlayer.getPlayer().getId());
             if (player != null) {
@@ -344,15 +363,27 @@ public abstract class MatchImpl implements Match {
                 }
                 if (player.hasWon()) {
                     matchPlayer.addWin();
+                    recordedWinners.add(matchPlayer);
                 }
             }
         }
-        if (game.isADraw()) {
+        if (recordedDraw) {
             addDraw();
         }
         checkIfMatchEnds();
         game.fireGameEndInfo();
         gamesInfo.add(createGameInfo(game));
+    }
+
+    // the last game was played on to another end: its result counts instead
+    private void forgetResult() {
+        recordedWinners.forEach(MatchPlayer::removeWin);
+        if (recordedDraw) {
+            draws--;
+        }
+        gamesInfo.remove(gamesInfo.size() - 1);
+        players.forEach(player -> player.setMatchWinner(false));
+        endTime = null;
     }
 
     @Override

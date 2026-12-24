@@ -77,6 +77,10 @@ public class MatchPlayer implements Serializable {
         this.wins++;
     }
 
+    public void removeWin() {
+        this.wins--;
+    }
+
     public Deck getDeck() {
         return deck;
     }

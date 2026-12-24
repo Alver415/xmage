@@ -87,6 +87,7 @@ import org.apache.log4j.Logger;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.Map.Entry;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -159,6 +160,7 @@ public abstract class GameImpl implements Game {
     // whole history of the game, see GameOptions.timelineEnabled
     private transient GameTimeline timeline;
     private transient mage.game.timeline.TimelineRecord timelineToLoad; // see loadTimeline
+    private transient volatile boolean openAfterEnd; // ended, and the game thread waits for a seek, see playOnAfterEnd
 
     /**
      * What a timeline checkpoint keeps: the state, and the game's data outside it (as a game copy does).
@@ -1313,6 +1315,9 @@ public abstract class GameImpl implements Game {
 
     private void restoreTimelineCheckpoint(TimelineCheckpoint checkpoint) {
         checkpoint.restoreTo(this);
+        // everyone, as when the game started: a player who was out may be back in
+        playerList = new PlayerList();
+        playerList.addAll(state.getPlayers().keySet());
         playerList.setCurrent(state.getPlayerByOrderId());
         // bookmarks and turn rollback states belong to the line the game left
         clearAllBookmarks();
@@ -1338,8 +1343,9 @@ public abstract class GameImpl implements Game {
         if (timeline == null) {
             throw new IllegalStateException("this game has no timeline");
         }
-        if (hasEnded() || executingRollback) {
-            throw new IllegalStateException(hasEnded() ? "the game is over" : "a turn rollback is on its way");
+        boolean over = hasEnded() && !openAfterEnd;
+        if (over || executingRollback) {
+            throw new IllegalStateException(over ? "the game is over" : "a turn rollback is on its way");
         }
         TimelinePosition target = timeline.requestSeek(position);
         // as a turn rollback: waiting players stop, so the game thread can unwind (see executingRollback)
@@ -1371,6 +1377,46 @@ public abstract class GameImpl implements Game {
                 play(startingPlayerId);
             }
         }
+    }
+
+    @Override
+    public boolean playOnAfterEnd(BooleanSupplier closed) {
+        if (timeline == null || !hasEnded()) {
+            return false;
+        }
+        // rules run with this game's deterministic ids, see ObjectIds
+        try (ObjectIds.Scope ignored = ObjectIds.use(state.getIdGenerator())) {
+            timeline.gameEnded();
+            openAfterEnd = true;
+            try {
+                do {
+                    if (closed.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                        return false;
+                    }
+                } while (!timeline.waitForSeek());
+                synchronized (this) { // the seek is asked for completely, see seekTimeline
+                    endTime = null;
+                    winnerId = null;
+                    concedingPlayers.clear();
+                }
+            } finally {
+                openAfterEnd = false;
+            }
+            for (Player player : getPlayers().values()) {
+                player.resetPlayerPassedActions();
+            }
+            // the seek restores the state from before the end (see playTurn): an extra turn's too
+            Player player = getPlayer(state.getActivePlayerId());
+            boolean goesOn = playTurn(player);
+            state.setExtraTurnId(null);
+            if (goesOn && playExtraTurns()) {
+                Player next = playerList.getNext(this, true);
+                play(next == null ? player.getId() : next.getId());
+            } else {
+                finishGame(false);
+            }
+        }
+        return true;
     }
 
     protected void play(UUID nextPlayerId) {
@@ -1407,6 +1453,10 @@ public abstract class GameImpl implements Game {
             }
         }
 
+        finishGame(forcedToFinished);
+    }
+
+    private void finishGame(boolean forcedToFinished) {
         // END game
         if (checkIfGameIsOver() && !isSimulation() || forcedToFinished) {
             winnerId = findWinnersAndLosers();
@@ -1493,7 +1543,17 @@ public abstract class GameImpl implements Game {
             if (checkStopOnTurnOption()) {
                 return false;
             }
-            skipTurn = state.getTurn().play(this, player);
+            try {
+                skipTurn = state.getTurn().play(this, player);
+            } catch (DecisionLog.ReplayMismatchException e) {
+                // outside a priority (which handles it itself), e.g. declaring attackers or blockers
+                TimelinePosition fallback = timeline == null ? null : timeline.replayFailed();
+                if (fallback == null) {
+                    throw e;
+                }
+                logger.error("Timeline replay error: " + getId() + " - " + this, e);
+                seekTimeline(fallback);
+            }
         } while (executingRollback());
 
         if (isPaused() || checkIfGameIsOver()) {
@@ -1902,6 +1962,9 @@ public abstract class GameImpl implements Game {
             logger.debug("END of gameId: " + this.getId());
             endTime = new Date();
             state.endGame();
+            if (timeline != null) {
+                getDecisionLog().gameEnded();
+            }
 
             // cancel all player dialogs/feedbacks
             for (Player player : state.getPlayers().values()) {
@@ -3808,7 +3871,8 @@ public abstract class GameImpl implements Game {
             return;
         }
         makeSureCalledOutsideLayerEffects();
-        if (!isTimelineSeeking()) tableEventSource.fireTableEvent(EventType.END_GAME_INFO, null, this);
+        // also when a seek went to the end: the game is over again
+        tableEventSource.fireTableEvent(EventType.END_GAME_INFO, null, this);
     }
 
     @Override

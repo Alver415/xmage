@@ -687,6 +687,12 @@ public interface Player extends MageItem, Copyable<Player> {
 
     void restore(Player player);
 
+    /**
+     * Whether the player has won, lost, drawn or left the game, as the given one has: restore keeps those. A player
+     * who quit the match (or ran out of time) stays out.
+     */
+    void restoreResult(Player player);
+
     void setResponseString(String responseString);
 
     void setResponseUUID(UUID responseUUID);
