@@ -7,6 +7,7 @@ import mage.collectors.DataCollectorServices;
 import mage.constants.PutCards;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.StackExit;
 import mage.game.events.GameEvent;
 import mage.util.CardUtil;
 import org.apache.log4j.Logger;
@@ -104,6 +105,7 @@ public class SpellStack extends ArrayDeque<StackObject> {
                     this.remove(stackObject, game); // ?
                 }
                 stackObject.counter(source, game, putCard);
+                game.getState().addStackExit(stackObject.getId(), StackExit.Reason.COUNTERED);
                 if (!game.isSimulation()) {
                     game.informPlayers(counteredObjectName + " is countered by " + sourceObject.getLogName());
                 }

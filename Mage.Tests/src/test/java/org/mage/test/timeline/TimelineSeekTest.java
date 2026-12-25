@@ -434,6 +434,37 @@ public class TimelineSeekTest extends CardTestPlayerBase {
     }
 
     /**
+     * Go back to the choice of a trigger's target, made as the game puts it on the stack (in no other decision).
+     */
+    @Test
+    public void test_SeekToTriggerTarget() {
+        enableTimeline();
+        // When Flametongue Kavu enters the battlefield, it deals 4 damage to target creature.
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 4);
+        addCard(Zone.HAND, playerA, "Flametongue Kavu", 1);
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears", 1);
+        addCard(Zone.BATTLEFIELD, playerB, "Hill Giant", 1);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Flametongue Kavu");
+        addTarget(playerA, "Grizzly Bears");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        checkPermanentCount("bears died", 1, PhaseStep.POSTCOMBAT_MAIN, playerB, "Grizzly Bears", 0);
+
+        timelineSeek(3, PhaseStep.PRECOMBAT_MAIN, playerA, 1, PhaseStep.PRECOMBAT_MAIN, "chooseTarget");
+        rollbackAfterActionsStart();
+        addTarget(playerA, "Hill Giant");
+        rollbackAfterActionsEnd();
+
+        setStrictChooseMode(true);
+        setStopAt(3, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerB, "Grizzly Bears", 1);
+        assertPermanentCount(playerB, "Hill Giant", 0);
+        Assert.assertEquals(2, currentGame.getTimeline().getBranches().size());
+    }
+
+    /**
      * After deciding differently (a new branch), jump to the end of the old branch: its future comes back.
      */
     @Test

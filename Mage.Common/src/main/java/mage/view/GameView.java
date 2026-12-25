@@ -14,6 +14,7 @@ import mage.game.DamageDealt;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.GameState;
+import mage.game.StackExit;
 import mage.game.combat.CombatGroup;
 import mage.game.command.Dungeon;
 import mage.game.command.Emblem;
@@ -67,6 +68,7 @@ public class GameView implements Serializable {
     private final List<CombatGroupView> combat = new ArrayList<>();
     private final CombatDamagePreview combatPreview;
     private final List<DamageDealt> damageDealt = new ArrayList<>();
+    private final List<StackExit> stackExits = new ArrayList<>();
     private final TurnPhase phase;
     private final PhaseStep step;
     private final UUID activePlayerId;
@@ -232,6 +234,7 @@ public class GameView implements Serializable {
                 combat.add(new CombatGroupView(combatGroup, game));
             }
             damageDealt.addAll(state.getDamageDealt());
+            stackExits.addAll(state.getStackExits());
             // The game's forecast for its live state; a view of an older state has none.
             this.combatPreview = state == game.getState() ? game.getCombatDamagePreview() : null;
             if (this.myPlayerId != null) { // no watcher
@@ -343,6 +346,13 @@ public class GameView implements Serializable {
      */
     public List<DamageDealt> getDamageDealt() {
         return damageDealt;
+    }
+
+    /**
+     * How the latest spells and abilities left the stack, oldest first
+     */
+    public List<StackExit> getStackExits() {
+        return stackExits;
     }
 
     public int getTurn() {

@@ -2332,6 +2332,7 @@ public abstract class GameImpl implements Game {
             if (top != null) {
                 state.getStack().remove(top, this); // seems partly redundant because move card from stack to grave is already done and the stack removed
                 if (!wasError) {
+                    state.addStackExit(top.getId(), StackExit.Reason.RESOLVED);
                     checkInfiniteLoop(top.getSourceId());
                 }
                 if (!getTurn().isEndTurnRequested()) {

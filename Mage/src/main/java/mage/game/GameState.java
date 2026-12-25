@@ -67,6 +67,8 @@ public class GameState implements Serializable, Copyable<GameState> {
 
     // how much of the latest damage is kept for clients, see getDamageDealt
     private static final int DAMAGE_DEALT_LIMIT = 100;
+    // same for objects that left the stack, see getStackExits
+    private static final int STACK_EXITS_LIMIT = 100;
 
     private final Players players; // full players by ID (static list, table added order)
     private final PlayerList playerList; // full players (static list, turn order e.g. apnap)
@@ -115,6 +117,8 @@ public class GameState implements Serializable, Copyable<GameState> {
     private int permanentOrderNumber;
     private int damageDealtCount; // damage events in this game
     private List<DamageDealt> damageDealt = new ArrayList<>(); // the latest of them, oldest first
+    private int stackExitsCount; // objects that left the stack in this game
+    private List<StackExit> stackExits = new ArrayList<>(); // the latest of them, oldest first
     private final Map<UUID, FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = new HashMap<>();
     private Set<MageObjectReference> commandersToStay = new HashSet<>(); // commanders that do not go back to command zone
     // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
@@ -203,6 +207,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.damageDealtCount = state.damageDealtCount;
         this.damageDealt.addAll(state.damageDealt);
+        this.stackExitsCount = state.stackExitsCount;
+        this.stackExits.addAll(state.stackExits);
         this.applyEffectsCounter = state.applyEffectsCounter;
         this.random = state.random.copy();
         this.idGenerator = state.idGenerator.copy();
@@ -259,6 +265,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         permanentOrderNumber = 0;
         damageDealtCount = 0;
         damageDealt.clear();
+        stackExitsCount = 0;
+        stackExits.clear();
     }
 
     public void restoreForRollBack(GameState state) {
@@ -330,6 +338,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.permanentOrderNumber = state.permanentOrderNumber;
         this.damageDealtCount = state.damageDealtCount;
         this.damageDealt = new ArrayList<>(state.damageDealt);
+        this.stackExitsCount = state.stackExitsCount;
+        this.stackExits = new ArrayList<>(state.stackExits);
         this.applyEffectsCounter = state.applyEffectsCounter;
         // position only: a turn rollback restores from a stored state and then re-saves it, so the generator must not
         // be shared (undo restores it too, so cancelling an action can't be used to re-roll random results)
@@ -1147,6 +1157,28 @@ public class GameState implements Serializable, Copyable<GameState> {
      */
     public List<DamageDealt> getDamageDealt() {
         return damageDealt;
+    }
+
+    /**
+     * The latest spells and abilities that left the stack in this game, oldest first. An object that left in another way
+     * than StackExit.Reason knows (exiled, its player left) is not listed.
+     */
+    public List<StackExit> getStackExits() {
+        return stackExits;
+    }
+
+    /**
+     * Notes how a stack object left. The first reason counts: a fizzled spell also ends its resolving.
+     */
+    public void addStackExit(UUID objectId, StackExit.Reason reason) {
+        if (!stackExits.isEmpty() && stackExits.get(stackExits.size() - 1).getObjectId().equals(objectId)) {
+            return;
+        }
+        stackExitsCount++;
+        stackExits.add(new StackExit(stackExitsCount, objectId, reason));
+        if (stackExits.size() > STACK_EXITS_LIMIT) {
+            stackExits.remove(0);
+        }
     }
 
     public void handleEvent(GameEvent event, Game game) {

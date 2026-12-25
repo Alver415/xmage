@@ -18,6 +18,7 @@ import mage.filter.predicate.mageobject.MageObjectReferencePredicate;
 import mage.game.Game;
 import mage.game.GameState;
 import mage.game.MageObjectAttribute;
+import mage.game.StackExit;
 import mage.game.events.CopiedStackObjectEvent;
 import mage.game.events.EntersTheBattlefieldEvent;
 import mage.game.events.ZoneChangeEvent;
@@ -333,6 +334,7 @@ public class Spell extends StackObjectImpl implements Card {
             if (!game.isSimulation()) {
                 game.informPlayers(getName() + " has been fizzled.");
             }
+            game.getState().addStackExit(getId(), StackExit.Reason.FIZZLED);
             counter(null, /*this.getSpellAbility()*/ game);
             return false;
         } else if (this.isEnchantment(game) && this.hasSubtype(SubType.AURA, game)) {
@@ -404,6 +406,7 @@ public class Spell extends StackObjectImpl implements Card {
                 if (!game.isSimulation()) {
                     game.informPlayers(getName() + " has been fizzled.");
                 }
+                game.getState().addStackExit(getId(), StackExit.Reason.FIZZLED);
                 counter(null, /*this.getSpellAbility()*/ game);
                 return false;
             }

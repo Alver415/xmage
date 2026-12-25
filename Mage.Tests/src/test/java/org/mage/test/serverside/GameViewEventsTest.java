@@ -5,6 +5,7 @@ import mage.constants.Zone;
 import mage.game.DamageDealt;
 import mage.game.Game;
 import mage.game.GameState;
+import mage.game.StackExit;
 import mage.game.events.DamagedPlayerEvent;
 import mage.game.stack.Spell;
 import mage.game.stack.StackObject;
@@ -15,7 +16,9 @@ import org.junit.Test;
 import org.mage.test.player.TestPlayer;
 import org.mage.test.serverside.base.CardTestPlayerBase;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * What a client needs to follow a card and its damage: the whole card behind a spell, and the damage dealt.
@@ -113,6 +116,55 @@ public class GameViewEventsTest extends CardTestPlayerBase {
         setStrictChooseMode(true);
         setStopAt(1, PhaseStep.BEGIN_COMBAT);
         execute();
+    }
+
+    @Test
+    public void test_StackExits_ResolvedCounteredAndFizzled() {
+        addCard(Zone.HAND, playerA, "Lightning Bolt", 3);
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 3);
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // 2/2
+        // Counter target spell.
+        addCard(Zone.HAND, playerB, "Counterspell");
+        addCard(Zone.BATTLEFIELD, playerB, "Island", 2);
+
+        // both bolts have the same target: the second to resolve has none left
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", "Grizzly Bears");
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", "Grizzly Bears");
+        // countered
+        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerA, "Lightning Bolt", playerB);
+        castSpell(1, PhaseStep.POSTCOMBAT_MAIN, playerB, "Counterspell", "Lightning Bolt", "Lightning Bolt");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertLife(playerB, 20);
+        assertGraveyardCount(playerB, "Grizzly Bears", 1);
+        List<StackExit> exits = getGameView(playerB).getStackExits();
+        Assert.assertEquals(Arrays.asList(
+                StackExit.Reason.RESOLVED, StackExit.Reason.FIZZLED,
+                StackExit.Reason.COUNTERED, StackExit.Reason.RESOLVED
+        ), exits.stream().map(StackExit::getReason).collect(Collectors.toList()));
+        Assert.assertEquals(4, exits.get(3).getNumber());
+        Assert.assertEquals("each object leaves once", 4, exits.stream().map(StackExit::getObjectId).distinct().count());
+    }
+
+    @Test
+    public void test_StackExits_AbilityFizzled() {
+        // {T}: Prodigal Pyromancer deals 1 damage to any target.
+        addCard(Zone.BATTLEFIELD, playerA, "Prodigal Pyromancer", 2);
+        addCard(Zone.BATTLEFIELD, playerB, "Memnite"); // 1/1
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: {this} deals", "Memnite");
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "{T}: {this} deals", "Memnite");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertGraveyardCount(playerB, "Memnite", 1);
+        Assert.assertEquals(Arrays.asList(StackExit.Reason.RESOLVED, StackExit.Reason.FIZZLED),
+                getGameView(playerA).getStackExits().stream().map(StackExit::getReason).collect(Collectors.toList()));
     }
 
     private static Spell getSpell(Game game) {

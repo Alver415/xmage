@@ -528,7 +528,11 @@ public final class DecisionLog implements Serializable {
 
     private Scope actionHere(UUID playerId, String name, Supplier<List<Serializable>> description) {
         Frame top = frames().peek();
-        if (!replaying && !frozen && top != null && top.type == FrameType.DECISION) {
+        if (top == null) {
+            // done by the game, not in a decision (a trigger put on the stack): decisions made in it are top-level ones
+            return NO_SCOPE;
+        }
+        if (!replaying && !frozen && top.type == FrameType.DECISION) {
             Entry entry = new Entry(Kind.ACTION, playerId != null ? playerId : top.playerId, name);
             for (Serializable value : description.get()) {
                 entry.add(value);

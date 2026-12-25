@@ -22,6 +22,7 @@ import mage.cards.FrameStyle;
 import mage.constants.*;
 import mage.filter.predicate.mageobject.MageObjectReferencePredicate;
 import mage.game.Game;
+import mage.game.StackExit;
 import mage.game.events.CopiedStackObjectEvent;
 import mage.game.events.GameEvent;
 import mage.game.events.ZoneChangeEvent;
@@ -90,6 +91,7 @@ public class StackAbility extends StackObjectImpl implements Ability {
         if (!game.isSimulation()) {
             game.informPlayers("Ability has been fizzled: " + getRule());
         }
+        game.getState().addStackExit(getId(), StackExit.Reason.FIZZLED);
         counter(null, /*this*/ game);
         game.getStack().remove(this, game);
         return false;
