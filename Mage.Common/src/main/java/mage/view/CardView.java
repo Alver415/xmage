@@ -60,6 +60,9 @@ public class CardView extends SimpleCardView {
     private static final Logger LOGGER = Logger.getLogger(CardView.class);
 
     protected UUID parentId;
+    // the whole card this object is, by the id it has in a hand, library, graveyard or exile, when that is not its own id:
+    // a spell on the stack, a double-faced card's half on the battlefield; null otherwise and if hidden from the viewer
+    protected UUID mainCardId;
     @Expose
     protected String name; // TODO: remove duplicated field name/displayName???
     @Expose
@@ -195,6 +198,7 @@ public class CardView extends SimpleCardView {
         // generetate new ID (TODO: why new ID?)
         this.id = UUID.randomUUID();
         this.parentId = cardView.parentId;
+        this.mainCardId = cardView.mainCardId;
 
         this.name = cardView.name;
         this.displayName = cardView.displayName;
@@ -341,6 +345,14 @@ public class CardView extends SimpleCardView {
 
         // show real name and day/night button for controller or any player at the game's end
         boolean showHiddenFaceDownData = showAsControlled || (game != null && game.hasEnded());
+
+        // a face down spell or permanent must not tell other players which card it is
+        if (game != null && (showFaceUp || showHiddenFaceDownData)) {
+            Card mainCard = sourceCard.getMainCard();
+            if (mainCard != null && !mainCard.getId().equals(sourceCard.getId())) {
+                this.mainCardId = mainCard.getId();
+            }
+        }
 
         // default image info
         this.expansionSetCode = card.getExpansionSetCode();
@@ -1468,6 +1480,10 @@ public class CardView extends SimpleCardView {
             parentId = this.id;
         }
         this.id = id;
+    }
+
+    public UUID getMainCardId() {
+        return mainCardId;
     }
 
     public UUID getParentId() {

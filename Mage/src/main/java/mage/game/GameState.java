@@ -65,6 +65,9 @@ public class GameState implements Serializable, Copyable<GameState> {
     // warning, do not use another keys with same starting text cause copy code search and clean all related values
     public static final String COPIED_CARD_KEY = "CopiedCard";
 
+    // how much of the latest damage is kept for clients, see getDamageDealt
+    private static final int DAMAGE_DEALT_LIMIT = 100;
+
     private final Players players; // full players by ID (static list, table added order)
     private final PlayerList playerList; // full players (static list, turn order e.g. apnap)
     private UUID choosingPlayerId; // player that makes a choice at game start
@@ -110,6 +113,8 @@ public class GameState implements Serializable, Copyable<GameState> {
     private Map<UUID, Integer> zoneChangeCounter = new HashMap<>();
     private Map<UUID, Card> copiedCards = new HashMap<>();
     private int permanentOrderNumber;
+    private int damageDealtCount; // damage events in this game
+    private List<DamageDealt> damageDealt = new ArrayList<>(); // the latest of them, oldest first
     private final Map<UUID, FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = new HashMap<>();
     private Set<MageObjectReference> commandersToStay = new HashSet<>(); // commanders that do not go back to command zone
     // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
@@ -196,6 +201,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.zoneChangeCounter.putAll(state.zoneChangeCounter);
         this.copiedCards.putAll(state.copiedCards);
         this.permanentOrderNumber = state.permanentOrderNumber;
+        this.damageDealtCount = state.damageDealtCount;
+        this.damageDealt.addAll(state.damageDealt);
         this.applyEffectsCounter = state.applyEffectsCounter;
         this.random = state.random.copy();
         this.idGenerator = state.idGenerator.copy();
@@ -250,6 +257,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         activatingManaAbilities.clear();
         leftPlayersGames.clear();
         permanentOrderNumber = 0;
+        damageDealtCount = 0;
+        damageDealt.clear();
     }
 
     public void restoreForRollBack(GameState state) {
@@ -319,6 +328,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.zoneChangeCounter = state.zoneChangeCounter;
         this.copiedCards = state.copiedCards;
         this.permanentOrderNumber = state.permanentOrderNumber;
+        this.damageDealtCount = state.damageDealtCount;
+        this.damageDealt = new ArrayList<>(state.damageDealt);
         this.applyEffectsCounter = state.applyEffectsCounter;
         // position only: a turn rollback restores from a stored state and then re-saves it, so the generator must not
         // be shared (undo restores it too, so cancelling an action can't be used to re-roll random results)
@@ -1131,7 +1142,22 @@ public class GameState implements Serializable, Copyable<GameState> {
         }
     }
 
+    /**
+     * The latest damage dealt in this game, oldest first
+     */
+    public List<DamageDealt> getDamageDealt() {
+        return damageDealt;
+    }
+
     public void handleEvent(GameEvent event, Game game) {
+        if (event instanceof DamagedEvent && event.getAmount() > 0) {
+            damageDealtCount++;
+            damageDealt.add(new DamageDealt(damageDealtCount, event.getSourceId(), event.getTargetId(),
+                    event.getAmount(), ((DamagedEvent) event).isCombatDamage()));
+            if (damageDealt.size() > DAMAGE_DEALT_LIMIT) {
+                damageDealt.remove(0);
+            }
+        }
         watchers.watch(event, game);
         delayed.checkTriggers(event, game);
         triggers.checkTriggers(event, game);

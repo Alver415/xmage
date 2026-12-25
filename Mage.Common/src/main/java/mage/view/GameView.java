@@ -10,6 +10,7 @@ import mage.constants.TurnPhase;
 import mage.constants.Zone;
 import mage.designations.Designation;
 import mage.game.CombatDamagePreview;
+import mage.game.DamageDealt;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.GameState;
@@ -65,6 +66,7 @@ public class GameView implements Serializable {
     private final List<RevealedView> companion = new ArrayList<>();
     private final List<CombatGroupView> combat = new ArrayList<>();
     private final CombatDamagePreview combatPreview;
+    private final List<DamageDealt> damageDealt = new ArrayList<>();
     private final TurnPhase phase;
     private final PhaseStep step;
     private final UUID activePlayerId;
@@ -229,6 +231,7 @@ public class GameView implements Serializable {
             for (CombatGroup combatGroup : state.getCombat().getGroups()) {
                 combat.add(new CombatGroupView(combatGroup, game));
             }
+            damageDealt.addAll(state.getDamageDealt());
             // The game's forecast for its live state; a view of an older state has none.
             this.combatPreview = state == game.getState() ? game.getCombatDamagePreview() : null;
             if (this.myPlayerId != null) { // no watcher
@@ -333,6 +336,13 @@ public class GameView implements Serializable {
 
     public List<CombatGroupView> getCombat() {
         return combat;
+    }
+
+    /**
+     * The latest damage dealt in the game, oldest first
+     */
+    public List<DamageDealt> getDamageDealt() {
+        return damageDealt;
     }
 
     public int getTurn() {
