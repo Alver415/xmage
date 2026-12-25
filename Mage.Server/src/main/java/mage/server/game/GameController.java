@@ -30,6 +30,7 @@ import mage.game.match.Match;
 import mage.cards.decks.DeckCardLists;
 import mage.interfaces.Action;
 import mage.players.Player;
+import mage.players.PlayerType;
 import mage.server.Main;
 import mage.server.User;
 import mage.server.managers.ManagerFactory;
@@ -92,7 +93,6 @@ public class GameController implements GameCallback {
     private final UUID tableId;
     private final UUID choosingPlayerId;
     private Future<?> gameFuture;
-    private boolean useResponseIdleTimeout = true; // control currently active player (if no response for 600 seconds then concede him)
     private final GameOptions gameOptions;
 
     private ConcurrentHashMap<UUID, GameView> defaultGameViews = new ConcurrentHashMap<>(); // default game views on first connect
@@ -125,7 +125,6 @@ public class GameController implements GameCallback {
         this.tableId = tableId;
         this.choosingPlayerId = choosingPlayerId;
         this.gameOptions = gameOptions;
-        this.useResponseIdleTimeout = game.getPlayers().values().stream().filter(Player::isHuman).count() > 1;
         init();
     }
 
@@ -881,6 +880,37 @@ public class GameController implements GameCallback {
         return TimelineSeekStatus.WAITING_FOR_PERMISSION;
     }
 
+    /**
+     * A user lets an AI play on for them, or another AI than now, or plays on themselves (type HUMAN): see
+     * Game.changeController. The user keeps the player's session, and sees the game as before.
+     *
+     * @param skill the AI's, unused for a person
+     * @throws IllegalArgumentException if no such player can play a game
+     * @throws IllegalStateException    if it isn't possible now (with the reason)
+     */
+    public void setController(UUID userId, PlayerType playerType, int skill) {
+        requireTimeline();
+        if (!playerType.isWorkablePlayer() || !PlayerFactory.instance.getPlayerTypes().contains(playerType)) {
+            throw new IllegalArgumentException("A " + playerType + " player can't play a game");
+        }
+        UUID playerId = getPlayerId(userId);
+        Player player = playerId == null ? null : game.getPlayer(playerId);
+        if (player == null || !isPlaying(player)) {
+            throw new IllegalStateException("Only a player in the game can let someone else play on");
+        }
+        User user = managerFactory.userManager().getUser(userId)
+                .orElseThrow(() -> new IllegalStateException("User not found"));
+        // before the change: the game says nothing while it goes through its last decisions again
+        game.informPlayers(player.getLogName() + (playerType.isAI() ? " is played by an AI now" : " is played by a person now"));
+        game.changeController(playerId, current -> {
+            Player changed = PlayerFactory.instance.convertPlayer(playerType, current, skill);
+            if (changed.isHuman()) {
+                changed.setUserData(user.getUserData());
+            }
+            return changed;
+        });
+    }
+
     private UUID requireTimelinePlayer(UUID userId) {
         UUID playerId = getPlayerId(userId);
         Player player = playerId == null ? null : game.getPlayer(playerId);
@@ -1459,7 +1489,8 @@ public class GameController implements GameCallback {
             throw new IllegalArgumentException("Can't find real turn controller for player id: " + playerId);
         }
 
-        if (gameSessions.containsKey(realPlayerController.getId())) {
+        // an AI that plays on for a user decides by itself (see setController)
+        if (gameSessions.containsKey(realPlayerController.getId()) && realPlayerController.isHuman()) {
             startResponseIdleTimeout(realPlayerController.getId());
             command.execute(realPlayerController.getId());
         }
@@ -1507,7 +1538,8 @@ public class GameController implements GameCallback {
     }
 
     private void startResponseIdleTimeout(final UUID playerId) {
-        if (!useResponseIdleTimeout) {
+        // control currently active player (if no response for 600 seconds then concede him), if anybody waits for them
+        if (game.getPlayers().values().stream().filter(Player::isHuman).count() <= 1) {
             return;
         }
         stopResponseIdleTimeout();

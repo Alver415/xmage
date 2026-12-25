@@ -158,6 +158,15 @@ public interface MageServer {
      */
     mage.view.TimelineSeekStatus gameHoldTimeline(UUID gameId, String sessionId, boolean hold) throws MageException;
 
+    /**
+     * A player lets an AI play on for them, or another AI than now, or plays on themselves (type HUMAN), at their next
+     * decision: at once if they are making one. The user stays the player's: they see the game and can take it back.
+     *
+     * @param skill the AI's, unused for a person
+     * @throws MageException with the reason, if it isn't possible now
+     */
+    void gameSetController(UUID gameId, String sessionId, PlayerType playerType, int skill) throws MageException;
+
     DraftPickView sendDraftCardPick(UUID draftId, String sessionId, UUID cardId, Set<UUID> hiddenCards) throws MageException;
 
     void sendDraftCardMark(UUID draftId, String sessionId, UUID cardId) throws MageException;

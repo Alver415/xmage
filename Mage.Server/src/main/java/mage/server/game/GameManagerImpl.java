@@ -3,6 +3,7 @@ package mage.server.game;
 import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
+import mage.players.PlayerType;
 import mage.game.Game;
 import mage.game.GameOptions;
 import mage.server.managers.GameManager;
@@ -151,6 +152,11 @@ public class GameManagerImpl implements GameManager {
     @Override
     public TimelineSeekStatus holdTimeline(UUID gameId, UUID userId, boolean hold) {
         return requireGameController(gameId).holdTimeline(userId, hold);
+    }
+
+    @Override
+    public void setController(UUID gameId, UUID userId, PlayerType playerType, int skill) {
+        requireGameController(gameId).setController(userId, playerType, skill);
     }
 
     private GameController requireGameController(UUID gameId) {

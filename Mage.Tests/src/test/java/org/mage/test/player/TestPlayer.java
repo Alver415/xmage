@@ -3483,6 +3483,11 @@ public class TestPlayer implements Player, ScriptedCommands {
     }
 
     @Override
+    public void setHuman(boolean human) {
+        // always a computer player, see isHuman and isComputer
+    }
+
+    @Override
     public boolean isComputer() {
         // all players in unit tests are computers, so it allows testing different logic (Human vs AI)
         if (isTestMode()) {

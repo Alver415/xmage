@@ -6,7 +6,9 @@ import mage.players.DecisionLog;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -27,7 +29,7 @@ import java.util.UUID;
  */
 public final class TimelineRecordJson {
 
-    public static final int FORMAT = 1;
+    public static final int FORMAT = 2;
 
     private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
@@ -42,6 +44,9 @@ public final class TimelineRecordJson {
         JsonArray players = new JsonArray();
         record.getPlayers().forEach(id -> players.add(id.toString()));
         root.add("players", players);
+        JsonArray humans = new JsonArray();
+        record.getHumans().forEach(id -> humans.add(id.toString()));
+        root.add("humans", humans);
         root.add("chooser", id(record.getChoosingPlayerId()));
         JsonArray branches = new JsonArray();
         for (TimelineRecord.Branch branch : record.getBranches()) {
@@ -99,6 +104,8 @@ public final class TimelineRecordJson {
             }
             List<UUID> players = new ArrayList<>();
             root.getAsJsonArray("players").forEach(id -> players.add(UUID.fromString(id.getAsString())));
+            Set<UUID> humans = new LinkedHashSet<>();
+            root.getAsJsonArray("humans").forEach(id -> humans.add(UUID.fromString(id.getAsString())));
             List<TimelineRecord.Branch> branches = new ArrayList<>();
             for (JsonElement element : root.getAsJsonArray("branches")) {
                 JsonObject json = element.getAsJsonObject();
@@ -124,7 +131,7 @@ public final class TimelineRecordJson {
             }
             JsonObject position = root.getAsJsonObject("position");
             return new TimelineRecord(Long.parseLong(root.get("randomSeed").getAsString()),
-                    Long.parseLong(root.get("idSeed").getAsString()), players, id(root.get("chooser")), branches,
+                    Long.parseLong(root.get("idSeed").getAsString()), players, humans, id(root.get("chooser")), branches,
                     new TimelinePosition(position.get("branch").getAsInt(), position.get("point").getAsInt()));
         } catch (IllegalArgumentException e) {
             throw e;

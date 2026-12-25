@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Wraps a player of a game to separate its decisions from the rules, for deterministic replay.
@@ -29,12 +30,16 @@ import java.util.function.Supplier;
  * When the game has a DecisionLog, decisions are recorded to it, or on replay taken from it: the wrapped player is
  * then not asked at all, the recorded actions are carried out and the recorded result returned.
  * <p>
+ * As the game knows its players only by their wrappers, the wrapped player can be replaced by one that decides
+ * differently (a person instead of an AI, see Game.changeController).
+ * <p>
  * Everything else is delegated unchanged. Most of this class is generated from the Player interface: when the
  * interface changes, add the new methods the same way (decisions through decide/decideValue).
  */
 public class RecordingPlayer implements Player {
 
-    private final Player delegate;
+    private Player delegate;
+    private boolean decidedByHuman; // the wrapped player's kind; its isHuman is the game's state, see recordWhoPlays
 
     /**
      * The wrapped player, or the player itself if it isn't wrapped.
@@ -48,6 +53,59 @@ public class RecordingPlayer implements Player {
             throw new IllegalArgumentException("Player is already wrapped: " + delegate.getName());
         }
         this.delegate = delegate;
+        this.decidedByHuman = delegate.isHuman();
+    }
+
+    /**
+     * Game thread, while no code of the wrapped player runs: replaces it (see Game.changeController).
+     *
+     * @param newController makes the new player from the one until now: same id, name and state
+     */
+    public void changeController(UnaryOperator<Player> newController) {
+        Player old = delegate.getRealPlayer();
+        Player changed = newController.apply(old);
+        if (changed instanceof RecordingPlayer || !changed.getId().equals(old.getId())) {
+            throw new IllegalArgumentException("Wrong code usage: a new controller must be the same player, not " + changed);
+        }
+        decidedByHuman = changed.isHuman();
+        changed.setHuman(old.isHuman()); // until the game's next decision, see recordWhoPlays
+        changed.abortReset(); // the old one may have been stopped to replace it
+        if (changed.getMatchPlayer() != null) {
+            changed.getMatchPlayer().setPlayer(changed);
+        }
+        delegate = changed;
+    }
+
+    /**
+     * Before a decision is recorded: the players whose controller is of another kind (person or AI) than the game's
+     * state says change now, and the log keeps it. So it holds after a controller changed, after going back to before
+     * that, and in a saved game loaded with other players.
+     */
+    private static void recordWhoPlays(DecisionLog log, Game game) {
+        for (Player player : game.getPlayers().values()) {
+            if (player instanceof RecordingPlayer && player.isHuman() != ((RecordingPlayer) player).decidedByHuman) {
+                boolean human = ((RecordingPlayer) player).decidedByHuman;
+                log.playedBy(player.getId(), human);
+                playedBy(player, human, game);
+            }
+        }
+    }
+
+    private static void replayWhoPlays(DecisionLog log, Game game) {
+        DecisionLog.Entry entry;
+        while ((entry = log.nextPlayedBy()) != null) {
+            playedBy(game.getPlayer(entry.getPlayerId()), (Boolean) entry.get(0), game);
+        }
+    }
+
+    private static void playedBy(Player player, boolean human, Game game) {
+        player.setHuman(human);
+        if (!human) {
+            // an AI can't control another player's turn (see PlayerImpl.controlPlayersTurn): they get it back
+            for (UUID controlledId : new ArrayList<>(player.getPlayersUnderYourControl())) {
+                game.getPlayer(controlledId).setGameUnderYourControl(game, true);
+            }
+        }
     }
 
     public Player getDelegate() {
@@ -56,7 +114,9 @@ public class RecordingPlayer implements Player {
 
     @Override
     public RecordingPlayer copy() {
-        return new RecordingPlayer(delegate.copy());
+        RecordingPlayer copy = new RecordingPlayer(delegate.copy());
+        copy.decidedByHuman = decidedByHuman;
+        return copy;
     }
 
     @Override
@@ -110,6 +170,7 @@ public class RecordingPlayer implements Player {
         }
         log.beforeDecision(getId(), method);
         if (log.isReplaying()) {
+            replayWhoPlays(log, game);
             log.expectBegin(getId(), method);
             try (DecisionLog.Scope ignored = log.enterDecision(getId(), source, target)) {
                 DecisionLog.Entry action;
@@ -121,11 +182,17 @@ public class RecordingPlayer implements Player {
             readFilledIn(end, target, choice, source, game);
             return fromLog.apply(end.get(0));
         }
+        if (log.isTopLevel()) {
+            recordWhoPlays(log, game);
+        }
         log.begin(getId(), method);
         T result;
         try (DecisionLog.Scope ignored = log.enterDecision(getId(), source, target);
              ObjectIds.Scope suspended = ObjectIds.suspend()) {
-            result = call.get();
+            game.applyControllerChange(getId());
+            do {
+                result = call.get();
+            } while (game.applyControllerChange(getId())); // replaced while being asked: ask the new one
         }
         DecisionLog.Entry end = log.end(getId(), method);
         end.add(toLog.apply(result));
@@ -1174,6 +1241,11 @@ public class RecordingPlayer implements Player {
     @Override
     public boolean isHuman() {
         return delegate.isHuman();
+    }
+
+    @Override
+    public void setHuman(boolean p0) {
+        delegate.setHuman(p0);
     }
 
     @Override

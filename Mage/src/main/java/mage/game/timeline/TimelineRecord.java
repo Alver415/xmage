@@ -77,6 +77,7 @@ public final class TimelineRecord implements Serializable {
     private final long randomSeed;
     private final long idSeed;
     private final List<UUID> players;
+    private final Set<UUID> humans;
     private final UUID choosingPlayerId;
     private final List<Branch> branches;
     private final TimelinePosition position;
@@ -85,16 +86,19 @@ public final class TimelineRecord implements Serializable {
      * @param randomSeed the game's start seed for random draws (Game.getRandomSeed)
      * @param idSeed     the seed of the game's object ids (GameState.getIdGenerator)
      * @param players          the game's players, in the game's order
+     * @param humans           the players a person played when the game started (the log has the changes, see
+     *                         DecisionLog.Kind.PLAYED_BY); who plays the loaded game doesn't matter
      * @param choosingPlayerId the player the game was told chooses who starts (Game.start), null when the game
      *                         picked one itself (the first game of a match)
      * @param branches         parents before their children, the first branch first
      * @param position         where the game was
      */
-    public TimelineRecord(long randomSeed, long idSeed, List<UUID> players, UUID choosingPlayerId, List<Branch> branches,
-                          TimelinePosition position) {
+    public TimelineRecord(long randomSeed, long idSeed, List<UUID> players, Set<UUID> humans, UUID choosingPlayerId,
+                          List<Branch> branches, TimelinePosition position) {
         this.randomSeed = randomSeed;
         this.idSeed = idSeed;
         this.players = Collections.unmodifiableList(new ArrayList<>(players));
+        this.humans = Collections.unmodifiableSet(new LinkedHashSet<>(humans));
         this.choosingPlayerId = choosingPlayerId;
         this.branches = Collections.unmodifiableList(new ArrayList<>(branches));
         this.position = position;
@@ -110,6 +114,10 @@ public final class TimelineRecord implements Serializable {
 
     public List<UUID> getPlayers() {
         return players;
+    }
+
+    public Set<UUID> getHumans() {
+        return humans;
     }
 
     public UUID getChoosingPlayerId() {
@@ -128,7 +136,7 @@ public final class TimelineRecord implements Serializable {
      * The same record at another position (a saved game loaded at another point of its timeline).
      */
     public TimelineRecord at(TimelinePosition position) {
-        return new TimelineRecord(randomSeed, idSeed, players, choosingPlayerId, branches, position);
+        return new TimelineRecord(randomSeed, idSeed, players, humans, choosingPlayerId, branches, position);
     }
 
     /**
@@ -161,7 +169,9 @@ public final class TimelineRecord implements Serializable {
             }
             mapped.add(new Branch(branch.id, branch.parentId, branch.forkPoint, branch.forkEntry, entries, points));
         }
-        return new TimelineRecord(randomSeed, idSeed, newPlayers, (UUID) remap(choosingPlayerId, map), mapped, position);
+        Set<UUID> newHumans = new LinkedHashSet<>();
+        humans.forEach(id -> newHumans.add(map.get(id)));
+        return new TimelineRecord(randomSeed, idSeed, newPlayers, newHumans, (UUID) remap(choosingPlayerId, map), mapped, position);
     }
 
     private static Serializable remap(Serializable value, Map<UUID, UUID> map) {

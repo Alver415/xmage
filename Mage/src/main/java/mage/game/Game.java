@@ -771,6 +771,32 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
     }
 
     /**
+     * Lets someone else make a player's decisions from now on, from any thread: a person instead of an AI, an AI
+     * instead of a person who left, or another AI. The player stays the same one for the game and the other players.
+     * <p>
+     * It happens at the player's next decision, at once if they are making one now: that decision is asked again, of
+     * the new controller. Nobody else's decision is lost, unless the player's is part of it (such as a vote).
+     *
+     * @param newController makes the new player from the one until now, on the game thread: same id, name and state
+     * @throws IllegalArgumentException if there is no such player
+     * @throws IllegalStateException    if the game has no timeline (it goes back to ask again)
+     */
+    default void changeController(UUID playerId, java.util.function.UnaryOperator<Player> newController) {
+        throw new IllegalStateException("this game has no timeline");
+    }
+
+    /**
+     * Game thread, before a player is asked for a decision and once they made it: carries out a change of their
+     * controller (see changeController).
+     *
+     * @return true if the player was replaced and must be asked (again) right here; false if there is nothing to do, or
+     * the game goes back to ask again
+     */
+    default boolean applyControllerChange(UUID askedPlayerId) {
+        return false;
+    }
+
+    /**
      * Game thread, once the game ended: waits until a player goes back on its timeline (seekTimeline), and plays on
      * from there to the next end. The game is not over meanwhile, and its winner is the last end's.
      *

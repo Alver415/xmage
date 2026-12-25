@@ -3,6 +3,7 @@ package mage.game.timeline;
 import mage.constants.PhaseStep;
 import mage.game.Game;
 import mage.players.DecisionLog;
+import mage.players.Player;
 import org.apache.log4j.Logger;
 
 import java.util.*;
@@ -106,6 +107,7 @@ public final class GameTimeline implements DecisionLog.Listener {
     private TimelinePoint lastPoint;
     private final List<String> logAfter = new ArrayList<>();
     private UUID choosingPlayerId; // see TimelineRecord.getChoosingPlayerId
+    private final Set<UUID> humans = new HashSet<>(); // see TimelineRecord.getHumans
 
     public GameTimeline(Game game, CheckpointStore store, int maxCheckpoints) {
         this.game = game;
@@ -128,6 +130,7 @@ public final class GameTimeline implements DecisionLog.Listener {
             throw new IllegalStateException("timeline already started");
         }
         this.choosingPlayerId = choosingPlayerId;
+        game.getPlayers().values().stream().filter(Player::isHuman).map(Player::getId).forEach(humans::add);
         log = DecisionLog.record();
         log.setListener(this);
         current = newBranch(null, 0, log.line());
@@ -148,6 +151,8 @@ public final class GameTimeline implements DecisionLog.Listener {
             throw new IllegalStateException("timeline already started");
         }
         choosingPlayerId = record.getChoosingPlayerId();
+        humans.addAll(record.getHumans());
+        game.getPlayers().values().forEach(player -> player.setHuman(humans.contains(player.getId())));
         for (TimelineRecord.Branch saved : record.getBranches()) {
             TimelineBranch parent = null;
             if (saved.getParentId() >= 0) {
@@ -227,7 +232,7 @@ public final class GameTimeline implements DecisionLog.Listener {
                     line.subList(forkEntry, end), points));
         }
         return new TimelineRecord(game.getRandomSeed(), game.getState().getIdGenerator().getSeed(),
-                new ArrayList<>(game.getState().getPlayers().keySet()), choosingPlayerId, saved, getPosition());
+                new ArrayList<>(game.getState().getPlayers().keySet()), humans, choosingPlayerId, saved, getPosition());
     }
 
     public void addListener(Consumer<TimelineEvent> listener) {
@@ -306,6 +311,13 @@ public final class GameTimeline implements DecisionLog.Listener {
             point++;
         }
         return point;
+    }
+
+    /**
+     * Whether the first turn started: only then the game can go back.
+     */
+    public synchronized boolean hasCheckpoint() {
+        return !checkpoints.isEmpty();
     }
 
     public synchronized int getCheckpointCount() {

@@ -3,6 +3,7 @@ package mage.server.managers;
 import mage.cards.decks.DeckCardLists;
 import mage.constants.ManaType;
 import mage.constants.PlayerAction;
+import mage.players.PlayerType;
 import mage.game.Game;
 import mage.game.GameOptions;
 import mage.server.game.GameController;
@@ -54,6 +55,11 @@ public interface GameManager {
      * Holds the game on its timeline, or ends a hold (see GameController.holdTimeline).
      */
     mage.view.TimelineSeekStatus holdTimeline(UUID gameId, UUID userId, boolean hold);
+
+    /**
+     * Lets an AI, or the user, play on (see GameController.setController).
+     */
+    void setController(UUID gameId, UUID userId, PlayerType playerType, int skill);
 
     boolean watchGame(UUID gameId, UUID userId);
 

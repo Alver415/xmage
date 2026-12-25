@@ -153,6 +153,16 @@ public class HumanPlayer extends PlayerImpl {
     }
 
     /**
+     * A person who plays on for any other player, see Game.changeController. Their settings come with setUserData
+     *
+     * @param skill unused, as every player type has this constructor (see PlayerFactory.convertPlayer)
+     */
+    public HumanPlayer(final PlayerImpl sourcePlayer, int skill) {
+        this(sourcePlayer, new PlayerResponse());
+        resetPlayerPassedActions();
+    }
+
+    /**
      * Make fake player from any other
      */
     public HumanPlayer(final PlayerImpl sourcePlayer, final PlayerResponse sourceResponse) {
@@ -343,7 +353,8 @@ public class HumanPlayer extends PlayerImpl {
                 try {
                     // async command can come before open, so make sure it will be processing
                     // it's fix race condition bugs with concede lost (related to test lab, but also for real games with slow watchers)
-                    if (!response.hasAnswer() && !response.hasAsyncCommand()) {
+                    // same for an abort: its notify is gone if it came before the wait
+                    if (!response.hasAnswer() && !response.hasAsyncCommand() && !abort) {
                         // start waiting a response.notifyAll command from CALL thread (client answer)
                         response.wait();
                     } else {

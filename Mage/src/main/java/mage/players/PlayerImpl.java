@@ -2268,6 +2268,11 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     @Override
+    public void setHuman(boolean human) {
+        this.human = human;
+    }
+
+    @Override
     public Library getLibrary() {
         return library;
     }

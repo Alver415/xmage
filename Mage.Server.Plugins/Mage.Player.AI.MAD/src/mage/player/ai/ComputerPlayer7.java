@@ -3,6 +3,7 @@ package mage.player.ai;
 import mage.abilities.Ability;
 import mage.constants.RangeOfInfluence;
 import mage.game.Game;
+import mage.players.PlayerImpl;
 import mage.player.ai.score.GameStateEvaluator2;
 import mage.util.ObjectIds;
 import org.apache.log4j.Logger;
@@ -25,6 +26,10 @@ public class ComputerPlayer7 extends ComputerPlayer6 {
         super(name, range, skill);
     }
 
+    protected ComputerPlayer7(final PlayerImpl player, int skill) {
+        super(player, skill);
+    }
+
     public ComputerPlayer7(final ComputerPlayer7 player) {
         super(player);
         this.allowBadMoves = player.allowBadMoves;
@@ -44,6 +49,9 @@ public class ComputerPlayer7 extends ComputerPlayer6 {
     }
 
     private boolean priorityPlay(Game game) {
+        if (game.executingRollback()) {
+            return false; // the game goes back: don't think about it
+        }
         game.getState().setPriorityPlayerId(playerId);
         game.firePriorityEvent(playerId);
         switch (game.getTurnStepType()) {

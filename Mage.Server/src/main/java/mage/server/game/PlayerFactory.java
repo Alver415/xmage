@@ -4,6 +4,7 @@ package mage.server.game;
 
 import mage.constants.RangeOfInfluence;
 import mage.players.Player;
+import mage.players.PlayerImpl;
 import mage.players.PlayerType;
 import org.apache.log4j.Logger;
 
@@ -38,6 +39,20 @@ public enum PlayerFactory {
             logger.fatal("PlayerFactory error ", ex);
         }
         return Optional.empty();
+    }
+
+    /**
+     * A player of another type who plays on for the given one: same id, name and state (see Game.changeController).
+     *
+     * @param player the player itself, not a wrapper of it
+     */
+    public Player convertPlayer(PlayerType playerType, Player player, int skill) {
+        try {
+            Class<?> playerTypeClass = playerTypes.get(playerType);
+            return (Player) playerTypeClass.getConstructor(PlayerImpl.class, int.class).newInstance(player, skill);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Can't make a player of type " + playerType, e);
+        }
     }
 
     public Set<PlayerType> getPlayerTypes() {

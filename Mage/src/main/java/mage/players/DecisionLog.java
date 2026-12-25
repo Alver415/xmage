@@ -20,7 +20,8 @@ import java.util.function.Supplier;
  * <p>
  * Each decision is a BEGIN entry, the ACTION entries the player carried out while deciding (activate an ability,
  * declare an attacker, add a target...), then an END entry with the result. Decisions made inside those actions
- * (targets of an activated ability, mana payment) are nested BEGIN..END blocks.
+ * (targets of an activated ability, mana payment) are nested BEGIN..END blocks. A PLAYED_BY entry before a top-level
+ * decision tells that from there on a person, or an AI, plays a player (see Game.changeController).
  * <p>
  * What is recorded follows a stack of frames on the game thread: a decision is recorded unless it is made inside
  * another decision (that is AI thinking, which a replay does not run), and an action is recorded when it is carried
@@ -31,7 +32,7 @@ import java.util.function.Supplier;
 public final class DecisionLog implements Serializable {
 
     public enum Kind {
-        BEGIN, ACTION, END
+        BEGIN, ACTION, END, PLAYED_BY
     }
 
     public static final class Entry implements Serializable {
@@ -175,6 +176,7 @@ public final class DecisionLog implements Serializable {
     private int liveFrom = Integer.MAX_VALUE; // replays until this entry, then records (see replayUntil)
     private boolean forkPending; // live, but the line still has the entries of the old future after position
     private List<Entry> oldLine; // recording the first decision after forkPending into a copy, see afterDecision
+    private transient volatile UUID askedPlayerId; // see getAskedPlayerId
     private volatile boolean frozen; // records and replays nothing (a seek is on its way, see freeze)
     private int openTopLevel = -1; // recording: entry index of the open top-level decision's BEGIN
     private transient Listener listener;
@@ -415,6 +417,20 @@ public final class DecisionLog implements Serializable {
         return top == null || top.type == FrameType.ACTION;
     }
 
+    /**
+     * No decision is being made, so the next one is a top-level one.
+     */
+    boolean isTopLevel() {
+        return frames().isEmpty();
+    }
+
+    /**
+     * The player who is making a decision, from any thread; null when none is.
+     */
+    public UUID getAskedPlayerId() {
+        return askedPlayerId;
+    }
+
     UUID currentDecisionPlayer() {
         Frame top = frames().peek();
         return top != null && top.type == FrameType.DECISION ? top.playerId : null;
@@ -428,6 +444,15 @@ public final class DecisionLog implements Serializable {
             entries.add(entry);
         }
         return entry;
+    }
+
+    /**
+     * From the next decision on, a person or an AI plays the player.
+     */
+    void playedBy(UUID playerId, boolean human) {
+        if (!frozen) {
+            entries.add(new Entry(Kind.PLAYED_BY, playerId, "playedBy").add(human));
+        }
     }
 
     Entry end(UUID playerId, String method) {
@@ -453,7 +478,10 @@ public final class DecisionLog implements Serializable {
         frames().push(new Frame(FrameType.DECISION, playerId, ability, target));
         DecisionLog previous = DECIDING.get();
         DECIDING.set(this);
+        UUID askedBefore = askedPlayerId;
+        askedPlayerId = playerId;
         return () -> {
+            askedPlayerId = askedBefore;
             frames().pop();
             if (previous == null) {
                 DECIDING.remove();
@@ -597,6 +625,16 @@ public final class DecisionLog implements Serializable {
             text.append(i == position ? "\n  > " : "\n    ").append(i).append(' ').append(entries.get(i));
         }
         return new ReplayMismatchException(text.toString());
+    }
+
+    /**
+     * The PLAYED_BY entry that comes next, or null when something else does.
+     */
+    Entry nextPlayedBy() {
+        if (position < entries.size() && entries.get(position).kind == Kind.PLAYED_BY) {
+            return entries.get(position++);
+        }
+        return null;
     }
 
     Entry expectBegin(UUID playerId, String method) {

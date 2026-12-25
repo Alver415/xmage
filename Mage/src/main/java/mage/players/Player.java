@@ -73,6 +73,12 @@ public interface Player extends MageItem, Copyable<Player> {
      */
     boolean isHuman();
 
+    /**
+     * Whether a person makes this player's decisions is part of the game's state, as rules code asks isHuman: a replay
+     * needs the answer it had then. Who really decides is up to the player's controller, see Game.changeController.
+     */
+    void setHuman(boolean human);
+
     boolean isTestMode();
 
     void setTestMode(boolean value);

@@ -43,6 +43,18 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
     public ComputerPlayerMCTS(String name, RangeOfInfluence range, int skill) {
         super(name, range);
         human = false;
+        initSkill(skill);
+    }
+
+    /**
+     * An AI that plays on for any other player, see Game.changeController
+     */
+    public ComputerPlayerMCTS(final PlayerImpl player, int skill) {
+        super(player);
+        initSkill(skill);
+    }
+
+    private void initSkill(int skill) {
         maxThinkTime = (int) (skill * THINK_TIME_MULTIPLIER);
         poolSize = Runtime.getRuntime().availableProcessors();
     }
@@ -67,6 +79,9 @@ public class ComputerPlayerMCTS extends ComputerPlayer {
 
     @Override
     public boolean priority(Game game) {
+        if (game.executingRollback()) {
+            return false; // the game goes back: don't think about it
+        }
         if (game.getTurnStepType() == PhaseStep.UPKEEP) {
             if (!lastPhase.equals(game.getTurn().getValue(game.getTurnNum()))) {
                 logList(game.getTurn().getValue(game.getTurnNum()) + name + " hand: ", new ArrayList(hand.getCards(game)));

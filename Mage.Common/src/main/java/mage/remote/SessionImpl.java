@@ -1502,6 +1502,24 @@ public class SessionImpl implements Session {
     }
 
     @Override
+    public boolean setController(UUID gameId, PlayerType playerType, int skill) {
+        try {
+            if (isConnected()) {
+                ActionData actionData = new ActionData("SET_CONTROLLER", gameId, getSessionId());
+                actionData.value = playerType + ", " + skill;
+                appendJsonLog(actionData);
+                server.gameSetController(gameId, sessionId, playerType, skill);
+                return true;
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return false;
+    }
+
+    @Override
     public TimelineSeekStatus holdTimeline(UUID gameId, boolean hold) {
         try {
             if (isConnected()) {

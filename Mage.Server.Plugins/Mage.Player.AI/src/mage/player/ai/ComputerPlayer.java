@@ -94,7 +94,8 @@ public class ComputerPlayer extends PlayerImpl {
     }
 
     /**
-     * Copy-conversion constructor to wrap any player (including HumanPlayer/TestPlayer) as a simulated ComputerPlayer.
+     * Copy-conversion constructor to make a ComputerPlayer from any player (including HumanPlayer/TestPlayer): a simulated
+     * one, or one that plays on for them (see Game.changeController).
      */
     protected ComputerPlayer(final PlayerImpl player) {
         super(player);
@@ -1186,22 +1187,5 @@ public class ComputerPlayer extends PlayerImpl {
         }
 
         return this.getId().equals(obj.getId());
-    }
-
-    @Override
-    public boolean isHuman() {
-        if (human) {
-            throw new IllegalStateException("Computer player can't be Human");
-        } else {
-            return false;
-        }
-    }
-
-    @Override
-    public void restore(Player player) {
-        if (!(player instanceof ComputerPlayer)) {
-            throw new IllegalArgumentException("Wrong code usage: can't restore from player class " + player.getClass().getSimpleName());
-        }
-        super.restore(player);
     }
 }

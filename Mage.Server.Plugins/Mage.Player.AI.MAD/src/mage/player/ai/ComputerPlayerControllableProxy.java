@@ -16,6 +16,7 @@ import mage.game.draft.Draft;
 import mage.game.match.Match;
 import mage.game.tournament.Tournament;
 import mage.players.Player;
+import mage.players.PlayerImpl;
 import mage.target.Target;
 import mage.target.TargetAmount;
 import mage.target.TargetCard;
@@ -46,6 +47,13 @@ public class ComputerPlayerControllableProxy extends ComputerPlayer7 {
 
     public ComputerPlayerControllableProxy(String name, RangeOfInfluence range, int skill) {
         super(name, range, skill);
+    }
+
+    /**
+     * An AI that plays on for any other player, see Game.changeController
+     */
+    public ComputerPlayerControllableProxy(final PlayerImpl player, int skill) {
+        super(player, skill);
     }
 
     public ComputerPlayerControllableProxy(final ComputerPlayerControllableProxy player) {
@@ -359,8 +367,11 @@ public class ComputerPlayerControllableProxy extends ComputerPlayer7 {
 
     @Override
     public void abort() {
-        // TODO: need research, is it require real player call? Concede/leave/timeout works by default
         super.abort();
+        // under control: the one asked is a fake player (see prepareControllableProxy), who goes on until aborted
+        if (!this.isGameUnderControl() && this.lastControllingPlayer != null) {
+            this.lastControllingPlayer.abort();
+        }
     }
 
     @Override

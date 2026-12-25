@@ -27,6 +27,7 @@ import mage.player.ai.score.GameStateEvaluator2;
 import mage.player.ai.util.CombatInfo;
 import mage.player.ai.util.CombatUtil;
 import mage.players.Player;
+import mage.players.PlayerImpl;
 import mage.target.Target;
 import mage.target.TargetAmount;
 import mage.target.TargetCard;
@@ -89,6 +90,18 @@ public class ComputerPlayer6 extends ComputerPlayer {
 
     public ComputerPlayer6(String name, RangeOfInfluence range, int skill) {
         super(name, range);
+        initSkill(skill);
+    }
+
+    /**
+     * An AI that plays on for any other player, see Game.changeController
+     */
+    protected ComputerPlayer6(final PlayerImpl player, int skill) {
+        super(player);
+        initSkill(skill);
+    }
+
+    private void initSkill(int skill) {
         if (skill < 4) {
             maxDepth = 4; // TODO: can be increased to support better calculations? (example = 8, skill * 2)
         } else {

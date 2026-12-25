@@ -886,6 +886,20 @@ public class MageServerImpl implements MageServer {
     }
 
     @Override
+    public void gameSetController(final UUID gameId, final String sessionId, final PlayerType playerType, final int skill) throws MageException {
+        // answered when it's done or refused, as the timeline's commands
+        executeWithResult("gameSetController", sessionId, new ActionWithBooleanResult() {
+            @Override
+            public Boolean execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                managerFactory.gameManager().setController(gameId, userId, playerType, skill);
+                return true;
+            }
+        });
+    }
+
+    @Override
     public boolean roomWatchTable(final String sessionId, final UUID roomId, final UUID tableId) throws MageException {
         return executeWithResult("setUserData", sessionId, new ActionWithBooleanResult() {
             @Override

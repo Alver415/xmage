@@ -20,7 +20,7 @@ public class MatchPlayer implements Serializable {
     private boolean matchWinner;
 
     private Deck deck;
-    private final Player player;
+    private Player player;
     private final String name;
 
     private boolean quit;
@@ -130,6 +130,13 @@ public class MatchPlayer implements Serializable {
             deck.getSideboard().remove(card);
         }
         return deck;
+    }
+
+    /**
+     * The same player with another controller, see Game.changeController.
+     */
+    public void setPlayer(Player player) {
+        this.player = player;
     }
 
     public Player getPlayer() {

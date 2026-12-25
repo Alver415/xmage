@@ -139,7 +139,7 @@ public class TimelineRecordTest extends CardTestPlayerBase {
         TimelineRecord.Branch branch = new TimelineRecord.Branch(0, -1, 0, 0, Collections.singletonList(
                 DecisionLog.Entry.of(DecisionLog.Kind.BEGIN, UUID.randomUUID(), "priority",
                         Collections.singletonList(new Date()))), Collections.emptyList());
-        TimelineRecord record = new TimelineRecord(1, 2, Collections.emptyList(), null, Collections.singletonList(branch),
+        TimelineRecord record = new TimelineRecord(1, 2, Collections.emptyList(), Collections.emptySet(), null, Collections.singletonList(branch),
                 new TimelinePosition(0, 0));
         try {
             TimelineRecordJson.write(record);

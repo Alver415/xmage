@@ -81,4 +81,10 @@ public interface GamePlay {
      */
     mage.view.TimelineSeekStatus holdTimeline(UUID gameId, boolean hold);
 
+    /**
+     * Lets an AI play on for this player, or plays on themselves (type HUMAN), see MageServer.gameSetController. False on
+     * error (reported, with the reason).
+     */
+    boolean setController(UUID gameId, mage.players.PlayerType playerType, int skill);
+
 }

@@ -89,7 +89,9 @@ import java.io.Serializable;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -160,6 +162,7 @@ public abstract class GameImpl implements Game {
     // whole history of the game, see GameOptions.timelineEnabled
     private transient GameTimeline timeline;
     private transient mage.game.timeline.TimelineRecord timelineToLoad; // see loadTimeline
+    private final transient Map<UUID, UnaryOperator<Player>> newControllers = new ConcurrentHashMap<>(); // see changeController
     private transient volatile boolean openAfterEnd; // ended, and the game thread waits for a seek, see playOnAfterEnd
 
     /**
@@ -1347,16 +1350,81 @@ public abstract class GameImpl implements Game {
         if (over || executingRollback) {
             throw new IllegalStateException(over ? "the game is over" : "a turn rollback is on its way");
         }
-        TimelinePosition target = timeline.requestSeek(position);
-        // as a turn rollback: waiting players stop, so the game thread can unwind (see executingRollback)
         for (Player player : getPlayers().values()) {
             if (player.isHuman() && player.canRespond()) {
-                player.resetStoredBookmark(this);
                 player.resetPlayerPassedActions();
+            }
+        }
+        return unwindTo(position);
+    }
+
+    private TimelinePosition unwindTo(TimelinePosition position) {
+        TimelinePosition target = timeline.requestSeek(position);
+        // as a turn rollback: waiting players stop, so the game thread can unwind (see executingRollback).
+        // An AI whose turn a person controls waits for them too
+        for (Player player : getPlayers().values()) {
+            if ((player.isHuman() || !player.isGameUnderControl()) && player.canRespond()) {
+                player.resetStoredBookmark(this);
                 player.abort();
             }
         }
         return target;
+    }
+
+    @Override
+    public synchronized void changeController(UUID playerId, UnaryOperator<Player> newController) {
+        if (timeline == null) {
+            throw new IllegalStateException("this game has no timeline");
+        }
+        Player player = getPlayer(playerId);
+        if (player == null) {
+            throw new IllegalArgumentException("no player " + playerId);
+        }
+        newControllers.put(playerId, newController);
+        // the order matters: the game thread says whom it asks, then looks for a change (see RecordingPlayer.decide)
+        if (!isAskingControllerOf(decisionLog.getAskedPlayerId(), playerId)) {
+            return; // at their next decision
+        }
+        if (timeline.hasCheckpoint()) {
+            askAgain();
+        } else if (player.isHuman()) {
+            player.abort();
+        }
+    }
+
+    @Override
+    public boolean applyControllerChange(UUID askedPlayerId) {
+        if (newControllers.keySet().stream().noneMatch(playerId -> isAskingControllerOf(askedPlayerId, playerId))) {
+            return false;
+        }
+        if (timeline.hasCheckpoint()) {
+            askAgain();
+            return false;
+        }
+        // before the first turn only the game itself asks, no player's code is running: replace it right here
+        replaceControllers();
+        return true;
+    }
+
+    // a player's own decision, or one they make for a player whose turn they control
+    private boolean isAskingControllerOf(UUID askedPlayerId, UUID playerId) {
+        Player asked = askedPlayerId == null ? null : getPlayer(askedPlayerId);
+        return asked != null && (askedPlayerId.equals(playerId) || playerId.equals(asked.getTurnControlledBy()));
+    }
+
+    // Goes back to where the game is. The code asking may run inside the player to be replaced, and part of the decision
+    // may be carried out already: going back ends the one and undoes the other.
+    private synchronized void askAgain() {
+        if (!hasEnded() && !executingRollback()) {
+            unwindTo(timeline.getPosition());
+        }
+    }
+
+    // game thread, while no player's code is running
+    private void replaceControllers() {
+        for (UUID playerId : new ArrayList<>(newControllers.keySet())) {
+            ((RecordingPlayer) getPlayer(playerId)).changeController(newControllers.remove(playerId));
+        }
     }
 
     @Override
@@ -1531,9 +1599,11 @@ public abstract class GameImpl implements Game {
                 player = getPlayer(state.getActivePlayerId());
             } else if (timeline != null && timeline.hasPendingSeek()) {
                 // back to a checkpoint (a turn start), then the turn replays up to the seek's target
+                replaceControllers();
                 timeline.executeSeek();
                 player = getPlayer(state.getActivePlayerId());
             } else {
+                replaceControllers();
                 state.setActivePlayerId(player.getId());
                 saveRollBackGameState();
                 if (timeline != null) {
