@@ -69,6 +69,8 @@ public class GameState implements Serializable, Copyable<GameState> {
     private static final int DAMAGE_DEALT_LIMIT = 100;
     // same for objects that left the stack, see getStackExits
     private static final int STACK_EXITS_LIMIT = 100;
+    // same for destroyed and sacrificed permanents, see getPermanentExits
+    private static final int PERMANENT_EXITS_LIMIT = 100;
 
     private final Players players; // full players by ID (static list, table added order)
     private final PlayerList playerList; // full players (static list, turn order e.g. apnap)
@@ -119,6 +121,8 @@ public class GameState implements Serializable, Copyable<GameState> {
     private List<DamageDealt> damageDealt = new ArrayList<>(); // the latest of them, oldest first
     private int stackExitsCount; // objects that left the stack in this game
     private List<StackExit> stackExits = new ArrayList<>(); // the latest of them, oldest first
+    private int permanentExitsCount; // permanents destroyed or sacrificed in this game
+    private List<PermanentExit> permanentExits = new ArrayList<>(); // the latest of them, oldest first
     private final Map<UUID, FilterCreaturePermanent> usePowerInsteadOfToughnessForDamageLethalityFilters = new HashMap<>();
     private Set<MageObjectReference> commandersToStay = new HashSet<>(); // commanders that do not go back to command zone
     // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
@@ -209,6 +213,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.damageDealt.addAll(state.damageDealt);
         this.stackExitsCount = state.stackExitsCount;
         this.stackExits.addAll(state.stackExits);
+        this.permanentExitsCount = state.permanentExitsCount;
+        this.permanentExits.addAll(state.permanentExits);
         this.applyEffectsCounter = state.applyEffectsCounter;
         this.random = state.random.copy();
         this.idGenerator = state.idGenerator.copy();
@@ -267,6 +273,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         damageDealt.clear();
         stackExitsCount = 0;
         stackExits.clear();
+        permanentExitsCount = 0;
+        permanentExits.clear();
     }
 
     public void restoreForRollBack(GameState state) {
@@ -340,6 +348,8 @@ public class GameState implements Serializable, Copyable<GameState> {
         this.damageDealt = new ArrayList<>(state.damageDealt);
         this.stackExitsCount = state.stackExitsCount;
         this.stackExits = new ArrayList<>(state.stackExits);
+        this.permanentExitsCount = state.permanentExitsCount;
+        this.permanentExits = new ArrayList<>(state.permanentExits);
         this.applyEffectsCounter = state.applyEffectsCounter;
         // position only: a turn rollback restores from a stored state and then re-saves it, so the generator must not
         // be shared (undo restores it too, so cancelling an action can't be used to re-roll random results)
@@ -1181,6 +1191,22 @@ public class GameState implements Serializable, Copyable<GameState> {
         }
     }
 
+    /**
+     * The latest permanents that were destroyed or sacrificed in this game, oldest first. One that left in another way
+     * (exiled, returned to a hand, put into the graveyard by a rule) is not listed.
+     */
+    public List<PermanentExit> getPermanentExits() {
+        return permanentExits;
+    }
+
+    private void addPermanentExit(UUID permanentId, PermanentExit.Reason reason) {
+        permanentExitsCount++;
+        permanentExits.add(new PermanentExit(permanentExitsCount, permanentId, reason));
+        if (permanentExits.size() > PERMANENT_EXITS_LIMIT) {
+            permanentExits.remove(0);
+        }
+    }
+
     public void handleEvent(GameEvent event, Game game) {
         if (event instanceof DamagedEvent && event.getAmount() > 0) {
             damageDealtCount++;
@@ -1189,6 +1215,11 @@ public class GameState implements Serializable, Copyable<GameState> {
             if (damageDealt.size() > DAMAGE_DEALT_LIMIT) {
                 damageDealt.remove(0);
             }
+        }
+        if (event.getType() == GameEvent.EventType.DESTROYED_PERMANENT) {
+            addPermanentExit(event.getTargetId(), PermanentExit.Reason.DESTROYED);
+        } else if (event.getType() == GameEvent.EventType.SACRIFICED_PERMANENT) {
+            addPermanentExit(event.getTargetId(), PermanentExit.Reason.SACRIFICED);
         }
         watchers.watch(event, game);
         delayed.checkTriggers(event, game);

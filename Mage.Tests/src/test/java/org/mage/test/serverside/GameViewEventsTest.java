@@ -5,6 +5,7 @@ import mage.constants.Zone;
 import mage.game.DamageDealt;
 import mage.game.Game;
 import mage.game.GameState;
+import mage.game.PermanentExit;
 import mage.game.StackExit;
 import mage.game.events.DamagedPlayerEvent;
 import mage.game.stack.Spell;
@@ -165,6 +166,38 @@ public class GameViewEventsTest extends CardTestPlayerBase {
         assertGraveyardCount(playerB, "Memnite", 1);
         Assert.assertEquals(Arrays.asList(StackExit.Reason.RESOLVED, StackExit.Reason.FIZZLED),
                 getGameView(playerA).getStackExits().stream().map(StackExit::getReason).collect(Collectors.toList()));
+    }
+
+    @Test
+    public void test_PermanentExits_DestroyedAndSacrificed() {
+        // {T}, Sacrifice Bottle Gnomes: You gain 3 life.
+        addCard(Zone.BATTLEFIELD, playerA, "Bottle Gnomes");
+        addCard(Zone.HAND, playerA, "Lightning Bolt");
+        addCard(Zone.HAND, playerA, "Swords to Plowshares");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains");
+        addCard(Zone.BATTLEFIELD, playerB, "Grizzly Bears"); // 2/2
+        addCard(Zone.BATTLEFIELD, playerB, "Memnite"); // 1/1
+
+        activateAbility(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Sacrifice");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        // lethal damage destroys
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Lightning Bolt", "Grizzly Bears");
+        waitStackResolved(1, PhaseStep.PRECOMBAT_MAIN);
+        // neither destroyed nor sacrificed
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Swords to Plowshares", "Memnite");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        assertExileCount(playerB, "Memnite", 1);
+        List<PermanentExit> exits = getGameView(playerB).getPermanentExits();
+        Assert.assertEquals(Arrays.asList(PermanentExit.Reason.SACRIFICED, PermanentExit.Reason.DESTROYED),
+                exits.stream().map(PermanentExit::getReason).collect(Collectors.toList()));
+        Assert.assertEquals("Bottle Gnomes", currentGame.getCard(exits.get(0).getPermanentId()).getName());
+        Assert.assertEquals("Grizzly Bears", currentGame.getCard(exits.get(1).getPermanentId()).getName());
+        Assert.assertEquals(2, exits.get(1).getNumber());
     }
 
     private static Spell getSpell(Game game) {
