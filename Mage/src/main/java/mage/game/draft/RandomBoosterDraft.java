@@ -4,7 +4,9 @@ package mage.game.draft;
 
 import java.util.ArrayList;
 import java.util.List;
+import mage.cards.Card;
 import mage.cards.ExpansionSet;
+import mage.util.RandomUtil;
 import java.util.Collections;
 
 /**
@@ -21,16 +23,12 @@ public class RandomBoosterDraft extends BoosterDraft {
             throw new RuntimeException("At least one set must be selected for random booster draft");
         }
         allSets = new ArrayList<>(sets);
-        resetBoosters();
+        useBoosters = new ArrayList<>(); // shuffled as the boosters are opened
     }
 
     @Override
-    protected void openBooster() {
-        if (boosterNum <= numberBoosters) {
-            for (DraftPlayer player: players.values()) {
-                player.setBoosterAndLoad(getNextBooster().create15CardBooster());
-            }
-        }
+    protected List<Card> openBooster(int round) {
+        return getNextBooster().create15CardBooster();
     }
 
     private ExpansionSet getNextBooster() {
@@ -44,6 +42,6 @@ public class RandomBoosterDraft extends BoosterDraft {
 
     private void resetBoosters(){
         useBoosters = new ArrayList<>(allSets);
-        Collections.shuffle(useBoosters);
+        Collections.shuffle(useBoosters, RandomUtil.getRandom());
     }
 }

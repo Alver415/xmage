@@ -56,6 +56,23 @@ public abstract class AbstractCommander extends Constructed {
 
     protected abstract boolean checkBanned(Map<String, Integer> counts);
 
+    /**
+     * @param deckSize        number of cards with the commander(s), but without a companion
+     * @param maximumDeckSize false if the commander allows a bigger deck
+     */
+    protected boolean checkDeckSize(int deckSize, boolean maximumDeckSize) {
+        if (deckSize < 100 || (deckSize > 100 && maximumDeckSize)) {
+            addError(DeckValidatorErrorType.DECK_SIZE, "Deck", "Must contain 100 cards (without a companion): has " + deckSize + " cards");
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean canBeCommander(Card card) {
+        return checkCommander(card, Collections.singleton(card));
+    }
+
     protected boolean checkCommander(Card commander, Set<Card> commanders) {
         if (commander.getAbilities().contains(CanBeYourCommanderAbility.getInstance())) {
             return true;
@@ -252,13 +269,8 @@ public abstract class AbstractCommander extends Constructed {
                 break;
             }
         }
-        if (companion != null && (deck.getMaindeckCards().size() + deck.getSideboard().size() < 101 || (deck.getMaindeckCards().size() + deck.getSideboard().size() > 101 && maximumDeckSize))) {
-            addError(DeckValidatorErrorType.DECK_SIZE, "Deck", "Must contain " + 101 + " cards (companion doesn't count for deck size): has " + (deck.getMaindeckCards().size() + deck.getSideboard().size()) + " cards");
-            valid = false;
-        } else if (companion == null && (deck.getMaindeckCards().size() + deck.getSideboard().size() < 100 || (deck.getMaindeckCards().size() + deck.getSideboard().size() > 100 && maximumDeckSize))) {
-            addError(DeckValidatorErrorType.DECK_SIZE, "Deck", "Must contain " + 100 + " cards: has " + (deck.getMaindeckCards().size() + deck.getSideboard().size()) + " cards");
-            valid = false;
-        }
+        int deckSize = deck.getMaindeckCards().size() + deck.getSideboard().size() - (companion == null ? 0 : 1);
+        valid = checkDeckSize(deckSize, maximumDeckSize) && valid;
 
         Map<String, Integer> counts = new HashMap<>();
         countCards(counts, deck.getCards());

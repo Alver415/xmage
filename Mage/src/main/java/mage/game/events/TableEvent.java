@@ -23,6 +23,7 @@ public class TableEvent extends EventObject implements ExternalEvent, Serializab
     public enum EventType {
         UPDATE, INFO, STATUS, START_DRAFT, START_MATCH, SIDEBOARD, CONSTRUCT, SUBMIT_DECK, END, END_GAME_INFO, ERROR,
         INIT_TIMER, RESUME_TIMER, PAUSE_TIMER, CHECK_STATE_PLAYERS, START_MULTIPLAYER_MATCH,
+        SUSPEND_MULTIPLAYER_MATCH, // the tournament goes somewhere else: save its game (MultiplayerRound.setSavedGame) and end it without a result
         TIMELINE // a change of the game's timeline, see getTimelineEvent
     }
 
@@ -39,7 +40,7 @@ public class TableEvent extends EventObject implements ExternalEvent, Serializab
     private TournamentPairing pair;
     private MultiplayerRound round;
     private MatchOptions options;
-    private transient mage.game.timeline.TimelineEvent timelineEvent;
+    private transient mage.game.timeline.TimelineEvent<mage.game.timeline.TimelinePoint> timelineEvent;
     private int timeout;
     private boolean withTime;
     private boolean withTurnInfo;
@@ -113,7 +114,7 @@ public class TableEvent extends EventObject implements ExternalEvent, Serializab
     /**
      * TIMELINE event of a game.
      */
-    public TableEvent(mage.game.timeline.TimelineEvent timelineEvent, Game game) {
+    public TableEvent(mage.game.timeline.TimelineEvent<mage.game.timeline.TimelinePoint> timelineEvent, Game game) {
         super(game);
         this.game = game;
         this.eventType = EventType.TIMELINE;
@@ -123,7 +124,7 @@ public class TableEvent extends EventObject implements ExternalEvent, Serializab
     /**
      * TIMELINE: the change of the game's timeline.
      */
-    public mage.game.timeline.TimelineEvent getTimelineEvent() {
+    public mage.game.timeline.TimelineEvent<mage.game.timeline.TimelinePoint> getTimelineEvent() {
         return timelineEvent;
     }
 

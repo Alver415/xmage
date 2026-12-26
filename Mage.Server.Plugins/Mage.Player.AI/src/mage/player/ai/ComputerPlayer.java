@@ -1070,8 +1070,7 @@ public class ComputerPlayer extends PlayerImpl {
         int deckMinSize = deckValidator != null ? deckValidator.getDeckMinSize() : 0;
 
         if (deck != null && deck.getMaindeckCards().size() < deckMinSize && !deck.getSideboard().isEmpty()) {
-            List<Card> pool = new ArrayList<>(deck.getSideboard());
-            deck = buildDeck(deckMinSize, pool, RateCard.chooseDeckColors(pool));
+            deck = LimitedDeckBuilder.buildDeck(deckValidator, new ArrayList<>(deck.getSideboard()));
         }
         tournament.submitDeck(playerId, deck);
     }

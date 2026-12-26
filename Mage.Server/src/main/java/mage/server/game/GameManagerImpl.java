@@ -11,6 +11,7 @@ import mage.server.managers.ManagerFactory;
 import mage.game.timeline.TimelinePosition;
 import mage.view.GameView;
 import mage.view.TimelineSeekStatus;
+import mage.view.TimelinePointView;
 import mage.view.TimelineView;
 
 import java.util.Collections;
@@ -135,7 +136,7 @@ public class GameManagerImpl implements GameManager {
     }
 
     @Override
-    public TimelineView getTimeline(UUID gameId, UUID userId) {
+    public TimelineView<TimelinePointView> getTimeline(UUID gameId, UUID userId) {
         return requireGameController(gameId).getTimeline(userId);
     }
 
@@ -202,6 +203,18 @@ public class GameManagerImpl implements GameManager {
     public boolean isOpenAfterEnd(UUID gameId) {
         GameController gameController = getGameControllerSafe(gameId);
         return gameController != null && gameController.isOpenAfterEnd();
+    }
+
+    @Override
+    public String suspendGame(UUID gameId) {
+        GameController gameController = getGameControllerSafe(gameId);
+        return gameController == null ? null : gameController.suspend();
+    }
+
+    @Override
+    public boolean isSuspended(UUID gameId) {
+        GameController gameController = getGameControllerSafe(gameId);
+        return gameController != null && gameController.isSuspended();
     }
 
     @Override

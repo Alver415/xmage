@@ -62,7 +62,7 @@ public interface GamePlay {
     /**
      * Whole history of a game with MatchOptions.timelineEnabled (see TimelineView); null on error (reported).
      */
-    mage.view.TimelineView getTimeline(UUID gameId);
+    mage.view.TimelineView<mage.view.TimelinePointView> getTimeline(UUID gameId);
 
     /**
      * The game as a saved game, JSON (see MageServer.gameExportTimeline); null on error (reported, with the reason).
@@ -80,6 +80,19 @@ public interface GamePlay {
      * other players; null on error (reported, with the reason).
      */
     mage.view.TimelineSeekStatus holdTimeline(UUID gameId, boolean hold);
+
+    // the same of a tournament with TournamentOptions.timelineEnabled, see MageServer.tournamentGetTimeline and so on;
+    // null or false on error (reported, with the reason)
+
+    mage.view.TimelineView<mage.view.TournamentPointView> getTournamentTimeline(UUID tournamentId);
+
+    String exportTournamentTimeline(UUID tournamentId);
+
+    mage.view.TimelineSeekStatus holdTournamentTimeline(UUID tournamentId, boolean hold);
+
+    boolean answerTournamentHold(UUID tournamentId, boolean accept);
+
+    boolean seekTournamentTimeline(UUID tournamentId, mage.game.timeline.TimelinePosition position);
 
     /**
      * Lets an AI play on for this player, or plays on themselves (type HUMAN), see MageServer.gameSetController. False on

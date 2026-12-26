@@ -3,9 +3,11 @@ package mage.game.timeline;
 import java.util.UUID;
 
 /**
- * A change of a game's timeline, see GameTimeline.addListener.
+ * A change of a timeline, see Timeline.addListener.
+ *
+ * @param <P> a decision on it
  */
-public final class TimelineEvent {
+public final class TimelineEvent<P> {
 
     public enum Kind {
         /**
@@ -35,7 +37,7 @@ public final class TimelineEvent {
          */
         SEEK_DONE,
         /**
-         * A player holds the game (GameTimeline.hold): it stops before its next decision until released. The player is
+         * A player holds the game (Timeline.hold): it stops before its next decision until released. The player is
          * the one holding it.
          */
         HELD,
@@ -47,16 +49,16 @@ public final class TimelineEvent {
     }
 
     private final Kind kind;
-    private final TimelineBranch branch;
-    private final TimelinePoint point;
+    private final TimelineBranch<P> branch;
+    private final P point;
     private final TimelinePosition position;
     private final UUID playerId;
 
-    TimelineEvent(Kind kind, TimelineBranch branch, TimelinePoint point, TimelinePosition position) {
+    TimelineEvent(Kind kind, TimelineBranch<P> branch, P point, TimelinePosition position) {
         this(kind, branch, point, position, null);
     }
 
-    TimelineEvent(Kind kind, TimelineBranch branch, TimelinePoint point, TimelinePosition position, UUID playerId) {
+    TimelineEvent(Kind kind, TimelineBranch<P> branch, P point, TimelinePosition position, UUID playerId) {
         this.kind = kind;
         this.branch = branch;
         this.point = point;
@@ -78,14 +80,14 @@ public final class TimelineEvent {
     /**
      * The branch of the point (POINT_ADDED, POINT_COMPLETED) or the new branch (BRANCH_ADDED); null otherwise.
      */
-    public TimelineBranch getBranch() {
+    public TimelineBranch<P> getBranch() {
         return branch;
     }
 
     /**
      * POINT_ADDED: the new point; POINT_COMPLETED: the point with its log after; null otherwise.
      */
-    public TimelinePoint getPoint() {
+    public P getPoint() {
         return point;
     }
 

@@ -1,5 +1,6 @@
 package mage.game.draft;
 
+import mage.cards.Card;
 import mage.cards.ExpansionSet;
 
 import java.util.List;
@@ -17,12 +18,8 @@ public class ReshuffledBoosterDraft extends BoosterDraft {
     }
 
     @Override
-    protected void openBooster() {
-        if (boosterNum <= numberBoosters) {
-            for (DraftPlayer player: players.values()) {
-                player.setBoosterAndLoad(reshuffledSet.createBooster());
-            }
-        }
+    protected List<Card> openBooster(int round) {
+        return reshuffledSet.createBooster();
     }
 
 }

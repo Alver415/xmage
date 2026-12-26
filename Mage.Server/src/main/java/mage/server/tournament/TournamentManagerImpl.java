@@ -31,6 +31,11 @@ public class TournamentManagerImpl implements TournamentManager {
     }
 
     @Override
+    public TournamentController requireTournamentController(UUID tournamentId) {
+        return getTournamentController(tournamentId).orElseThrow(() -> new IllegalArgumentException("No tournament " + tournamentId));
+    }
+
+    @Override
     public void createTournamentSession(Tournament tournament, ConcurrentHashMap<UUID, UUID> userPlayerMap, UUID tableId) {
         TournamentController tournamentController = new TournamentController(managerFactory, tournament, userPlayerMap, tableId);
         controllers.put(tournament.getId(), tournamentController);

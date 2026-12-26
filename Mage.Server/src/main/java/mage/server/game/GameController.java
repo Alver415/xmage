@@ -19,8 +19,8 @@ import mage.game.events.TableEvent;
 import mage.game.match.MatchPlayer;
 import mage.game.permanent.Permanent;
 import mage.game.turn.Phase;
+import mage.game.timeline.GameBranch;
 import mage.game.timeline.GameTimeline;
-import mage.game.timeline.TimelineBranch;
 import mage.game.timeline.TimelineEvent;
 import mage.game.timeline.TimelinePoint;
 import mage.game.timeline.TimelinePosition;
@@ -64,6 +64,7 @@ public class GameController implements GameCallback {
 
     private static final int GAME_TIMEOUTS_CHECK_JOINING_STATUS_EVERY_SECS = 10; // checks and inform players about joining status
     private static final int GAME_TIMEOUTS_CANCEL_PLAYER_GAME_JOINING_AFTER_INACTIVE_SECS = 2 * 60; // leave player from game if it don't join and inactive on server
+    private static final int GAME_TIMEOUTS_SUSPEND_SECS = 60; // how long a game's thread can take to end, e.g. an AI that thinks, see suspend
 
     // use fake id for shared logic between player and watcher sessions
     private static final UUID WATCHER_SESSION_FAKE_PLAYER_ID = UUID.nameUUIDFromBytes("fakeWatcher".getBytes(StandardCharsets.UTF_8));
@@ -111,6 +112,7 @@ public class GameController implements GameCallback {
     private final Set<UUID> usersDone = ConcurrentHashMap.newKeySet(); // agree to the result, see stayOpenAfterEnd
     private volatile boolean openAfterEnd; // see stayOpenAfterEnd
     private volatile boolean closed;
+    private volatile boolean suspended; // see suspend
 
     public GameController(ManagerFactory managerFactory, Game game, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId, UUID choosingPlayerId, GameOptions gameOptions) {
         this.managerFactory = managerFactory;
@@ -144,6 +146,9 @@ public class GameController implements GameCallback {
     private void init() {
         game.addTableEventListener(
                 (Listener<TableEvent>) event -> {
+                    if (suspended) {
+                        return; // the game's end isn't one for the players
+                    }
                     try {
                         PriorityTimer timer;
                         UUID playerId;
@@ -362,7 +367,7 @@ public class GameController implements GameCallback {
     }
 
     private synchronized void startGame() {
-        if (gameFuture == null) {
+        if (gameFuture == null && !suspended) {
             // workaround to fill range info (cause real range fills after game start, but users must get start event with game data already)
             for (Player player : game.getPlayers().values()) {
                 player.updateRange(game);
@@ -750,7 +755,7 @@ public class GameController implements GameCallback {
     /**
      * The game's whole history, for its players and watchers.
      */
-    public TimelineView getTimeline(UUID userId) {
+    public TimelineView<TimelinePointView> getTimeline(UUID userId) {
         if (getPlayerId(userId) == null && !watchers.containsKey(userId)) {
             throw new IllegalStateException("Only the game's players and watchers can see its timeline");
         }
@@ -758,7 +763,7 @@ public class GameController implements GameCallback {
         synchronized (this) {
             UUID requestedBy = userRequestingSeek == null ? null : getPlayerId(userRequestingSeek);
             TimelinePosition requested = seekRequested;
-            return timeline.inspect(t -> new TimelineView(game.getId(), t, requestedBy, requested));
+            return timeline.inspect(t -> new TimelineView<>(t, TimelinePointView::new, requestedBy, requested));
         }
     }
 
@@ -773,6 +778,10 @@ public class GameController implements GameCallback {
         if (getPlayerId(userId) == null) {
             throw new IllegalStateException("Only the game's players can save it");
         }
+        return exportTimeline();
+    }
+
+    private String exportTimeline() {
         TimelineRecord record = requireTimeline().record();
         Table table = managerFactory.tableManager().getTable(tableId);
         Match match = table == null ? null : table.getMatch();
@@ -836,7 +845,7 @@ public class GameController implements GameCallback {
                 entry.getValue().requestPermissionToSeek(userId, question);
             }
         }
-        broadcastTimeline(TimelineEventView.seekRequested(game.getId(), target, playerId));
+        broadcastTimeline(TimelineEventView.seekRequested(target, playerId));
         return TimelineSeekStatus.WAITING_FOR_PERMISSION;
     }
 
@@ -876,7 +885,7 @@ public class GameController implements GameCallback {
                 entry.getValue().requestPermissionToSeek(userId, question);
             }
         }
-        broadcastTimeline(TimelineEventView.seekRequested(game.getId(), null, playerId));
+        broadcastTimeline(TimelineEventView.seekRequested(null, playerId));
         return TimelineSeekStatus.WAITING_FOR_PERMISSION;
     }
 
@@ -964,7 +973,7 @@ public class GameController implements GameCallback {
     private static String describeSeek(GameTimeline timeline, TimelinePosition target) {
         return timeline.inspect(t -> {
             TimelinePosition now = t.getPosition();
-            TimelineBranch branch = t.getBranch(target.getBranch());
+            GameBranch branch = t.getBranch(target.getBranch());
             String direction = target.getBranch() == now.getBranch() && target.getPoint() > now.getPoint() ? "forward" : "back";
             if (target.getPoint() >= branch.getPointCount()) {
                 return direction + " to the end of timeline branch " + branch.getId();
@@ -995,7 +1004,7 @@ public class GameController implements GameCallback {
             game.seekTimeline(target);
         } catch (RuntimeException e) {
             // the game ended or went somewhere meanwhile
-            broadcastTimeline(TimelineEventView.seekDenied(game.getId(), target, getPlayerId(requester), null));
+            broadcastTimeline(TimelineEventView.seekDenied(target, getPlayerId(requester), null));
             game.informPlayers("Going back or forward is no longer possible: " + e.getMessage());
         }
     }
@@ -1005,7 +1014,7 @@ public class GameController implements GameCallback {
         UUID requester = userRequestingSeek;
         clearSeekRequest();
         UUID denyingPlayerId = getPlayerId(userId);
-        broadcastTimeline(TimelineEventView.seekDenied(game.getId(), target, getPlayerId(requester), denyingPlayerId));
+        broadcastTimeline(TimelineEventView.seekDenied(target, getPlayerId(requester), denyingPlayerId));
         Player denying = denyingPlayerId == null ? null : game.getPlayer(denyingPlayerId);
         game.informPlayers("Request to go back or forward denied" + (denying == null ? "" : " by " + denying.getLogName()));
     }
@@ -1018,15 +1027,15 @@ public class GameController implements GameCallback {
     }
 
     // from the game (table events): to all players and watchers
-    private void timelineChanged(TimelineEvent event) {
-        broadcastTimeline(TimelineEventView.of(game.getId(), event));
+    private void timelineChanged(TimelineEvent<TimelinePoint> event) {
+        broadcastTimeline(TimelineEventView.of(event, TimelinePointView::new));
         if (event.getKind() == TimelineEvent.Kind.SEEK_DONE) {
             // updates were held back during the seek: the whole game again
             updateGame();
         }
     }
 
-    private void broadcastTimeline(TimelineEventView event) {
+    private void broadcastTimeline(TimelineEventView<TimelinePointView> event) {
         for (GameSessionPlayer session : getGameSessions()) {
             session.timelineEvent(event);
         }
@@ -1207,6 +1216,44 @@ public class GameController implements GameCallback {
 
     public boolean isOpenAfterEnd() {
         return openAfterEnd;
+    }
+
+    /**
+     * See GameManager.suspendGame
+     */
+    public String suspend() {
+        String savedGame = null;
+        if (game.getTimeline() != null) {
+            try {
+                savedGame = exportTimeline();
+            } catch (RuntimeException e) {
+                logger.error("Can't save the suspended game " + game.getId() + ": " + e, e);
+            }
+        }
+        Future<?> gameThread;
+        synchronized (this) { // it doesn't start any more
+            suspended = true;
+            closed = true;
+            gameThread = gameFuture;
+        }
+        JOIN_WAITING_EXECUTOR.shutdownNow();
+        getGameSessions().forEach(GameSessionPlayer::removeGame);
+        game.end();
+        if (gameThread != null) {
+            try {
+                gameThread.get(GAME_TIMEOUTS_SUSPEND_SECS, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException e) {
+                logger.error("The suspended game " + game.getId() + " didn't end: " + e, e);
+                gameThread.cancel(true);
+            }
+        }
+        return savedGame;
+    }
+
+    public boolean isSuspended() {
+        return suspended;
     }
 
     private boolean isEveryoneDone() {
@@ -1422,6 +1469,9 @@ public class GameController implements GameCallback {
 
     @Override
     public void endGameWithResult(String result) {
+        if (suspended) {
+            return;
+        }
         try {
             endGame(result);
         } catch (MageException ex) {
@@ -1432,6 +1482,9 @@ public class GameController implements GameCallback {
 
     @Override
     public void endGameWithError(Throwable error) {
+        if (suspended) {
+            return;
+        }
         try {
             // must inform users about critical error and finish a game, a match decides by itself what's next
 

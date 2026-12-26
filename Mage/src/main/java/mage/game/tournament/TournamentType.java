@@ -78,4 +78,22 @@ public class TournamentType implements Serializable {
         return this.isJumpstart;
     }
 
+    /**
+     * Whether each chosen set is one booster for each player (a set can be chosen many times), otherwise the sets, if
+     * any, are what the boosters are made from
+     */
+    public boolean isSetPerBooster() {
+        return limited && !cubeBooster && !isRandom && !isReshuffled && !isRichMan && !isJumpstart;
+    }
+
+    /**
+     * Number of boosters for each player: one for each chosen set, or from the options, or the default one
+     */
+    public int getNumBoosters(LimitedOptions options) {
+        if (isSetPerBooster()) {
+            return options.getSetCodes().size();
+        }
+        return options.getNumberBoosters() > 0 ? options.getNumberBoosters() : numBoosters;
+    }
+
 } 

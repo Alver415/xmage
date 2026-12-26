@@ -4,110 +4,39 @@ import mage.cards.Card;
 import mage.cards.ExpansionSet;
 import mage.game.draft.DraftCube.CardIdentity;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
+ * Everybody opens a new booster for each pick, with none of the cube's cards that were picked before.
+ *
  * @author spjspj
  */
-public class RichManCubeBoosterDraft extends DraftImpl {
-
-    // custom timeouts per pick on profi timing
-    protected int[] customProfiTimes = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40};
-
-    protected final Map<String, CardIdentity> cardsInCube = new LinkedHashMap<>();
+public class RichManCubeBoosterDraft extends RichManBoosterDraft {
 
     public RichManCubeBoosterDraft(DraftOptions options, List<ExpansionSet> sets) {
         super(options, sets);
     }
 
     @Override
-    public void start() {
-        synchronized (players) {
-            cardNum = 1;
-            boosterNum = 1;
+    protected List<List<Card>> getBoosters(int pick) {
+        Map<String, CardIdentity> cardsInCube = new LinkedHashMap<>();
+        for (CardIdentity card : draftCube.getCubeCards()) {
+            cardsInCube.put(card.getName(), card);
         }
-        while (!isAbort() && cardNum <= 36) {
-            synchronized (players) {
-                openBooster();
-                cardNum = 1;
-            }
-            fireUpdatePlayersEvent();
-            while (!isAbort() && pickCards()) {
-                // new booster each time, so order is irrelevant
-                passBoosterToLeft();
-                fireUpdatePlayersEvent();
-            }
-            synchronized (players) {
-                boosterNum++;
+        draftCube.leftCubeCards.clear();
+        draftCube.leftCubeCards.addAll(draftCube.getCubeCards());
+        for (int seat = 0; seat < players.size(); seat++) {
+            for (Card card : timeline.getPicks(seat)) {
+                draftCube.removeFromLeftCards(cardsInCube.get(card.getName()));
             }
         }
-        this.boosterSendingEndDraft();
-        this.fireEndDraftEvent();
+        return super.getBoosters(pick);
     }
 
     @Override
-    protected void passBoosterToLeft() {
-        synchronized (players) {
-            UUID startId = table.get(0);
-            UUID currentId = startId;
-            UUID nextId = table.getNext();
-            DraftPlayer next = players.get(nextId);
-            draftCube.leftCubeCards.clear();
-            draftCube.leftCubeCards.addAll(draftCube.getCubeCards());
-            cardsInCube.clear();
-            for (CardIdentity card : draftCube.leftCubeCards) {
-                cardsInCube.put(card.getName(), card);
-            }
-
-            while (true) {
-                for (DraftPlayer player : players.values()) {
-                    if (player != null && player.getDeck() != null) {
-                        for (Card card : player.getDeck().getSideboard()) {
-                            if (cardsInCube.get(card.getName()) != null) {
-                                draftCube.removeFromLeftCards(cardsInCube.get(card.getName()));
-                            }
-                        }
-                    }
-                }
-
-                List<Card> nextBooster = draftCube.createBooster();
-                next.setBoosterAndLoad(nextBooster);
-                if (Objects.equals(nextId, startId)) {
-                    break;
-                }
-                nextId = table.getNext();
-                next = players.get(nextId);
-            }
-        }
-    }
-
-    @Override
-    protected boolean pickCards() {
-        synchronized (players) {
-            for (DraftPlayer player : players.values()) {
-                if (cardNum > 36) {
-                    return false;
-                }
-                player.setPickingAndSending();
-            }
-        }
-
-        while (!donePicking()) {
-            boosterSendingStart();
-            picksWait();
-        }
-
-        synchronized (players) {
-            cardNum++;
-        }
-        return true;
-    }
-
-    @Override
-    protected int getRoundPickTimeout() {
-        int cardNum = Math.min(36, this.cardNum);
-
-        // richman uses custom times
-        return (int) Math.ceil(customProfiTimes[cardNum - 1] * timing.getCustomTimeoutFactor());
+    protected List<Card> openBooster() {
+        return draftCube.createBooster();
     }
 }

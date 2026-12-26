@@ -68,7 +68,11 @@ public interface TableManager {
 
     void endGame(UUID tableId);
 
-    void endDraft(UUID tableId, Draft draft);
+    /**
+     * Ends a table's running match without a result, to go on with it later: returns its game as a saved game, null if
+     * there is none
+     */
+    String suspendMatch(UUID tableId);
 
     void endTournament(UUID tableId, Tournament tournament);
 

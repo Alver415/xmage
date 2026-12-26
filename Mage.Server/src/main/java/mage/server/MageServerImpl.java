@@ -30,6 +30,7 @@ import mage.server.game.GamesRoom;
 import mage.server.game.PlayerFactory;
 import mage.server.managers.ManagerFactory;
 import mage.server.services.impl.FeedbackServiceImpl;
+import mage.server.tournament.TournamentController;
 import mage.server.tournament.TournamentFactory;
 import mage.server.util.ServerMessagesUtil;
 import mage.util.DebugUtil;
@@ -231,6 +232,13 @@ public class MageServerImpl implements MageServer {
                     if (notStartedTables > 1) {
                         user.showUserMessage("Create table", "You have already " + notStartedTables + " not started tables. You can't create another.");
                         throw new MageException("Error, user already has not started table");
+                    }
+
+                    // check if the tournament can be played with the options
+                    List<String> problems = TournamentFactory.instance.getProblems(options);
+                    if (!problems.isEmpty()) {
+                        user.showUserMessage("Create tournament", problems.get(0));
+                        throw new MageException("User " + user.getName() + " can't create tournament: " + problems.get(0));
                     }
 
                     // limit number of workable AI opponents (draft bots are unlimited)
@@ -838,10 +846,10 @@ public class MageServerImpl implements MageServer {
     }
 
     @Override
-    public TimelineView gameGetTimeline(final UUID gameId, final String sessionId) throws MageException {
-        return executeWithResult("gameGetTimeline", sessionId, new ActionWithNullNegativeResult<TimelineView>() {
+    public TimelineView<TimelinePointView> gameGetTimeline(final UUID gameId, final String sessionId) throws MageException {
+        return executeWithResult("gameGetTimeline", sessionId, new ActionWithNullNegativeResult<TimelineView<TimelinePointView>>() {
             @Override
-            public TimelineView execute() throws MageException {
+            public TimelineView<TimelinePointView> execute() throws MageException {
                 UUID userId = managerFactory.sessionManager().getSession(sessionId)
                         .orElseThrow(() -> new MageException("Session not found")).getUserId();
                 return managerFactory.gameManager().getTimeline(gameId, userId);
@@ -894,6 +902,73 @@ public class MageServerImpl implements MageServer {
                 UUID userId = managerFactory.sessionManager().getSession(sessionId)
                         .orElseThrow(() -> new MageException("Session not found")).getUserId();
                 managerFactory.gameManager().setController(gameId, userId, playerType, skill);
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public TimelineView<TournamentPointView> tournamentGetTimeline(final UUID tournamentId, final String sessionId) throws MageException {
+        return executeWithResult("tournamentGetTimeline", sessionId, new ActionWithNullNegativeResult<TimelineView<TournamentPointView>>() {
+            @Override
+            public TimelineView<TournamentPointView> execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                TournamentController controller = managerFactory.tournamentManager().requireTournamentController(tournamentId);
+                return controller.getTimeline(userId);
+            }
+        });
+    }
+
+    @Override
+    public String tournamentExportTimeline(final UUID tournamentId, final String sessionId) throws MageException {
+        return executeWithResult("tournamentExportTimeline", sessionId, new ActionWithNullNegativeResult<String>() {
+            @Override
+            public String execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                TournamentController controller = managerFactory.tournamentManager().requireTournamentController(tournamentId);
+                return controller.exportTimeline(userId);
+            }
+        });
+    }
+
+    @Override
+    public TimelineSeekStatus tournamentHoldTimeline(final UUID tournamentId, final String sessionId, final boolean hold) throws MageException {
+        return executeWithResult("tournamentHoldTimeline", sessionId, new ActionWithNullNegativeResult<TimelineSeekStatus>() {
+            @Override
+            public TimelineSeekStatus execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                TournamentController controller = managerFactory.tournamentManager().requireTournamentController(tournamentId);
+                return controller.holdTimeline(userId, hold);
+            }
+        });
+    }
+
+    @Override
+    public void tournamentAnswerHold(final UUID tournamentId, final String sessionId, final boolean accept) throws MageException {
+        executeWithResult("tournamentAnswerHold", sessionId, new ActionWithBooleanResult() {
+            @Override
+            public Boolean execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                TournamentController controller = managerFactory.tournamentManager().requireTournamentController(tournamentId);
+                controller.answerHold(userId, accept);
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public void tournamentSeekTimeline(final UUID tournamentId, final String sessionId, final TimelinePosition position) throws MageException {
+        executeWithResult("tournamentSeekTimeline", sessionId, new ActionWithBooleanResult() {
+            @Override
+            public Boolean execute() throws MageException {
+                UUID userId = managerFactory.sessionManager().getSession(sessionId)
+                        .orElseThrow(() -> new MageException("Session not found")).getUserId();
+                TournamentController controller = managerFactory.tournamentManager().requireTournamentController(tournamentId);
+                controller.seekTimeline(userId, position);
                 return true;
             }
         });

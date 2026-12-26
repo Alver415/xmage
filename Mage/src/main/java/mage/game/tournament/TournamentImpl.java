@@ -1,22 +1,34 @@
 package mage.game.tournament;
 
+import mage.cards.Card;
 import mage.cards.ExpansionSet;
 import mage.cards.decks.Deck;
+import mage.cards.decks.DeckCardLists;
+import mage.constants.MultiplayerAttackOption;
 import mage.constants.TournamentPlayerState;
+import mage.game.GameException;
 import mage.game.draft.Draft;
-import mage.game.draft.DraftCube;
+import mage.game.draft.DraftPlayer;
 import mage.game.events.*;
 import mage.game.events.TableEvent.EventType;
 import mage.game.jumpstart.JumpstartPoolGenerator;
 import mage.game.match.Match;
+import mage.game.match.MatchOptions;
 import mage.game.match.MatchPlayer;
 import mage.game.result.ResultProtos.*;
+import mage.game.timeline.SavedGameJson;
+import mage.game.timeline.SavedTournamentJson;
+import mage.game.timeline.TimelinePosition;
+import mage.game.timeline.TournamentPoint;
+import mage.game.timeline.TournamentTimeline;
 import mage.players.Player;
 import mage.players.PlayerType;
+import mage.util.ObjectIds;
 import mage.util.RandomUtil;
 import org.apache.log4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -30,7 +42,7 @@ public abstract class TournamentImpl implements Tournament {
     protected UUID id = UUID.randomUUID();
     protected UUID tableId = null; // assign on table create
     protected List<Round> rounds = new CopyOnWriteArrayList<>();
-    protected Map<UUID, TournamentPlayer> players = new HashMap<>();
+    protected volatile Map<UUID, TournamentPlayer> players = new LinkedHashMap<>(); // in seat order: they joined in it
     protected TournamentOptions options;
     protected TournamentType tournamentType;
     protected List<ExpansionSet> sets = new ArrayList<>();
@@ -42,15 +54,22 @@ public abstract class TournamentImpl implements Tournament {
     protected Date startTime;
     protected Date endTime;
     protected Date stepStartTime;
-    protected boolean abort;
+    protected volatile boolean abort;
     protected String tournamentState;
-    protected Draft draft;
+    protected volatile Draft draft;
+
+    protected final TournamentTimeline timeline;
+    private int constructingSince = -1; // the timeline's changes when deck building began, -1: nobody builds; under its lock
+    private final SavedTournamentJson saved; // see TournamentOptions.setSavedTournament
+    private final Map<TimelinePosition, String> savedGames = new ConcurrentHashMap<>(); // games the tournament left, see MultiplayerRound.setSavedGame
 
     protected TournamentImpl(TournamentOptions options) {
         this.options = options;
-        draft = null;
         startTime = new Date(); // will be overwritten again as the tournament really starts
         abort = false;
+        saved = options.getSavedTournament() == null ? null : SavedTournamentJson.read(options.getSavedTournament());
+        timeline = new TournamentTimeline(saved != null ? saved.seed()
+                : options.getTournamentSeed() != null ? options.getTournamentSeed() : RandomUtil.newGameSeed());
     }
 
     @Override
@@ -69,18 +88,30 @@ public abstract class TournamentImpl implements Tournament {
     }
 
     @Override
+    public void replacePlayer(UUID playerId, Player newPlayer, PlayerType playerType) {
+        // a new map: other threads can be going through the players
+        Map<UUID, TournamentPlayer> newPlayers = new LinkedHashMap<>();
+        for (Map.Entry<UUID, TournamentPlayer> entry : players.entrySet()) {
+            if (entry.getKey().equals(playerId)) {
+                TournamentPlayer replacement = new TournamentPlayer(newPlayer, playerType);
+                replacement.setState(entry.getValue().getState());
+                replacement.setReplacedTournamentPlayer(entry.getValue());
+                newPlayers.put(newPlayer.getId(), replacement);
+            } else {
+                newPlayers.put(entry.getKey(), entry.getValue());
+            }
+        }
+        players = newPlayers;
+    }
+
+    @Override
     public TournamentPlayer getPlayer(UUID playerId) {
         return players.get(playerId);
     }
 
     @Override
     public void autoSubmit(UUID playerId, Deck deck) {
-        if (players.containsKey(playerId)) {
-            players.get(playerId).submitDeck(deck);
-        }
-        synchronized (this) {
-            this.notifyAll();
-        }
+        submitDeck(playerId, deck);
     }
 
     @Override
@@ -120,9 +151,7 @@ public abstract class TournamentImpl implements Tournament {
 
     @Override
     public void quit(UUID playerId) {
-        synchronized (this) {
-            this.notifyAll();
-        }
+        timeline.wake();
     }
 
     // can only be used, if tournament did not start yet?
@@ -133,11 +162,19 @@ public abstract class TournamentImpl implements Tournament {
 
     @Override
     public void submitDeck(UUID playerId, Deck deck) {
-        if (players.containsKey(playerId)) {
-            players.get(playerId).submitDeck(deck);
+        TournamentPlayer player = players.get(playerId);
+        synchronized (timeline) { // a deck can come in too late
+            if (player != null && isConstructing()) {
+                player.submitDeck(deck);
+                timeline.wake();
+            }
         }
-        synchronized (this) {
-            this.notifyAll();
+    }
+
+    @Override
+    public boolean isConstructing() {
+        synchronized (timeline) {
+            return constructingSince == timeline.getChanges();
         }
     }
 
@@ -209,7 +246,7 @@ public abstract class TournamentImpl implements Tournament {
 
     protected void playRound(Round round) {
         for (TournamentPairing pair : round.getPairs()) {
-            playMatch(pair);
+            playMatch(pair, "round " + round.getRoundNumber() + " game " + round.getPairs().indexOf(pair));
         }
         updateResults(); // show points from byes
         while (!round.isRoundOver()) {
@@ -222,14 +259,6 @@ public abstract class TournamentImpl implements Tournament {
             }
         }
         updateResults();
-    }
-
-    protected void playMultiplayerRound(MultiplayerRound round) {
-        // it's a single game, so tourney will be ends immediately
-        // and will keep one game active for better performance
-        // and less max tourney restrictions on the server
-        updateResults();
-        playMultiPlayerMatch(round);
     }
 
     protected List<TournamentPlayer> getActivePlayers() {
@@ -363,74 +392,341 @@ public abstract class TournamentImpl implements Tournament {
 
     @Override
     public void fireConstructEvent(UUID playerId) {
-        playerQueryEventSource.construct(playerId, "Construct", getOptions().getLimitedOptions().getConstructionTime());
+        // no time runs while the tournament is held
+        int time = timeline.getHeldBy() != null ? 0 : getOptions().getLimitedOptions().getConstructionTime();
+        playerQueryEventSource.construct(playerId, "Construct", time);
     }
 
-    public void construct() {
-        tableEventSource.fireTableEvent(EventType.CONSTRUCT);
-        if (!isAbort()) {
-            for (final TournamentPlayer player : players.values()) {
+    // the tournament's steps
 
-                player.setConstructing();
-                new Thread(
-                        () -> player.getPlayer().construct(TournamentImpl.this, player.getDeck())
-                ).start();
+    @Override
+    public void start() {
+        openBoosters();
+        boolean over = false;
+        int seeks = -1; // when the players got what they have
+        while (!over && !isAbort()) {
+            int changes; // what changes from here on is noticed
+            TournamentPoint.Kind step;
+            TimelinePosition position;
+            boolean wentThere;
+            synchronized (timeline) { // all of it from the same moment
+                changes = timeline.getChanges();
+                step = timeline.getStep();
+                position = timeline.getPosition();
+                wentThere = seeks != timeline.getSeeks();
+                if (wentThere) {
+                    seeks = timeline.getSeeks();
+                    dealCards(seeks > 0);
+                }
             }
-            // add autosubmit trigger
+            timeline.tellAll(); // everybody knows why they get other cards now
+            switch (step) {
+                case PICK:
+                    draft();
+                    break;
+                case DECKS:
+                    construct(changes);
+                    break;
+                case GAME:
+                    over = playGames(changes, wentThere ? savedGames.get(position) : null, position);
+                    break;
+            }
+        }
+        winners();
+        end();
+    }
 
-            synchronized (this) {
-                while (!isDoneConstructing()) {
-                    try {
-                        this.wait();
-                    } catch (InterruptedException ex) {
+    /**
+     * The draft this kind of tournament starts with, null if there is none
+     */
+    protected Draft createDraft() {
+        return null;
+    }
 
+    private Draft newDraft() {
+        Draft newDraft = createDraft();
+        if (newDraft != null) {
+            newDraft.setTimeline(timeline);
+            for (TournamentPlayer player : players.values()) {
+                newDraft.addPlayer(player.getPlayer());
+            }
+        }
+        return newDraft;
+    }
+
+    private void openBoosters() {
+        if (saved != null) {
+            takeSavedSeats();
+            saved.load(timeline);
+            savedGames.putAll(saved.games());
+            return;
+        }
+        Draft newDraft = newDraft();
+        if (newDraft != null) {
+            newDraft.openBoosters();
+        } else if (tournamentType.isLimited()) {
+            timeline.open(Collections.singletonList(openPools()), 0, true);
+        } else {
+            timeline.open(Collections.emptyList(), 0, false);
+        }
+    }
+
+    // the saved tournament's seats are its players', by name
+    private void takeSavedSeats() {
+        Map<UUID, TournamentPlayer> seats = new LinkedHashMap<>();
+        for (String name : saved.seatNames()) {
+            for (Map.Entry<UUID, TournamentPlayer> entry : players.entrySet()) {
+                if (entry.getValue().getPlayer().getName().equals(name)) {
+                    seats.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        if (seats.size() != players.size() || seats.size() != saved.seatNames().size()) {
+            throw new IllegalStateException("The saved tournament needs these players: " + String.join(", ", saved.seatNames()));
+        }
+        players = seats;
+    }
+
+    @Override
+    public String save(String xmageVersion, String runningGame) {
+        SavedTournamentJson.Header header = new SavedTournamentJson.Header();
+        header.xmageVersion = xmageVersion;
+        header.tournamentType = options.getTournamentType();
+        if (options.getLimitedOptions() != null) {
+            header.sets = options.getLimitedOptions().getSetCodes();
+            header.cube = options.getLimitedOptions().getDraftCubeName();
+        }
+        header.gameType = options.getMatchOptions().getGameType();
+        header.deckType = options.getMatchOptions().getDeckType();
+        List<String> names = new ArrayList<>();
+        List<Boolean> humans = new ArrayList<>();
+        for (TournamentPlayer player : players.values()) {
+            names.add(player.getPlayer().getName());
+            humans.add(player.getPlayer().isHuman());
+        }
+        synchronized (timeline) {
+            Map<TimelinePosition, String> games = new LinkedHashMap<>(savedGames);
+            if (runningGame != null && timeline.getStep() == TournamentPoint.Kind.GAME) {
+                games.put(timeline.getPosition(), runningGame);
+            }
+            return SavedTournamentJson.write(timeline, header, names, humans, games);
+        }
+    }
+
+    // the cards each player opens without a draft
+    private List<List<Card>> openPools() {
+        LimitedOptions limitedOptions = options.getLimitedOptions();
+        List<List<Card>> pools = new ArrayList<>();
+        try (ObjectIds.Scope ignored = timeline.use("boosters")) {
+            for (int seat = 0; seat < players.size(); seat++) {
+                List<Card> pool = new ArrayList<>();
+                if (limitedOptions.getDraftCube() != null) {
+                    for (int i = 0; i < limitedOptions.getNumberBoosters(); i++) {
+                        pool.addAll(limitedOptions.getDraftCube().createBooster());
+                    }
+                } else if (limitedOptions.getIsJumpstart()) {
+                    pool.addAll(limitedOptions.jumpstartPacks == null
+                            ? JumpstartPoolGenerator.generatePool()
+                            : JumpstartPoolGenerator.generatePool(limitedOptions.jumpstartPacks));
+                } else {
+                    for (ExpansionSet set : sets) {
+                        pool.addAll(set.createBooster());
                     }
                 }
+                pools.add(pool);
             }
         }
-        nextStep();
+        return pools;
     }
 
-    protected void openBoosters() {
-        for (TournamentPlayer player : this.players.values()) {
-            player.setDeck(new Deck());
-            if (options.getLimitedOptions().getDraftCube() != null) {
-                DraftCube cube = options.getLimitedOptions().getDraftCube();
-                for (int i = 0; i < options.getLimitedOptions().getNumberBoosters(); i++) {
-                    player.getDeck().getSideboard().addAll(cube.createBooster());
+    // gives everybody the cards they have where the timeline is, before the draft, deck building or the game goes on
+    private void dealCards(boolean wentBack) {
+        List<DeckCardLists> decks = timeline.getDecks();
+        int seat = 0;
+        for (TournamentPlayer player : players.values()) {
+            if (!player.hasQuit()) {
+                if (wentBack) {
+                    player.resume();
                 }
-            } else if (options.getLimitedOptions().getIsJumpstart()) {
-                if (options.getLimitedOptions().jumpstartPacks == null) {
-                    player.getDeck().getCards().addAll(JumpstartPoolGenerator.generatePool());
-                } else {
-                    player.getDeck().getCards().addAll(JumpstartPoolGenerator.generatePool(options.getLimitedOptions().jumpstartPacks));
-                }
-            } else {
-                for (ExpansionSet set : sets) {
-                    player.getDeck().getSideboard().addAll(set.createBooster());
+                if (timeline.getStep() == TournamentPoint.Kind.DECKS) {
+                    player.setDeck(createPoolDeck(timeline.getPool(seat)));
+                } else if (!decks.isEmpty()) {
+                    player.submitDeck(loadDeck(decks.get(seat)));
                 }
             }
+            seat++;
         }
-        nextStep();
     }
 
-    public void playMatch(TournamentPairing pair) {
-        options.getMatchOptions().getPlayerTypes().clear();
-        options.getMatchOptions().getPlayerTypes().add(pair.getPlayer1().getPlayerType());
-        options.getMatchOptions().getPlayerTypes().add(pair.getPlayer2().getPlayerType());
-        tableEventSource.fireTableEvent(EventType.START_MATCH, pair, options.getMatchOptions());
+    private Deck createPoolDeck(List<Card> pool) {
+        Deck deck = new Deck();
+        // a jumpstart deck is ready to play
+        (options.getLimitedOptions().getIsJumpstart() ? deck.getCards() : deck.getSideboard()).addAll(pool);
+        return deck;
     }
 
-    public void playMultiPlayerMatch(MultiplayerRound round) {
-        tableEventSource.fireTableEvent(EventType.START_MULTIPLAYER_MATCH, round, options.getMatchOptions());
+    private static Deck loadDeck(DeckCardLists cards) {
+        try {
+            return Deck.load(cards, false, false);
+        } catch (GameException e) {
+            throw new IllegalStateException("A deck built in the tournament can't be loaded: " + e.getMessage(), e);
+        }
+    }
+
+    private void draft() {
+        draft = newDraft();
+        for (TournamentPlayer player : players.values()) {
+            player.setState(TournamentPlayerState.DRAFTING);
+        }
+        tableEventSource.fireTableEvent(EventType.START_DRAFT, null, draft);
+        draft.waitForStart();
+        draft.start();
+        Iterator<DraftPlayer> seats = draft.getPlayers().iterator();
+        for (TournamentPlayer player : players.values()) {
+            DraftPlayer draftPlayer = seats.next();
+            draftPlayer.prepareDeck();
+            player.setDeck(draftPlayer.getDeck());
+        }
+        draft = null; // free its resources
+    }
+
+    // Everybody builds a deck. While the timeline is held they only see their cards
+    private void construct(int changes) {
+        boolean held = timeline.getHeldBy() != null;
+        tableEventSource.fireTableEvent(EventType.CONSTRUCT);
+        timeline.arrived(changes);
+        for (TournamentPlayer player : players.values()) {
+            if (!player.hasQuit()) {
+                player.setConstructing();
+            }
+        }
+        if (!held) {
+            synchronized (timeline) {
+                constructingSince = changes;
+            }
+        }
+        List<Thread> builders = new ArrayList<>();
+        int seat = 0;
+        for (TournamentPlayer player : players.values()) {
+            String purpose = "deck " + seat;
+            seat++;
+            if (player.hasQuit()) {
+                continue;
+            }
+            if (!held || player.getPlayer().isHuman()) {
+                Thread builder = new Thread(() -> {
+                    try (ObjectIds.Scope ignored = timeline.use(purpose)) {
+                        player.getPlayer().construct(this, player.getDeck());
+                    }
+                });
+                builder.start();
+                builders.add(builder);
+            }
+        }
+        timeline.waitForChange(changes, () -> isAbort() || !held && isDoneConstructing());
+        for (Thread builder : builders) {
+            try {
+                builder.join(); // a deck built late must not come in for another pool
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        synchronized (timeline) {
+            constructingSince = -1;
+        }
+        if (!isAbort() && !held && isDoneConstructing()) {
+            List<DeckCardLists> decks = new ArrayList<>();
+            for (TournamentPlayer player : players.values()) {
+                decks.add(player.getDeck() == null ? null : player.getDeck().prepareCardsOnlyDeck());
+            }
+            timeline.record(changes, TournamentPoint.decks(decks));
+        }
+    }
+
+    // returns whether the games are over: otherwise the tournament went somewhere else
+    private boolean playGames(int changes, String savedGame, TimelinePosition position) {
+        for (TournamentPlayer player : players.values()) {
+            if (player.getPlayer().autoLoseGame()) {
+                player.setEliminated();
+                player.setResults("Auto Eliminated");
+            }
+        }
+        if (options.getMatchOptions().isSingleGameTourney()) {
+            return playSingleGame(changes, savedGame, position);
+        }
+        playRounds();
+        return true;
+    }
+
+    /**
+     * Plays round after round of games with two players each
+     */
+    protected abstract void playRounds();
+
+    // one game with all players, or a saved one from where it was left
+    private boolean playSingleGame(int changes, String savedGame, TimelinePosition position) {
+        if (savedGame == null && timeline.getHeldBy() != null) {
+            // there is nothing to see of a game that didn't begin yet
+            timeline.arrived(changes);
+            timeline.waitForChange(changes, this::isAbort);
+            return false;
+        }
+        MultiplayerRound round = new MultiplayerRound(0, this);
+        MatchOptions matchOptions = createMatchOptions("game");
+        matchOptions.setAttackOption(MultiplayerAttackOption.MULTIPLE);
+        for (TournamentPlayer player : getActivePlayers()) {
+            round.addPlayer(player);
+            matchOptions.getPlayerTypes().add(player.getPlayerType());
+        }
+        if (savedGame != null) {
+            SavedGameJson game = SavedGameJson.read(savedGame);
+            if (game.seatNames().size() == round.getAllPlayers().size()) { // nobody left since
+                matchOptions.setSavedGame(game.timeline(), game.seatNames());
+            }
+        }
+        updateResults();
+        tableEventSource.fireTableEvent(EventType.START_MULTIPLAYER_MATCH, round, matchOptions);
+        if (!options.isTimelineEnabled()) {
+            // the tourney ends immediately and keeps one game active for better performance
+            // and less max tourney restrictions on the server
+            return true;
+        }
+
+        timeline.arrived(changes);
+        // holding the tournament doesn't matter here: the game is held then
+        for (int seen = changes; timeline.getPosition().equals(position); seen = timeline.getChanges()) {
+            timeline.waitForChange(seen, () -> isAbort() || round.isRoundOver());
+            if (isAbort() || round.isRoundOver()) {
+                return true;
+            }
+        }
+        tableEventSource.fireTableEvent(EventType.SUSPEND_MULTIPLAYER_MATCH, round, matchOptions);
+        if (round.getSavedGame() != null) {
+            savedGames.put(position, round.getSavedGame());
+        }
+        return false;
+    }
+
+    // each match has options of its own
+    private MatchOptions createMatchOptions(String purpose) {
+        MatchOptions matchOptions = options.getMatchOptions().copy();
+        matchOptions.getPlayerTypes().clear();
+        matchOptions.setGameSeed(timeline.getSeed(purpose));
+        return matchOptions;
+    }
+
+    private void playMatch(TournamentPairing pair, String purpose) {
+        MatchOptions matchOptions = createMatchOptions(purpose);
+        matchOptions.getPlayerTypes().add(pair.getPlayer1().getPlayerType());
+        matchOptions.getPlayerTypes().add(pair.getPlayer2().getPlayerType());
+        tableEventSource.fireTableEvent(EventType.START_MATCH, pair, matchOptions);
     }
 
     public void end() {
         endTime = new Date();
         tableEventSource.fireTableEvent(EventType.END);
     }
-
-    protected abstract void runTournament();
 
     @Override
     public Date getStartTime() {
@@ -488,11 +784,17 @@ public abstract class TournamentImpl implements Tournament {
     @Override
     public void setAbort(boolean abort) {
         this.abort = abort;
+        timeline.wake();
     }
 
     @Override
     public String getTournamentState() {
         return tournamentState;
+    }
+
+    @Override
+    public TournamentTimeline getTimeline() {
+        return timeline;
     }
 
     @Override
@@ -516,11 +818,6 @@ public abstract class TournamentImpl implements Tournament {
     @Override
     public void setStepStartTime(Date stepStartTime) {
         this.stepStartTime = stepStartTime;
-    }
-
-    @Override
-    public void clearDraft() {
-        draft = null;
     }
 
     @Override

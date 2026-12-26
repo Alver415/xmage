@@ -3,7 +3,7 @@ package org.mage.test.timeline;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.game.timeline.GameTimeline;
-import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.GameBranch;
 import mage.game.timeline.TimelineEvent;
 import mage.game.timeline.TimelinePoint;
 import mage.game.timeline.TimelinePosition;
@@ -33,7 +33,7 @@ public class TimelineAfterEndTest extends CardTestMultiPlayerBaseWithRangeAll {
     }
 
     private TimelinePosition firstPoint(int turn, PhaseStep step, TestPlayer player) {
-        TimelineBranch branch = currentGame.getTimeline().getBranch(0);
+        GameBranch branch = currentGame.getTimeline().getBranch(0);
         for (TimelinePoint point : branch.getPoints()) {
             if (point.getTurn() == turn && point.getStep() == step && player.getId().equals(point.getPlayerId())) {
                 return new TimelinePosition(0, point.getIndex());

@@ -39,7 +39,7 @@ public interface GameManager {
     /**
      * The game's timeline (see GameController.getTimeline).
      */
-    mage.view.TimelineView getTimeline(UUID gameId, UUID userId);
+    mage.view.TimelineView<mage.view.TimelinePointView> getTimeline(UUID gameId, UUID userId);
 
     /**
      * The game as a saved game, JSON (see GameController.exportTimeline).
@@ -76,6 +76,16 @@ public interface GameManager {
     Set<UUID> stayOpenAfterEnd(UUID gameId);
 
     boolean isOpenAfterEnd(UUID gameId);
+
+    /**
+     * Ends a running game without a result, to go on with it later; returns once its thread is done with it. Not for the
+     * game's own thread.
+     *
+     * @return the game as a saved game (SavedGameJson), null if it didn't begin yet
+     */
+    String suspendGame(UUID gameId);
+
+    boolean isSuspended(UUID gameId);
 
     boolean saveGame(UUID gameId);
 

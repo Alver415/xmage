@@ -12,6 +12,7 @@ import java.util.List;
 public class DraftOptions extends LimitedOptions implements Serializable {
 
     protected TimingOption timing;
+    protected Integer pickTimeout; // see setPickTimeout
 
     public enum TimingOption {
 
@@ -77,5 +78,18 @@ public class DraftOptions extends LimitedOptions implements Serializable {
 
     public void setTiming(TimingOption timing) {
         this.timing = timing;
+    }
+
+    public Integer getPickTimeout() {
+        return pickTimeout;
+    }
+
+    /**
+     * The same time for each pick instead of the timing option
+     *
+     * @param pickTimeout in seconds, 0 - unlimited, null - use the timing option
+     */
+    public void setPickTimeout(Integer pickTimeout) {
+        this.pickTimeout = pickTimeout;
     }
 }

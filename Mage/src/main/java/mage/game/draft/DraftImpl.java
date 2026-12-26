@@ -5,14 +5,18 @@ import mage.cards.ExpansionSet;
 import mage.game.draft.DraftOptions.TimingOption;
 import mage.game.events.*;
 import mage.game.events.TableEvent.EventType;
+import mage.game.timeline.TimelineEvent;
+import mage.game.timeline.TournamentPoint;
+import mage.game.timeline.TournamentTimeline;
 import mage.players.Player;
-import mage.players.PlayerList;
+import mage.util.RandomUtil;
 import mage.util.ThreadUtils;
 import mage.util.XmageThreadFactory;
 import org.apache.log4j.Logger;
 
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Consumer;
 
 /**
  * @author BetaSteward_at_googlemail.com, JayDi85
@@ -24,7 +28,6 @@ public abstract class DraftImpl implements Draft {
     protected final UUID id;
     protected UUID tableId = null;
     protected final Map<UUID, DraftPlayer> players = new LinkedHashMap<>(); // must use sync access for any changes like synchronized (players)
-    protected final PlayerList table = new PlayerList();
     protected int numberBoosters;
     protected DraftCube draftCube;
     protected List<ExpansionSet> sets;
@@ -32,7 +35,9 @@ public abstract class DraftImpl implements Draft {
     
     
     protected TimingOption timing;
+    private final Integer pickTimeout; // instead of the timing, see DraftOptions
 
+    private static final long START_CHECK_MILLIS = 500; // how often to check whether there is still a draft to wait for
     protected final int BOOSTER_LOADING_INTERVAL_SECS = 2; // re-send interval in seconds for not confirmed boosters
     protected final int AUTOPICK_BUFFER_SECS = 3; // autopick happens after the pick deadline + buffer (client's timer can lag behind the server)
 
@@ -46,12 +51,14 @@ public abstract class DraftImpl implements Draft {
     protected int cardNum = 1; // starts with card number 1, increases by +1 after each picking
     protected int boosterNum = 1; // starts with booster 1
     // player state like picking already synced inside locked (players)
-    // table change must be done under same lock too (e.g. players list)
     // ---
 
     // volatile: set by a quit thread, read without a lock by the draft thread and the booster sending thread
     protected volatile boolean abort = false;
     protected boolean started = false;
+
+    protected TournamentTimeline timeline = new TournamentTimeline(RandomUtil.newGameSeed()); // see setTimeline
+    private volatile int timelineChanges; // as the current pick began, see TournamentTimeline.getChanges
 
     protected transient TableEventSource tableEventSource = new TableEventSource();
     protected transient PlayerQueryEventSource playerQueryEventSource = new PlayerQueryEventSource();
@@ -64,6 +71,7 @@ public abstract class DraftImpl implements Draft {
         this.setCodes = options.getSetCodes();
         this.draftCube = options.getDraftCube();
         this.timing = options.getTiming();
+        this.pickTimeout = options.getPickTimeout();
         this.sets = sets;
         this.numberBoosters = options.getNumberBoosters();
     }
@@ -87,7 +95,6 @@ public abstract class DraftImpl implements Draft {
     public void addPlayer(Player player) {
         DraftPlayer draftPlayer = new DraftPlayer(player);
         players.put(player.getId(), draftPlayer);
-        table.add(player.getId());
     }
 
     @Override
@@ -103,7 +110,7 @@ public abstract class DraftImpl implements Draft {
                             + ", pack " + boosterNum + " pick " + cardNum);
                     return false;
                 }
-                newDraftPlayer.setBoosterAndLoad(oldDraftPlayer.getBooster());
+                newDraftPlayer.takeOver(oldDraftPlayer);
                 if (oldDraftPlayer.isPicking()) {
                     newDraftPlayer.setPickingAndSending();
                 }
@@ -119,18 +126,6 @@ public abstract class DraftImpl implements Draft {
                 for (Map.Entry<UUID, DraftPlayer> entry : newPlayers.entrySet()) {
                     players.put(entry.getKey(), entry.getValue());
                 }
-
-                // move table change inside lock (players), 
-                // so it will contain only actual ids and no NPE on boosters open
-                UUID currentId = table.get();
-                if (currentId.equals(oldPlayer.getId())) {
-                    currentId = newPlayer.getId();
-                }
-                table.clear();
-                for (UUID playerId : players.keySet()) {
-                    table.add(playerId);
-                }
-                table.setCurrent(currentId);
             }
 
             boosterSendingStart(); // if it's AI then make pick from it
@@ -288,81 +283,86 @@ public abstract class DraftImpl implements Draft {
         }
     }
 
-    protected void passBoosterToLeft() {
-        synchronized (players) {
-            UUID startId = table.get(0);
-            UUID currentId = startId;
-            UUID nextId = table.getNext(); // getNext return left player by default
-            DraftPlayer current = players.get(currentId);
-            DraftPlayer next = players.get(nextId);
-            List<Card> currentBooster = current.booster;
-            while (true) {
-                List<Card> nextBooster = next.booster;
-                next.setBoosterAndLoad(currentBooster);
-                if (Objects.equals(nextId, startId)) {
-                    break;
-                }
-                currentBooster = nextBooster;
-                nextId = table.getNext();
-                next = players.get(nextId);
-            }
-        }
+    @Override
+    public void setTimeline(TournamentTimeline timeline) {
+        this.timeline = timeline;
     }
 
-    protected void passBoosterToRight() {
-        synchronized (players) {
-            UUID startId = table.get(0);
-            UUID currentId = startId;
-            UUID prevId = table.getPrevious(); // getPrevious return right player by default
-            DraftPlayer current = players.get(currentId);
-            DraftPlayer prev = players.get(prevId);
-            List<Card> currentBooster = current.booster;
-            while (true) {
-                List<Card> prevBooster = prev.booster;
-                prev.setBoosterAndLoad(currentBooster);
-                if (Objects.equals(prevId, startId)) {
-                    break;
-                }
-                currentBooster = prevBooster;
-                prevId = table.getPrevious();
-                prev = players.get(prevId);
+    /**
+     * Sets the pack and card number of a pick (0 for the draft's first one), and returns the boosters the players have
+     * before it, in their order. The timeline tells what was picked before.
+     */
+    protected abstract List<List<Card>> getBoosters(int pick);
+
+    @Override
+    public void start() {
+        Consumer<TimelineEvent<TournamentPoint>> wake = event -> picksCheckDone();
+        timeline.addListener(wake);
+        try {
+            openBoosters();
+            while (isPlaying()) {
+                playPick();
             }
+        } finally {
+            timeline.removeListener(wake);
         }
+        this.boosterSendingEndDraft();
+        this.fireEndDraftEvent();
     }
 
-    protected void openBooster() {
+    private boolean isPlaying() {
+        return !isAbort() && timeline.getStep() == TournamentPoint.Kind.PICK;
+    }
+
+    // One pick of the whole table, where the timeline is. After a change there (it is held or goes on, or went to
+    // another pick) the players get what they have then, and decide again: what they picked before doesn't count
+    private void playPick() {
+        boolean held;
         synchronized (players) {
-            if (boosterNum <= numberBoosters) {
+            synchronized (timeline) { // all of it from the same moment, whatever changes later is noticed
+                if (!isPlaying()) {
+                    return;
+                }
+                timelineChanges = timeline.getChanges();
+                held = timeline.getHeldBy() != null;
+                List<List<Card>> boosters = getBoosters(timeline.getPosition().getPoint());
+                int seat = 0;
                 for (DraftPlayer player : players.values()) {
-                    if (draftCube != null) {
-                        player.setBoosterAndLoad(draftCube.createBooster());
-                    } else {
-                        player.setBoosterAndLoad(sets.get(boosterNum - 1).createBooster());
-                    }
+                    player.deal(boosters.get(seat), timeline.getPicks(seat));
+                    seat++;
                 }
             }
         }
-    }
+        timeline.tellAll(); // everybody knows why they get another pack now
+        timeline.arrived(timelineChanges);
+        fireUpdatePlayersEvent();
+        if (held) {
+            timeline.waitForChange(timelineChanges, this::isAbort);
+            return;
+        }
 
-    protected boolean pickCards() {
         synchronized (players) {
             for (DraftPlayer player : players.values()) {
-                if (player.getBooster().isEmpty()) {
-                    return false;
-                }
                 player.setPickingAndSending();
             }
         }
-
         while (!donePicking()) {
             boosterSendingStart();
             picksWait();
         }
 
+        TournamentPoint point;
         synchronized (players) {
-            cardNum++;
+            List<Card> picks = new ArrayList<>();
+            for (DraftPlayer player : players.values()) {
+                if (player.getPicked() == null) {
+                    return; // aborted, or changed meanwhile
+                }
+                picks.add(player.getPicked());
+            }
+            point = TournamentPoint.pick(boosterNum, cardNum, picks);
         }
-        return true;
+        timeline.record(timelineChanges, point);
     }
 
     protected void startPickDeadline(DraftPlayer player) {
@@ -471,7 +471,7 @@ public abstract class DraftImpl implements Draft {
     }
 
     protected boolean donePicking() {
-        if (isAbort()) {
+        if (isAbort() || timeline.getChanges() != timelineChanges) {
             return true;
         }
 
@@ -529,7 +529,14 @@ public abstract class DraftImpl implements Draft {
     /**
      * Full pick time of the current pick in seconds, 0 - unlimited
      */
-    protected int getRoundPickTimeout() {
+    private int getRoundPickTimeout() {
+        return pickTimeout != null ? pickTimeout : getTimingPickTimeout();
+    }
+
+    /**
+     * Full pick time of the current pick by the timing option
+     */
+    protected int getTimingPickTimeout() {
         return timing.getPickTimeout(cardNum);
     }
 
@@ -718,6 +725,7 @@ public abstract class DraftImpl implements Draft {
     @Override
     public void setAbort(boolean abort) {
         this.abort = abort;
+        picksCheckDone();
     }
 
     @Override
@@ -726,8 +734,21 @@ public abstract class DraftImpl implements Draft {
     }
 
     @Override
-    public void setStarted() {
+    public synchronized void setStarted() {
         started = true;
+        notifyAll();
+    }
+
+    @Override
+    public synchronized void waitForStart() {
+        while (!isStarted() && isPlaying()) {
+            try {
+                wait(START_CHECK_MILLIS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
 }

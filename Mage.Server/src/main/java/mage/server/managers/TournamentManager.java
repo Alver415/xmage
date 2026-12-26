@@ -29,4 +29,11 @@ public interface TournamentManager {
     Optional<UUID> getChatId(UUID tournamentId);
 
     void removeTournament(UUID tournamentId);
+
+    /**
+     * For the timeline's commands, see TournamentController.
+     *
+     * @throws IllegalArgumentException if there is no such tournament
+     */
+    TournamentController requireTournamentController(UUID tournamentId);
 }

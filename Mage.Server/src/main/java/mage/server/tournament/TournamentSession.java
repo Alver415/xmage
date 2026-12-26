@@ -6,6 +6,8 @@ import mage.interfaces.callback.ClientCallback;
 import mage.interfaces.callback.ClientCallbackMethod;
 import mage.server.User;
 import mage.server.managers.ManagerFactory;
+import mage.view.TimelineEventView;
+import mage.view.TournamentPointView;
 import mage.view.TournamentView;
 import org.apache.log4j.Logger;
 
@@ -27,7 +29,7 @@ public class TournamentSession {
     protected final UUID playerId;
     protected final UUID tableId;
     protected final Tournament tournament;
-    protected boolean killed = false;
+    protected volatile boolean killed = false;
 
     private ScheduledFuture<?> futureTimeout;
     protected final ScheduledExecutorService timeoutExecutor;
@@ -60,6 +62,13 @@ public class TournamentSession {
         }
     }
 
+    public void timelineEvent(TimelineEventView<TournamentPointView> event) {
+        if (!killed) {
+            managerFactory.userManager().getUser(userId).ifPresent(user
+                    -> user.fireCallback(new ClientCallback(ClientCallbackMethod.TOURNAMENT_TIMELINE, tournament.getId(), event)));
+        }
+    }
+
     public void gameOver(final String message) {
         if (!killed) {
             managerFactory.userManager().getUser(userId).ifPresent(user
@@ -68,11 +77,37 @@ public class TournamentSession {
         }
     }
 
-    public void construct(int timeout) {
+    /**
+     * The player builds a deck from now on
+     *
+     * @param timeout in seconds, 0 - unlimited
+     */
+    public void startConstruct(int timeout) {
+        cancelTimeout();
+        setupTimeout(timeout);
+        construct();
+        managerFactory.userManager().getUser(userId).ifPresent(user -> user.addConstructing(playerId, this));
+    }
+
+    /**
+     * The tournament goes on without waiting for the player's deck
+     */
+    public void stopConstruct() {
+        cancelTimeout();
+        managerFactory.userManager().getUser(userId).ifPresent(user -> user.removeConstructing(playerId));
+    }
+
+    private synchronized int getRemainingTime() {
+        return futureTimeout == null || futureTimeout.isDone() ? 0 : (int) futureTimeout.getDelay(TimeUnit.SECONDS);
+    }
+
+    /**
+     * Sends the deck to build, with the time left
+     */
+    public void construct() {
         if (!killed) {
-            setupTimeout(timeout);
             managerFactory.userManager().getUser(userId).ifPresent(user -> {
-                int remaining = (int) futureTimeout.getDelay(TimeUnit.SECONDS);
+                int remaining = getRemainingTime();
 
                 // can be called on reconnection, so make sure tournament still active
                 Deck lastDeck = tournament.getPlayer(playerId).getDeck();
@@ -100,8 +135,15 @@ public class TournamentSession {
         tournament.updateDeck(playerId, deck, ignoreMainBasicLands);
     }
 
-    public void setKilled() {
+    /**
+     * The player is gone, nothing is sent any more
+     *
+     * @return false if it was killed before
+     */
+    public synchronized boolean kill() {
+        boolean first = !killed;
         killed = true;
+        return first;
     }
 
     public boolean isKilled() {
@@ -109,10 +151,6 @@ public class TournamentSession {
     }
 
     private synchronized void setupTimeout(int seconds) {
-        if (futureTimeout != null && !futureTimeout.isDone()) {
-            return;
-        }
-        cancelTimeout();
         if (seconds > 0) {
             futureTimeout = timeoutExecutor.schedule(
                     () -> {

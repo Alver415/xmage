@@ -166,8 +166,10 @@ public class TableView implements Serializable {
                     }
                     if (table.getTournament().getOptions().getLimitedOptions() instanceof DraftOptions) {
                         DraftOptions draftOptions = (DraftOptions) table.getTournament().getOptions().getLimitedOptions();
-                        infoTextShort.append(", Pick time: ").append(draftOptions.getTiming().getShortName());
-                        infoTextLong.append("<br>Pick time: ").append(draftOptions.getTiming().getName());
+                        Integer pickTimeout = draftOptions.getPickTimeout();
+                        String pickTime = pickTimeout == null ? null : pickTimeout == 0 ? "unlimited" : pickTimeout + "s";
+                        infoTextShort.append(", Pick time: ").append(pickTime == null ? draftOptions.getTiming().getShortName() : pickTime);
+                        infoTextLong.append("<br>Pick time: ").append(pickTime == null ? draftOptions.getTiming().getName() : pickTime);
                     }
                     if (table.getTournament().getOptions().getMatchOptions().isSingleGameTourney()) {
                         infoTextShort.append(", 1 GAME");

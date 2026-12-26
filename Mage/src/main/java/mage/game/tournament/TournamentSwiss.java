@@ -1,7 +1,6 @@
 
 package mage.game.tournament;
 
-import mage.constants.MultiplayerAttackOption;
 import mage.constants.TournamentPlayerState;
 import mage.game.events.TableEvent;
 import mage.game.tournament.pairing.RoundPairings;
@@ -9,8 +8,6 @@ import mage.game.tournament.pairing.SwissPairingMinimalWeightMatching;
 import mage.game.tournament.pairing.SwissPairingSimple;
 
 import java.util.List;
-import java.util.Map.Entry;
-import java.util.UUID;
 
 /**
  * @author BetaSteward_at_googlemail.com
@@ -22,33 +19,13 @@ public abstract class TournamentSwiss extends TournamentImpl {
     }
 
     @Override
-    protected void runTournament() {
-        for (Entry<UUID, TournamentPlayer> entry : players.entrySet()) {
-            if (entry.getValue().getPlayer().autoLoseGame()) {
-                entry.getValue().setEliminated();
-                entry.getValue().setResults("Auto Eliminated");
-            }
+    protected void playRounds() {
+        while (getActivePlayers().size() > 1 && getNumberRounds() > getRounds().size()) {
+            // check if some player got killed / disconnected meanwhile and update their state
+            tableEventSource.fireTableEvent(TableEvent.EventType.CHECK_STATE_PLAYERS);
+            Round round = createRoundSwiss();
+            playRound(round);
         }
-
-        if (options.matchOptions.isSingleGameTourney()) {
-            // one game with all players (it's same as normal tourney's mode)
-            options.matchOptions.setAttackOption(MultiplayerAttackOption.MULTIPLE);
-            MultiplayerRound round = new MultiplayerRound(0, this);
-            for (TournamentPlayer player : getActivePlayers()) {
-                round.addPlayer(player);
-            }
-            playMultiplayerRound(round);
-        } else {
-            // split to multiple rounds/games
-            while (this.getActivePlayers().size() > 1 && this.getNumberRounds() > this.getRounds().size()) {
-                // check if some player got killed / disconnected meanwhile and update their state
-                tableEventSource.fireTableEvent(TableEvent.EventType.CHECK_STATE_PLAYERS);
-                Round round = createRoundSwiss();
-                playRound(round);
-            }
-        }
-
-        nextStep();
     }
 
     protected Round createRoundSwiss() {

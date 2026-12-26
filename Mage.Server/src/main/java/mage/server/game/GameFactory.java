@@ -46,6 +46,13 @@ public enum GameFactory {
         return match;
     }
 
+    /**
+     * @return null if there is no such type
+     */
+    public MatchType getGameType(String name) {
+        return gameTypes.get(name);
+    }
+
     public List<GameTypeView> getGameTypes() {
         return gameTypeViews;
     }

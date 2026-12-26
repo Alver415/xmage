@@ -2,6 +2,7 @@
 package mage.game.draft;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +22,7 @@ public class DraftPlayer {
     protected Player player;
     protected Deck deck;
     protected List<Card> booster;
+    protected Card picked; // from the current booster
     protected boolean picking;
     protected boolean boosterSent; // server sent current booster
     protected boolean boosterLoaded; // client confirmed current booster (computer do not confirm and always false)
@@ -70,14 +72,37 @@ public class DraftPlayer {
             this.hiddenCards = hiddenCards;
         }
         booster.remove(card);
+        picked = card;
         picking = false;
         markedCard = null;
         pickSuggests = null;
     }
 
-    public void setBoosterAndLoad(List<Card> booster) {
-        this.booster = booster;
+    /**
+     * The card taken from the current booster, null while it is not taken
+     */
+    public Card getPicked() {
+        return picked;
+    }
+
+    /**
+     * Gives the player what they have before a pick: the booster to pick from, and the cards picked before
+     */
+    public void deal(List<Card> booster, Collection<Card> picks) {
+        this.booster = new ArrayList<>(booster);
+        this.deck = new Deck();
+        this.deck.getSideboard().addAll(picks);
+        this.picked = null;
+        this.picking = false;
         this.boosterLoaded = false; // human will receive new pick, computer with choose new pick
+    }
+
+    /**
+     * Takes another player's place in the draft, with the cards they have
+     */
+    void takeOver(DraftPlayer oldPlayer) {
+        deal(oldPlayer.getBooster(), oldPlayer.deck.getSideboard());
+        picked = oldPlayer.picked;
     }
 
     public List<Card> getBooster() {

@@ -73,6 +73,18 @@ public class TournamentPlayer {
         this.eliminated = true;
     }
 
+    /**
+     * The tournament went back: what happened to the player since then didn't
+     */
+    void resume() {
+        this.eliminated = false;
+        this.points = 0;
+        this.results = "";
+        this.stateInfo = "";
+        this.doneConstructing = false;
+        this.setState(TournamentPlayerState.WAITING);
+    }
+
     public boolean isJoined() {
         return joined;
     }

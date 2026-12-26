@@ -1,18 +1,20 @@
 package mage.view;
 
 import mage.game.timeline.TimelineBranch;
-import mage.game.timeline.TimelinePoint;
 
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 /**
- * A line of a game's history (see TimelineView). Branch 0 starts with the game; any other one starts at its fork
- * point, where a player decided differently after a seek, and shares the points before it with its parent.
+ * A line of a game's or tournament's history (see TimelineView). Branch 0 starts with it; any other one starts at its
+ * fork point, where somebody decided differently after a seek, and shares the points before it with its parent.
+ *
+ * @param <V> a decision, see TimelineView
  */
-public class TimelineBranchView implements Serializable {
+public class TimelineBranchView<V extends Serializable> implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -20,20 +22,21 @@ public class TimelineBranchView implements Serializable {
     private final int parentId;
     private final int forkPoint;
     private final int pointCount;
-    private final List<TimelinePointView> points;
+    private final List<V> points;
 
     /**
+     * @param toView     makes the view of a point
      * @param withPoints false for a branch just added (its points come in POINT_ADDED events)
      */
-    public TimelineBranchView(TimelineBranch branch, boolean withPoints) {
+    public <P> TimelineBranchView(TimelineBranch<P> branch, Function<? super P, V> toView, boolean withPoints) {
         this.id = branch.getId();
         this.parentId = branch.getParentId();
         this.forkPoint = branch.getForkPoint();
         this.pointCount = branch.getPointCount();
-        List<TimelinePointView> list = new ArrayList<>();
+        List<V> list = new ArrayList<>();
         if (withPoints) {
-            for (TimelinePoint point : branch.getPoints()) {
-                list.add(new TimelinePointView(point));
+            for (P point : branch.getPoints()) {
+                list.add(toView.apply(point));
             }
         }
         this.points = Collections.unmodifiableList(list);
@@ -58,7 +61,7 @@ public class TimelineBranchView implements Serializable {
     }
 
     /**
-     * Decisions along the branch from the start of the game (own and inherited): the position at its end.
+     * Decisions along the branch from the start (own and inherited): the position at its end.
      */
     public int getPointCount() {
         return pointCount;
@@ -67,7 +70,7 @@ public class TimelineBranchView implements Serializable {
     /**
      * The branch's own points, from the fork point on, in order.
      */
-    public List<TimelinePointView> getPoints() {
+    public List<V> getPoints() {
         return points;
     }
 }

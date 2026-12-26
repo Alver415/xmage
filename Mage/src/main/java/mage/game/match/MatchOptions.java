@@ -9,6 +9,7 @@ import mage.constants.SkillLevel;
 import mage.game.mulligan.MulliganType;
 import mage.game.result.ResultProtos;
 import mage.players.PlayerType;
+import mage.util.Copyable;
 
 import java.io.Serializable;
 import java.util.*;
@@ -16,7 +17,7 @@ import java.util.*;
 /**
  * @author BetaSteward_at_googlemail.com
  */
-public class MatchOptions implements Serializable {
+public class MatchOptions implements Serializable, Copyable<MatchOptions> {
 
     protected String name;
     protected MultiplayerAttackOption attackOption = MultiplayerAttackOption.LEFT;
@@ -60,6 +61,48 @@ public class MatchOptions implements Serializable {
         this.gameType = gameType;
         this.password = "";
         this.multiPlayer = multiPlayer;
+    }
+
+    protected MatchOptions(final MatchOptions options) {
+        this.name = options.name;
+        this.attackOption = options.attackOption;
+        this.range = options.range;
+        this.winsNeeded = options.winsNeeded;
+        this.freeMulligans = options.freeMulligans;
+        this.customStartLifeEnabled = options.customStartLifeEnabled;
+        this.customStartLife = options.customStartLife;
+        this.customStartHandSizeEnabled = options.customStartHandSizeEnabled;
+        this.customStartHandSize = options.customStartHandSize;
+        this.gameType = options.gameType;
+        this.deckType = options.deckType;
+        this.limited = options.limited;
+        this.playerTypes = new ArrayList<>(options.playerTypes);
+        this.multiPlayer = options.multiPlayer;
+        this.password = options.password;
+        this.skillLevel = options.skillLevel;
+        this.rollbackTurnsAllowed = options.rollbackTurnsAllowed;
+        this.timelineEnabled = options.timelineEnabled;
+        this.savedGame = options.savedGame;
+        this.savedGameSeats = new ArrayList<>(options.getSavedGameSeats());
+        this.seatOrder = new ArrayList<>(options.getSeatOrder());
+        this.gameSeed = options.gameSeed;
+        this.spectatorsAllowed = options.spectatorsAllowed;
+        this.planeChase = options.planeChase;
+        this.quitRatio = options.quitRatio;
+        this.minimumRating = options.minimumRating;
+        this.edhPowerLevel = options.edhPowerLevel;
+        this.rated = options.rated;
+        this.bannedUsers = new HashSet<>(options.bannedUsers);
+        this.matchTimeLimit = options.matchTimeLimit;
+        this.matchBufferTime = options.matchBufferTime;
+        this.mulliganType = options.mulliganType;
+        this.perPlayerEmblemCards = options.perPlayerEmblemCards;
+        this.globalEmblemCards = options.globalEmblemCards;
+    }
+
+    @Override
+    public MatchOptions copy() {
+        return new MatchOptions(this);
     }
 
     public boolean isSingleGameTourney() {

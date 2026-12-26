@@ -3,7 +3,7 @@ package org.mage.test.timeline;
 import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.game.timeline.GameTimeline;
-import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.GameBranch;
 import mage.game.timeline.TimelinePosition;
 import mage.view.TimelineBranchView;
 import mage.view.TimelinePointView;
@@ -51,17 +51,17 @@ public class TimelineSeekTest extends CardTestPlayerBase {
 
         GameTimeline timeline = currentGame.getTimeline();
         Assert.assertEquals("old future kept, new branch", 2, timeline.getBranches().size());
-        TimelineBranch branch = timeline.getBranches().get(1);
+        GameBranch branch = timeline.getBranches().get(1);
         Assert.assertEquals(0, branch.getParentId());
         Assert.assertEquals("game is at the end of the new branch",
                 new TimelinePosition(1, branch.getPointCount()), timeline.getPosition());
         Assert.assertTrue("seek went back to turn 1", timeline.getBranches().get(0).getPoint(branch.getForkPoint()).getTurn() == 1);
 
         // what clients get (MageServer.gameGetTimeline)
-        TimelineView view = timeline.inspect(t -> new TimelineView(currentGame.getId(), t, null, null));
+        TimelineView<TimelinePointView> view = timeline.inspect(t -> new TimelineView<>(t, TimelinePointView::new, null, null));
         Assert.assertEquals(2, view.getBranches().size());
-        TimelineBranchView first = view.getBranches().get(0);
-        TimelineBranchView second = view.getBranches().get(1);
+        TimelineBranchView<TimelinePointView> first = view.getBranches().get(0);
+        TimelineBranchView<TimelinePointView> second = view.getBranches().get(1);
         Assert.assertEquals(-1, first.getParentId());
         Assert.assertEquals(0, first.getForkPoint());
         Assert.assertEquals("branch 0 has all its points", first.getPointCount(), first.getPoints().size());
@@ -134,7 +134,7 @@ public class TimelineSeekTest extends CardTestPlayerBase {
         // still fork: what its priority returns depends on its script, which differs after a seek; a human's doesn't.)
         GameTimeline timeline = currentGame.getTimeline();
         int bolt = firstPoint(timeline.getBranch(0), 1, PhaseStep.PRECOMBAT_MAIN, playerA);
-        for (TimelineBranch branch : timeline.getBranches()) {
+        for (GameBranch branch : timeline.getBranches()) {
             if (branch.getId() != 0) {
                 Assert.assertEquals("forks from the followed branch", 0, branch.getParentId());
                 Assert.assertTrue("not at the bolt: it was followed", branch.getForkPoint() > bolt);
@@ -160,7 +160,7 @@ public class TimelineSeekTest extends CardTestPlayerBase {
         execute();
 
         GameTimeline timeline = currentGame.getTimeline();
-        TimelineBranch branch = timeline.getBranch(0);
+        GameBranch branch = timeline.getBranch(0);
         int bolt = firstPoint(branch, 1, PhaseStep.PRECOMBAT_MAIN, playerA);
         Assert.assertTrue("the cast: " + branch.getPoint(bolt).getLog(),
                 branch.getPoint(bolt).getLog().stream().anyMatch(line -> line.contains("casts") && line.contains("Lightning Bolt")));
@@ -175,7 +175,7 @@ public class TimelineSeekTest extends CardTestPlayerBase {
             Assert.assertTrue(branch.getPoint(i).getLog().size() <= GameTimeline.MAX_LOG_LINES);
             Assert.assertTrue(branch.getPoint(i).getLogAfter().size() <= GameTimeline.MAX_LOG_LINES);
         }
-        TimelineView view = timeline.inspect(t -> new TimelineView(currentGame.getId(), t, null, null));
+        TimelineView<TimelinePointView> view = timeline.inspect(t -> new TimelineView<>(t, TimelinePointView::new, null, null));
         TimelinePointView seen = view.getBranches().get(0).getPoints().get(bolt + 2);
         Assert.assertEquals("what clients get", branch.getPoint(bolt + 2).getLogAfter(), seen.getLogAfter());
     }
@@ -317,7 +317,7 @@ public class TimelineSeekTest extends CardTestPlayerBase {
     }
 
     /** Index of the first decision of the player in the turn and step along the branch's own points. */
-    private static int firstPoint(TimelineBranch branch, int turn, PhaseStep step, TestPlayer player) {
+    private static int firstPoint(GameBranch branch, int turn, PhaseStep step, TestPlayer player) {
         for (mage.game.timeline.TimelinePoint point : branch.getPoints()) {
             if (point.getTurn() == turn && point.getStep() == step && player.getId().equals(point.getPlayerId())) {
                 return point.getIndex();
@@ -359,9 +359,9 @@ public class TimelineSeekTest extends CardTestPlayerBase {
         // The bolt at A was followed on branch 1: no branch forks from branch 0 at the bolt again (see above for forks
         // after it).
         GameTimeline timeline = currentGame.getTimeline();
-        TimelineBranch boltAtA = timeline.getBranch(1);
+        GameBranch boltAtA = timeline.getBranch(1);
         Assert.assertEquals(0, boltAtA.getParentId());
-        for (TimelineBranch branch : timeline.getBranches()) {
+        for (GameBranch branch : timeline.getBranches()) {
             if (branch.getId() > 1) {
                 Assert.assertEquals("forks from the followed branch", 1, branch.getParentId());
                 Assert.assertTrue("not at the bolt: it was followed", branch.getForkPoint() > boltAtA.getForkPoint());

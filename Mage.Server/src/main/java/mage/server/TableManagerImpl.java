@@ -304,10 +304,14 @@ public class TableManagerImpl implements TableManager {
     }
 
     @Override
-    public void endDraft(UUID tableId, Draft draft) {
-        if (controllers.containsKey(tableId)) {
-            controllers.get(tableId).endDraft(draft);
+    public String suspendMatch(UUID tableId) {
+        Match match = getMatch(tableId).orElse(null);
+        if (match == null || match.getGame() == null) {
+            return null; // it is over
         }
+        String savedGame = managerFactory.gameManager().suspendGame(match.getGame().getId());
+        removeTable(tableId);
+        return savedGame;
     }
 
     @Override

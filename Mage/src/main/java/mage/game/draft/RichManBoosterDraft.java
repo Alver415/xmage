@@ -2,18 +2,20 @@ package mage.game.draft;
 
 import mage.cards.Card;
 import mage.cards.ExpansionSet;
-import org.apache.log4j.Logger;
+import mage.util.ObjectIds;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
 
 /**
+ * Everybody opens a new booster for each pick.
+ *
  * @author spjspj
  */
 public class RichManBoosterDraft extends DraftImpl {
 
-    private static final Logger logger = Logger.getLogger(RichManBoosterDraft.class);
+    private static final int PICKS = 36;
 
     // custom timeouts per pick on profi timing
     protected int[] customProfiTimes = {70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40};
@@ -23,76 +25,38 @@ public class RichManBoosterDraft extends DraftImpl {
     }
 
     @Override
-    public void start() {
-        synchronized (players) {
-            cardNum = 1;
-            boosterNum = 1;
-        }
-        while (!isAbort() && cardNum <= 36) {
-            synchronized (players) {
-                openBooster();
-                cardNum = 1;
-            }
-            fireUpdatePlayersEvent();
-            while (!isAbort() && pickCards()) {
-                // new booster each time, so order is irrelevant
-                passBoosterToLeft();
-                fireUpdatePlayersEvent();
-            }
-            synchronized (players) {
-                boosterNum++;
-            }
-        }
-        this.boosterSendingEndDraft();
-        this.fireEndDraftEvent();
-    }
-
-    @Override
-    protected void passBoosterToLeft() {
-        synchronized (players) {
-            UUID startId = table.get(0);
-            UUID currentId = startId;
-            UUID nextId = table.getNext();
-            DraftPlayer next = players.get(nextId);
-            while (true) {
-                List<Card> nextBooster = sets.get((cardNum - 1) % sets.size()).createBooster();
-                next.setBoosterAndLoad(nextBooster);
-                if (Objects.equals(nextId, startId)) {
-                    break;
-                }
-                nextId = table.getNext();
-                next = players.get(nextId);
-            }
+    public void openBoosters() {
+        if (!timeline.isOpen()) {
+            timeline.open(Collections.emptyList(), PICKS, true); // they are opened pick by pick
         }
     }
 
     @Override
-    protected boolean pickCards() {
-        synchronized (players) {
-            for (DraftPlayer player : players.values()) {
-                if (cardNum > 36) {
-                    return false;
-                }
-                player.setPickingAndSending();
+    protected List<List<Card>> getBoosters(int pick) {
+        boosterNum = 1;
+        cardNum = pick + 1;
+        List<List<Card>> boosters = new ArrayList<>();
+        // the same boosters whenever the draft gets to this pick
+        try (ObjectIds.Scope ignored = timeline.use("booster " + pick)) {
+            for (int seat = 0; seat < players.size(); seat++) {
+                boosters.add(openBooster());
             }
         }
+        return boosters;
+    }
 
-        while (!donePicking()) {
-            boosterSendingStart();
-            picksWait();
-        }
-
-        synchronized (players) {
-            cardNum++;
-        }
-        return true;
+    /**
+     * Opens one booster for the current pick
+     */
+    protected List<Card> openBooster() {
+        return sets.get((cardNum - 1) % sets.size()).createBooster();
     }
 
     @Override
-    protected int getRoundPickTimeout() {
-        int cardNum = Math.min(36, this.cardNum);
+    protected int getTimingPickTimeout() {
+        int cardNum = Math.min(PICKS, this.cardNum);
 
         // richman uses custom times
         return (int) Math.ceil(customProfiTimes[cardNum - 1] * timing.getCustomTimeoutFactor());
     }
-} 
+}

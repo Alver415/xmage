@@ -23,7 +23,6 @@ public final class ThreadUtils {
     public final static String THREAD_PREFIX_AI_SIMULATION_MCTS = "AI-SIM-MCTS";
     public final static String THREAD_PREFIX_CALL_REQUEST = "CALL";
     public final static String THREAD_PREFIX_TOURNEY = "TOURNEY";
-    public final static String THREAD_PREFIX_TOURNEY_DRAFT = "TOURNEY DRAFT";
     public final static String THREAD_PREFIX_TOURNEY_BOOSTERS_SEND = "TOURNEY BOOSTERS SEND";
     public final static String THREAD_PREFIX_TOURNEY_PICK_SUGGEST = "TOURNEY PICK SUGGEST";
 

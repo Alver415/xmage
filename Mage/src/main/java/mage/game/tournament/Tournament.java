@@ -12,6 +12,7 @@ import mage.game.events.Listener;
 import mage.game.events.PlayerQueryEvent;
 import mage.game.events.TableEvent;
 import mage.game.result.ResultProtos.TourneyProto;
+import mage.game.timeline.TournamentTimeline;
 import mage.players.Player;
 import mage.players.PlayerType;
 
@@ -26,6 +27,11 @@ public interface Tournament {
     void addPlayer(Player player, PlayerType playerType);
 
     void removePlayer(UUID playerId);
+
+    /**
+     * Another player takes a player's place, with all of its history
+     */
+    void replacePlayer(UUID playerId, Player newPlayer, PlayerType playerType);
 
     TournamentPlayer getPlayer(UUID playerId);
 
@@ -47,10 +53,21 @@ public interface Tournament {
      */
     String getBoosterInfo();
 
+    /**
+     * Whether decks are taken now: the players build them, and nobody holds the tournament or goes somewhere else.
+     */
+    boolean isConstructing();
+
+    /**
+     * A player's deck to play with. Ignored while decks aren't taken, see isConstructing.
+     */
     void submitDeck(UUID playerId, Deck deck);
 
     void updateDeck(UUID playerId, Deck deck, boolean ignoreMainBasicLands);
 
+    /**
+     * As submitDeck, for a player whose time is over.
+     */
     void autoSubmit(UUID playerId, Deck deck);
 
     boolean allJoined();
@@ -61,7 +78,22 @@ public interface Tournament {
 
     void leave(UUID playerId);
 
-    void nextStep();
+    /**
+     * Plays the whole tournament on the caller's thread: draft or packs, deck building, games. Returns once it is over.
+     */
+    void start();
+
+    /**
+     * The tournament's history: its picks and decks, and where in it the tournament is
+     */
+    TournamentTimeline getTimeline();
+
+    /**
+     * The tournament as a saved one (SavedTournamentJson), from any thread
+     *
+     * @param runningGame the game it is in as a saved game, null if it isn't in one
+     */
+    String save(String xmageVersion, String runningGame);
 
     void addTableEventListener(Listener<TableEvent> listener);
 
@@ -99,8 +131,6 @@ public interface Tournament {
     boolean isAbort();
 
     void setAbort(boolean abort);
-
-    void clearDraft();
 
     Draft getDraft();
 

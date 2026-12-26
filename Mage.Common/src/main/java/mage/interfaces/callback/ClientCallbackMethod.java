@@ -24,6 +24,7 @@ public enum ClientCallbackMethod {
     TOURNAMENT_INIT(ClientCallbackType.TABLE_CHANGE, "tournamentInit"), // TODO: unused on client
     TOURNAMENT_UPDATE(ClientCallbackType.UPDATE, "tournamentUpdate"), // TODO: unused on client
     TOURNAMENT_OVER(ClientCallbackType.TABLE_CHANGE, "tournamentOver"), // TODO: unused on client
+    TOURNAMENT_TIMELINE(ClientCallbackType.TABLE_CHANGE, "tournamentTimeline"), // timeline change (TimelineEventView), in order
 
     // draft/sideboard
     START_DRAFT(ClientCallbackType.TABLE_CHANGE, "startDraft"),

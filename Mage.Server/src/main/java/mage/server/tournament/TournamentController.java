@@ -2,7 +2,6 @@ package mage.server.tournament;
 
 import mage.MageException;
 import mage.cards.Card;
-import mage.cards.RateCard;
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckValidator;
 import mage.cards.decks.DeckValidatorFactory;
@@ -16,11 +15,13 @@ import mage.game.events.PlayerQueryEvent;
 import mage.game.events.TableEvent;
 import mage.game.match.MatchOptions;
 import mage.game.result.ResultProtos.TourneyQuitStatus;
+import mage.game.timeline.TimelinePosition;
 import mage.game.tournament.MultiplayerRound;
 import mage.game.tournament.Tournament;
 import mage.game.tournament.TournamentPairing;
 import mage.game.tournament.TournamentPlayer;
 import mage.players.PlayerType;
+import mage.server.Main;
 import mage.server.User;
 import mage.server.draft.DraftController;
 import mage.server.managers.ManagerFactory;
@@ -30,6 +31,9 @@ import mage.utils.LimitedDeckBuilder;
 import mage.view.ChatMessage.MessageColor;
 import mage.view.ChatMessage.MessageType;
 import mage.view.ChatMessage.SoundToPlay;
+import mage.view.TimelineSeekStatus;
+import mage.view.TimelineView;
+import mage.view.TournamentPointView;
 import mage.view.TournamentView;
 import org.apache.log4j.Logger;
 
@@ -55,6 +59,7 @@ public class TournamentController {
     private final Tournament tournament;
     private ConcurrentMap<UUID, UUID> userPlayerMap = new ConcurrentHashMap<>();
     private final ConcurrentMap<UUID, TournamentSession> tournamentSessions = new ConcurrentHashMap<>();
+    private final TournamentTimelineController timelineController; // null without TournamentOptions.timelineEnabled
 
     public TournamentController(ManagerFactory managerFactory, Tournament tournament, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId) {
         this.managerFactory = managerFactory;
@@ -62,6 +67,8 @@ public class TournamentController {
         this.chatId = managerFactory.chatManager().createTourneyChatSession(tournament);
         this.tournament = tournament;
         this.tableId = tableId;
+        this.timelineController = tournament.getOptions().isTimelineEnabled()
+                ? new TournamentTimelineController(managerFactory, tournament, tournamentSessions) : null;
         init();
     }
 
@@ -77,14 +84,11 @@ public class TournamentController {
                             logger.debug(tournament.getId() + " " + event.getMessage());
                             break;
                         case START_DRAFT:
+                            stopConstruct();
                             startDraft(event.getDraft());
                             break;
                         case CONSTRUCT:
-                            if (!isAbort()) {
-                                construct();
-                            } else {
-                                endTournament();
-                            }
+                            construct();
                             break;
                         case START_MATCH:
                             if (!isAbort()) {
@@ -94,16 +98,13 @@ public class TournamentController {
                             break;
                         case START_MULTIPLAYER_MATCH:
                             if (!isAbort()) {
+                                stopConstruct();
                                 initTournament(); // set state
-                                MatchOptions matchOptions = event.getMatchOptions();
-                                if (matchOptions != null && event.getMultiplayerRound() != null) {
-                                    for (TournamentPlayer player : event.getMultiplayerRound().getAllPlayers()) {
-                                        matchOptions.getPlayerTypes().add(player.getPlayerType());
-                                    }
-                                }
-
                                 startMultiplayerMatch(event.getMultiplayerRound(), event.getMatchOptions());
                             }
+                            break;
+                        case SUSPEND_MULTIPLAYER_MATCH:
+                            suspendMultiplayerMatch(event.getMultiplayerRound());
                             break;
                         case END:
                             endTournament();
@@ -209,12 +210,20 @@ public class TournamentController {
             }
         }
         logger.debug("Tournament starts (all players joined): " + tournament.getId() + " - " + tournament.getTournamentType().toString());
-        tournament.nextStep();
+        try {
+            tournament.start();
+        } catch (RuntimeException e) {
+            logger.fatal("Tournament stopped by an error: " + tournament.getId(), e);
+            managerFactory.chatManager().broadcast(chatId, "", "The tournament stopped: " + e.getMessage(), MessageColor.RED, true, null, MessageType.STATUS, null);
+            tournament.setAbort(true);
+            endTournament();
+        }
     }
 
     private void endTournament() {
         boolean setFinishPlayersStatus = true;
-        if (tournament.getRounds().isEmpty() && tournament.getOptions().getMatchOptions().isSingleGameTourney()) {
+        if (tournament.getRounds().isEmpty() && tournament.getOptions().getMatchOptions().isSingleGameTourney()
+                && !tournament.getOptions().isTimelineEnabled()) {
             // single multiplayer game immediately finish the tourney, so keep dueling info all the time in tourney window
             setFinishPlayersStatus = false;
         }
@@ -295,6 +304,9 @@ public class TournamentController {
                 tableManager.startTournamentSubMatch(null, table.getId());
                 tableManager.getMatch(table.getId()).ifPresent(match -> {
                     round.setMatchAndTable(match, table.getId());
+                    if (timelineController != null && match.getGame() != null) {
+                        timelineController.gameStarted(match.getGame());
+                    }
                     for (TournamentPlayer player : round.getAllPlayers()) {
                         player.setState(TournamentPlayerState.DUELING);
                     }
@@ -305,6 +317,11 @@ public class TournamentController {
         } catch (GameException ex) {
             logger.fatal("tourney - startMultiplayerMatch error", ex);
         }
+    }
+
+    private void suspendMultiplayerMatch(MultiplayerRound round) {
+        timelineController.gameSuspended();
+        round.setSavedGame(managerFactory.tableManager().suspendMatch(round.getTableId()));
     }
 
     private void startDraft(Draft draft) {
@@ -323,16 +340,13 @@ public class TournamentController {
 
     private void construct(UUID playerId, int timeout) throws MageException {
         if (tournamentSessions.containsKey(playerId)) {
-            TournamentSession tournamentSession = tournamentSessions.get(playerId);
-            tournamentSession.construct(timeout);
-            getPlayerUserId(playerId).ifPresent(userId -> {
-                managerFactory.userManager().getUser(userId).ifPresent(user -> {
-                    user.addConstructing(playerId, tournamentSession);
-                    TournamentPlayer player = tournament.getPlayer(playerId);
-                    player.setState(TournamentPlayerState.CONSTRUCTING);
-                });
-            });
+            tournamentSessions.get(playerId).startConstruct(timeout);
         }
+    }
+
+    // the tournament goes on with something else: a deck is not waited for any more
+    private void stopConstruct() {
+        tournamentSessions.values().forEach(TournamentSession::stopConstruct);
     }
 
     public void submitDeck(UUID playerId, Deck deck) {
@@ -354,30 +368,45 @@ public class TournamentController {
         session.updateDeck(deck, ignoreMainBasicLands);
     }
 
-    private static Deck buildDeckFromPool(Deck deck, int deckMinSize) {
-        List<Card> pool = new ArrayList<>(deck.getSideboard());
-        Deck newDeck = LimitedDeckBuilder.buildDeck(deckMinSize, pool, RateCard.chooseDeckColors(pool));
+    private static Deck buildDeckFromPool(Deck deck, DeckValidator deckValidator) {
+        List<Card> pool = new ArrayList<>(deck.getCards());
+        pool.addAll(deck.getSideboard());
+        Deck newDeck = LimitedDeckBuilder.buildDeck(deckValidator, pool);
         newDeck.setName(deck.getName());
-        // other cards stay in the sideboard
-        pool.stream()
-                .filter(card -> !newDeck.getCards().contains(card))
-                .forEach(card -> newDeck.getSideboard().add(card));
+        if (!hasCommanders(deckValidator)) {
+            // other cards stay in the sideboard (with commanders it's for them only)
+            pool.stream()
+                    .filter(card -> !newDeck.getCards().contains(card))
+                    .forEach(card -> newDeck.getSideboard().add(card));
+        }
         return newDeck;
     }
 
+    private static boolean hasCommanders(DeckValidator deckValidator) {
+        return deckValidator != null && deckValidator.getSideboardMinSize() > 0;
+    }
+
+    /**
+     * Whether a player has built a deck that can be used after the construct timeout: small decks get basic lands, but
+     * all cards from a sideboard would be commanders
+     */
+    private static boolean isBuilt(Deck deck, DeckValidator deckValidator) {
+        return hasCommanders(deckValidator) ? deckValidator.validate(deck) : !deck.getMaindeckCards().isEmpty();
+    }
+
     public void timeout(UUID userId) {
-        if (userPlayerMap.containsKey(userId)) {
+        if (userPlayerMap.containsKey(userId) && tournament.isConstructing()) {
             UUID playerId = userPlayerMap.get(userId);
             TournamentPlayer tournamentPlayer = tournament.getPlayer(playerId);
             if (tournamentPlayer.getDeck() != null) {
                 DeckValidator deckValidator = DeckValidatorFactory.instance.createDeckValidator(tournament.getOptions().getMatchOptions().getDeckType());
                 int deckMinSize = deckValidator != null ? deckValidator.getDeckMinSize() : 40;
                 Deck deck = tournamentPlayer.getDeck();
-                if (deck.getMaindeckCards().isEmpty() && !deck.getSideboard().isEmpty()) {
+                if (!isBuilt(deck, deckValidator) && !deck.getSideboard().isEmpty()) {
                     // player didn't build a deck in time (e.g. deck editor wasn't opened or saved), so build it from
                     // the pool like bots do instead a deck of basic lands only
                     // (a cheater's deck is cleared with sideboard too, see TournamentPlayer.updateDeck, so it keeps basic lands only)
-                    tournamentPlayer.setDeck(buildDeckFromPool(deck, deckMinSize));
+                    tournamentPlayer.setDeck(buildDeckFromPool(deck, deckValidator));
                     logger.info("Tourney " + tournament.getId() + ": player " + tournamentPlayer.getPlayer().getName()
                             + " didn't build a deck in time, so it was built from the pool");
                 }
@@ -420,7 +449,9 @@ public class TournamentController {
             logger.debug("TournamentSession not found userId: " + userId + " tournId: " + tournament.getId());
             return;
         }
-        tournamentSession.setKilled();
+        if (!tournamentSession.kill()) {
+            return; // a quit and a lost connection can come at the same time
+        }
         if (tournamentPlayer.isInTournament()) {
             String info;
             TourneyQuitStatus status;
@@ -454,6 +485,9 @@ public class TournamentController {
             }
             tournamentPlayer.setQuit(info, status);
             tournament.quit(playerId);
+            if (timelineController != null) {
+                timelineController.playerQuit(playerId);
+            }
             tournamentSession.quit();
             managerFactory.chatManager().broadcast(chatId, "", tournamentPlayer.getPlayer().getLogName() + " has quit the tournament", MessageColor.BLACK, true, null, MessageType.STATUS, SoundToPlay.PlayerQuitTournament);
         }
@@ -500,6 +534,49 @@ public class TournamentController {
 
     public TournamentView getTournamentView() {
         return new TournamentView(tournament);
+    }
+
+    // timeline, see TournamentTimelineController
+
+    private TournamentTimelineController requireTimeline() {
+        if (timelineController == null) {
+            throw new IllegalStateException("This tournament has no timeline (TournamentOptions.timelineEnabled)");
+        }
+        return timelineController;
+    }
+
+    private UUID requirePlayer(UUID userId) {
+        UUID playerId = userPlayerMap.get(userId);
+        if (playerId == null || tournament.getPlayer(playerId) == null) {
+            throw new IllegalStateException("Only the tournament's players can do that");
+        }
+        return playerId;
+    }
+
+    public TimelineView<TournamentPointView> getTimeline(UUID userId) {
+        return requireTimeline().getView(requirePlayer(userId));
+    }
+
+    public TimelineSeekStatus holdTimeline(UUID userId, boolean hold) {
+        return requireTimeline().hold(userId, requirePlayer(userId), hold);
+    }
+
+    public void answerHold(UUID userId, boolean accept) {
+        requireTimeline().answerHold(requirePlayer(userId), accept);
+    }
+
+    public void seekTimeline(UUID userId, TimelinePosition position) {
+        requireTimeline().seek(requirePlayer(userId), position);
+    }
+
+    /**
+     * The tournament as a saved one, with the game it is in: it holds what every player has, so hidden information too.
+     */
+    public String exportTimeline(UUID userId) {
+        requirePlayer(userId);
+        String runningGame = requireTimeline().getGameId()
+                .map(gameId -> managerFactory.gameManager().exportTimeline(gameId, userId)).orElse(null);
+        return tournament.save(Main.getVersion().toString(), runningGame);
     }
 
     private void abortDraftTournament() {

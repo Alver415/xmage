@@ -66,7 +66,7 @@ public class DraftSession {
             managerFactory.userManager()
                     .getUser(userId).
                     ifPresent(user -> user.fireCallback(new ClientCallback(ClientCallbackMethod.DRAFT_UPDATE, draft.getId(),
-                            new DraftClientMessage(new DraftView(draft, snapshot), null))));
+                            new DraftClientMessage(new DraftView(draft, snapshot), new DraftPickView(snapshot, 0)))));
         }
     }
 

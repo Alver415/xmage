@@ -466,13 +466,22 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
             throw new IllegalArgumentException("mana costs should start and end with braces");
         }
 
-        if (!extractMonoHybridGenericValue && costsCache.containsKey(mana)) {
-            ManaCosts<ManaCost> savedCosts = costsCache.get(mana);
-            for (ManaCost cost : savedCosts) {
-                this.add(cost.copy());
-            }
+        if (extractMonoHybridGenericValue) {
+            parse(mana, true);
             return;
         }
+        // shared by all games, so whoever needs a cost first must not pay for it with ids of its own
+        ManaCosts<ManaCost> savedCosts = costsCache.computeIfAbsent(mana, key -> ObjectIds.createStatic("ManaCostsImpl " + key, () -> {
+            ManaCostsImpl<ManaCost> costs = new ManaCostsImpl<>();
+            costs.parse(key, false);
+            return costs;
+        }));
+        for (ManaCost cost : savedCosts) {
+            this.add(cost.copy());
+        }
+    }
+
+    private void parse(String mana, boolean extractMonoHybridGenericValue) {
         String[] symbols = mana.split("^\\{|}\\{|}$");
         int modifierForX = 0;
         for (String symbol : symbols) {
@@ -521,9 +530,6 @@ public class ManaCostsImpl<T extends ManaCost> extends ArrayList<T> implements M
                 cost.setPhyrexian(phyrexian);
                 this.add(cost);
             }
-        }
-        if (!extractMonoHybridGenericValue) {
-            costsCache.put(mana, this.copy());
         }
     }
 

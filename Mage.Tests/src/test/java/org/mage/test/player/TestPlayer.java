@@ -41,7 +41,7 @@ import mage.filter.predicate.mageobject.NamePredicate;
 import mage.filter.predicate.permanent.SummoningSicknessPredicate;
 import mage.game.*;
 import mage.game.timeline.GameTimeline;
-import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.GameBranch;
 import mage.game.timeline.TimelinePoint;
 import mage.game.timeline.TimelinePosition;
 import mage.game.combat.CombatGroup;
@@ -642,7 +642,7 @@ public class TestPlayer implements Player, ScriptedCommands {
             int branchId = Integer.parseInt(groups[1].substring(7));
             int point = Integer.parseInt(groups[2].substring(6));
             if (point < 0) {
-                TimelineBranch branch = timeline.getBranch(branchId);
+                GameBranch branch = timeline.getBranch(branchId);
                 Assert.assertNotNull("no branch " + branchId + ": " + command, branch);
                 point = timeline.inspect(t -> branch.getPointCount());
             }
@@ -652,7 +652,7 @@ public class TestPlayer implements Player, ScriptedCommands {
         PhaseStep step = PhaseStep.valueOf(groups[2].substring(5));
         String decision = groups[3].startsWith("decision=") ? groups[3].substring(9) : null;
         return timeline.inspect(t -> {
-            TimelineBranch branch = t.getBranch(t.getPosition().getBranch());
+            GameBranch branch = t.getBranch(t.getPosition().getBranch());
             for (int i = Math.max(0, t.getFirstSeekablePoint()); i < branch.getPointCount(); i++) {
                 TimelinePoint point = branch.getPoint(i);
                 if (point.getTurn() == turn && point.getStep() == step

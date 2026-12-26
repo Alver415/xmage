@@ -8,6 +8,7 @@ import mage.game.events.Listener;
 import mage.game.events.PlayerQueryEvent;
 import mage.game.events.TableEvent;
 import mage.game.result.ResultProtos;
+import mage.game.timeline.TournamentTimeline;
 import mage.game.tournament.*;
 import mage.players.Player;
 import mage.players.PlayerType;
@@ -82,6 +83,11 @@ public class TournamentStub implements Tournament {
     }
 
     @Override
+    public boolean isConstructing() {
+        return false;
+    }
+
+    @Override
     public void submitDeck(UUID playerId, Deck deck) {
 
     }
@@ -116,7 +122,22 @@ public class TournamentStub implements Tournament {
     }
 
     @Override
-    public void nextStep() {
+    public void start() {
+
+    }
+
+    @Override
+    public TournamentTimeline getTimeline() {
+        return null;
+    }
+
+    @Override
+    public String save(String xmageVersion, String runningGame) {
+        return null;
+    }
+
+    @Override
+    public void replacePlayer(UUID playerId, Player newPlayer, PlayerType playerType) {
 
     }
 
@@ -202,11 +223,6 @@ public class TournamentStub implements Tournament {
 
     @Override
     public void setAbort(boolean abort) {
-
-    }
-
-    @Override
-    public void clearDraft() {
 
     }
 

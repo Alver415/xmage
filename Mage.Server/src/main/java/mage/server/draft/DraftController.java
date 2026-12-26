@@ -9,7 +9,6 @@ import mage.game.events.PlayerQueryEvent;
 import mage.game.events.TableEvent;
 import mage.players.Player;
 import mage.server.managers.ManagerFactory;
-import mage.util.ThreadUtils;
 import mage.view.DraftPickView;
 import org.apache.log4j.Logger;
 
@@ -19,7 +18,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * @author BetaSteward_at_googlemail.com
@@ -34,8 +32,6 @@ public class DraftController {
     private final UUID draftSessionId;
     private final Draft draft;
     private final UUID tableId;
-
-    private final AtomicBoolean draftEnded = new AtomicBoolean(false); // thread safe end mark, so can be called multiple times
 
     public DraftController(ManagerFactory managerFactory, Draft draft, ConcurrentMap<UUID, UUID> userPlayerMap, UUID tableId) {
         this.managerFactory = managerFactory;
@@ -122,21 +118,15 @@ public class DraftController {
 
     private synchronized void checkStart() {
         if (!draft.isStarted() && allJoined()) {
-            draft.setStarted();
-            managerFactory.threadExecutor().getTourneyExecutor().execute(this::startDraft);
-        }
-    }
-
-    private void startDraft() {
-        Thread.currentThread().setName(ThreadUtils.THREAD_PREFIX_TOURNEY_DRAFT + " " + tableId);
-        for (final Entry<UUID, DraftSession> entry : draftSessions.entrySet()) {
-            if (!entry.getValue().init()) {
-                logger.fatal("Unable to initialize client for playerId " + entry.getKey());
-                //TODO: generate client error message
-                return;
+            for (final Entry<UUID, DraftSession> entry : draftSessions.entrySet()) {
+                if (!entry.getValue().init()) {
+                    logger.fatal("Unable to initialize client for playerId " + entry.getKey());
+                    //TODO: generate client error message
+                    return;
+                }
             }
+            draft.setStarted(); // the tournament's thread waits for it, and plays the draft
         }
-        draft.start();
     }
 
     private boolean allJoined() {
@@ -155,23 +145,11 @@ public class DraftController {
         draft.leave(getPlayerId(userId));
     }
 
-    private void endDraft() throws MageException {
-        //
-        if (!draftEnded.compareAndSet(false, true)) {
-            if (draft.isAbort()) {
-                // aborted draft: the draft thread ends later with own end event
-                logger.info("Draft " + draft.getId() + " already ended by abort, ignored end event");
-            } else {
-                logger.error("Draft " + draft.getId() + " already ended, ignored second end", new Throwable());
-            }
-            return;
-        }
-
+    private void endDraft() {
         for (final DraftSession draftSession : draftSessions.values()) {
             draftSession.draftOver();
             draftSession.removeDraft();
         }
-        managerFactory.tableManager().endDraft(tableId, draft);
         managerFactory.draftManager().removeDraft(draft.getId());
     }
 
@@ -241,10 +219,5 @@ public class DraftController {
 
     public void abortDraft() {
         draft.setAbort(true);
-        try {
-            endDraft();
-        } catch (MageException ex) {
-            logger.error("Draft " + draft.getId() + ": can't end the draft on abort", ex);
-        }
     }
 }

@@ -18,6 +18,7 @@ public class MultiplayerRound {
     private final List<TournamentPlayer> allPlayers = new ArrayList<>();
     private Match match;
     private UUID tableId;
+    private String savedGame; // see setSavedGame
 
 
     public MultiplayerRound(int roundNum, Tournament tournament) {
@@ -47,6 +48,21 @@ public class MultiplayerRound {
         this.tableId = tableId;
     }
     
+    public UUID getTableId() {
+        return tableId;
+    }
+
+    /**
+     * The game as it was when the tournament left it, to go on with it later (SavedGameJson)
+     */
+    public void setSavedGame(String savedGame) {
+        this.savedGame = savedGame;
+    }
+
+    public String getSavedGame() {
+        return savedGame;
+    }
+
     public boolean isRoundOver() {
         boolean roundIsOver = true;
         if (this.match != null) {

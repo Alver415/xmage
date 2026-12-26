@@ -97,7 +97,7 @@ public class SavedGameMatchTest extends MageTestPlayerBase {
     // what the game logged at its last decisions (the timeline keeps it per point)
     private static String lastLog(Game game) {
         StringBuilder text = new StringBuilder("\nlog:");
-        mage.game.timeline.TimelineBranch branch = game.getTimeline().getBranch(0);
+        mage.game.timeline.GameBranch branch = game.getTimeline().getBranch(0);
         for (int i = Math.max(0, branch.getPointCount() - 8); i < branch.getPointCount(); i++) {
             mage.game.timeline.TimelinePoint point = branch.getPoint(i);
             text.append("\n").append(point.getTurn()).append(" ").append(point.getStep()).append(" ").append(point.getDecision())

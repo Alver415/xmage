@@ -2,13 +2,16 @@ package org.mage.test.serverside.deck;
 
 import mage.cards.Card;
 import mage.cards.RateCard;
+import mage.cards.Sets;
 import mage.cards.decks.CardNameUtil;
 import mage.cards.decks.Deck;
 import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 import mage.cards.repository.CardScanner;
 import mage.constants.ColoredManaSymbol;
+import mage.deck.LimitedCommander;
 import mage.player.ai.ComputerPlayer;
+import mage.utils.LimitedDeckBuilder;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -18,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * AI: bot's deck building from a limited pool (draft, sealed and other bot's constructs)
@@ -172,6 +176,50 @@ public class BotDeckBuildTest extends MageTestPlayerBase {
 
         Deck deck = ComputerPlayer.buildDeck(0, pool, Collections.singletonList(ColoredManaSymbol.G));
         assertDeck(deck, LIMITED_DECK_SIZE, LIMITED_DECK_LANDS, LIMITED_DECK_SPELLS);
+    }
+
+    @Test
+    public void test_LimitedCommander_BestCommanderAndFittingCards() {
+        List<Card> pool = new ArrayList<>();
+        addCards(pool, "Grizzly Bears", 15);
+        addCards(pool, "Centaur Courser", 15);
+        addCards(pool, "Llanowar Elves", 15);
+        addCards(pool, "Shivan Dragon", 10);
+        addCards(pool, "Marwyn, the Nurturer", 1); // green, most cards fit
+        addCards(pool, "Adeliz, the Cinder Wind", 1); // blue and red
+        addCards(pool, "Traxos, Scourge of Kroog", 1); // colorless
+
+        LimitedCommander deckType = new LimitedCommander();
+        Deck deck = LimitedDeckBuilder.buildDeck(deckType, pool);
+        Assert.assertTrue(deckType.getErrorsListInfo(), deckType.validate(deck));
+        Assert.assertEquals("commander", Collections.singletonList("Marwyn, the Nurturer"), deck.getSideboard().stream()
+                .map(Card::getName)
+                .collect(Collectors.toList()));
+        assertDeck(deck, 59, 26, 33);
+        assertCardsCount(deck, "Shivan Dragon", 0);
+    }
+
+    @Test
+    public void test_LimitedCommander_RealPools() {
+        // must be valid whatever is in the boosters
+        LimitedCommander deckType = new LimitedCommander();
+        for (int i = 0; i < 20; i++) {
+            List<Card> pool = new ArrayList<>();
+            for (int booster = 0; booster < 6; booster++) {
+                pool.addAll(Sets.findSet("DOM").createBooster());
+            }
+            Deck deck = LimitedDeckBuilder.buildDeck(deckType, pool);
+            Assert.assertTrue(deckType.getErrorsListInfo(), deckType.validate(deck));
+        }
+    }
+
+    @Test
+    public void test_LimitedCommander_NoCommanderInPool() {
+        List<Card> pool = new ArrayList<>();
+        addCards(pool, "Grizzly Bears", 40);
+        Deck deck = LimitedDeckBuilder.buildDeck(new LimitedCommander(), pool);
+        Assert.assertEquals(58, deck.getMaindeckCards().size());
+        Assert.assertTrue("no other card must be a commander", deck.getSideboard().isEmpty());
     }
 
     @Test

@@ -1457,7 +1457,7 @@ public class SessionImpl implements Session {
     }
 
     @Override
-    public TimelineView getTimeline(UUID gameId) {
+    public TimelineView<TimelinePointView> getTimeline(UUID gameId) {
         try {
             if (isConnected()) {
                 return server.gameGetTimeline(gameId, sessionId);
@@ -1534,6 +1534,78 @@ public class SessionImpl implements Session {
             handleThrowable(t);
         }
         return null;
+    }
+
+    @Override
+    public TimelineView<TournamentPointView> getTournamentTimeline(UUID tournamentId) {
+        try {
+            if (isConnected()) {
+                return server.tournamentGetTimeline(tournamentId, sessionId);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
+    public String exportTournamentTimeline(UUID tournamentId) {
+        try {
+            if (isConnected()) {
+                return server.tournamentExportTimeline(tournamentId, sessionId);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
+    public TimelineSeekStatus holdTournamentTimeline(UUID tournamentId, boolean hold) {
+        try {
+            if (isConnected()) {
+                return server.tournamentHoldTimeline(tournamentId, sessionId, hold);
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return null;
+    }
+
+    @Override
+    public boolean answerTournamentHold(UUID tournamentId, boolean accept) {
+        try {
+            if (isConnected()) {
+                server.tournamentAnswerHold(tournamentId, sessionId, accept);
+                return true;
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return false;
+    }
+
+    @Override
+    public boolean seekTournamentTimeline(UUID tournamentId, TimelinePosition position) {
+        try {
+            if (isConnected()) {
+                server.tournamentSeekTimeline(tournamentId, sessionId, position);
+                return true;
+            }
+        } catch (MageException ex) {
+            handleMageException(ex);
+        } catch (Throwable t) {
+            handleThrowable(t);
+        }
+        return false;
     }
 
     @Override

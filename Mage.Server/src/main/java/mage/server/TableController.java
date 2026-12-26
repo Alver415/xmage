@@ -9,7 +9,6 @@ import mage.constants.RangeOfInfluence;
 import mage.constants.TableState;
 import mage.game.*;
 import mage.game.draft.Draft;
-import mage.game.draft.DraftPlayer;
 import mage.game.events.Listener;
 import mage.game.events.TableEvent;
 import mage.game.match.Match;
@@ -232,13 +231,7 @@ public class TableController {
             return false;
         }
         Player newPlayer = newPlayerOpt.get();
-        TournamentPlayer oldTournamentPlayer = tournament.getPlayer(oldPlayer.getId());
-        tournament.removePlayer(oldPlayer.getId());
-        tournament.addPlayer(newPlayer, playerType);
-
-        TournamentPlayer newTournamentPlayer = tournament.getPlayer(newPlayer.getId());
-        newTournamentPlayer.setState(oldTournamentPlayer.getState());
-        newTournamentPlayer.setReplacedTournamentPlayer(oldTournamentPlayer);
+        tournament.replacePlayer(oldPlayer.getId(), newPlayer, playerType);
 
         boolean draftReplaced = managerFactory.draftManager().getController(table.getId())
                 .map(controller -> controller.replacePlayer(oldPlayer, newPlayer))
@@ -449,6 +442,11 @@ public class TableController {
             TournamentPlayer player = tournament.getPlayer(playerId);
             if (player == null || player.hasQuit()) {
                 return true; // so the construct panel closes after submit
+            }
+            if (!tournament.isConstructing()) {
+                managerFactory.userManager().getUser(userId).ifPresent(user ->
+                        user.showUserMessage("Submit deck", "The tournament takes no decks now. Submit yours once deck building goes on."));
+                return false;
             }
         } else if (table.getMatch() != null) {
             MatchPlayer mPlayer = table.getMatch().getPlayer(playerId);
@@ -783,6 +781,9 @@ public class TableController {
         table.initDraft(draft);
         managerFactory.draftManager().createDraftSession(draft, userPlayerMap, table.getId());
         for (Entry<UUID, UUID> entry : userPlayerMap.entrySet()) {
+            if (draft.getPlayer(entry.getValue()) == null) {
+                continue; // quit before the tournament went back to its draft: a draft bot has the place
+            }
             Optional<User> user = managerFactory.userManager().getUser(entry.getKey());
             if (user.isPresent()) {
                 logger.info(new StringBuilder("User ").append(user.get().getName()).append(" draft started: ").append(draft.getId()).append(" userId: ").append(user.get().getId()));
@@ -846,6 +847,9 @@ public class TableController {
             usersWhoLeft = managerFactory.gameManager().stayOpenAfterEnd(game.getId());
         } finally {
             match.setGameOpen(false);
+        }
+        if (managerFactory.gameManager().isSuspended(game.getId())) {
+            return false; // see TableManager.suspendMatch
         }
         if (!match.hasEnded()) {
             // leaving between two games quits the match
@@ -990,17 +994,6 @@ public class TableController {
                 match.submitDeck(player.getPlayer().getId(), player.autoCompleteDeck(table.getValidator()));
             }
         }
-    }
-
-    public void endDraft(Draft draft) {
-        if (!draft.isAbort()) {
-            for (DraftPlayer player : draft.getPlayers()) {
-                player.prepareDeck();
-                tournament.getPlayer(player.getPlayer().getId()).setDeck(player.getDeck());
-            }
-        }
-        tournament.clearDraft(); // free the draft resources after draft step has ended
-        tournament.nextStep();
     }
 
     public void swapSeats(int seatNum1, int seatNum2) {

@@ -1,6 +1,7 @@
 package org.mage.test.serverside.deck;
 
 import mage.deck.Commander;
+import mage.deck.LimitedCommander;
 import org.junit.Test;
 import org.mage.test.serverside.base.MageTestPlayerBase;
 
@@ -270,5 +271,45 @@ public class CommanderDeckValidationTest extends MageTestPlayerBase {
         deckTester.addSideboard("Grizzlegom, Hurloon Hero", 1);
 
         deckTester.validate("Deck must contain 100 cards");
+    }
+
+    private static DeckTester limitedDeck(int forests) {
+        DeckTester deckTester = new DeckTester(new LimitedCommander());
+        deckTester.addMaindeck("Forest", forests);
+        deckTester.addMaindeck("Grizzly Bears", 5);
+        return deckTester;
+    }
+
+    @Test
+    public void testLimitedCommander() {
+        DeckTester deckTester = limitedDeck(54);
+        deckTester.addSideboard("Marwyn, the Nurturer", 1);
+        deckTester.validate("60 cards with any number of copies");
+
+        deckTester = limitedDeck(80);
+        deckTester.addSideboard("Marwyn, the Nurturer", 1);
+        deckTester.validate("more than 60 cards");
+
+        deckTester = limitedDeck(53);
+        deckTester.addSideboard("Anara, Wolvid Familiar", 1);
+        deckTester.addSideboard("Thrasios, Triton Hero", 1);
+        deckTester.validate("60 cards with two partners");
+    }
+
+    @Test
+    public void testLimitedCommanderInvalid() {
+        DeckTester deckTester = limitedDeck(53);
+        deckTester.addSideboard("Marwyn, the Nurturer", 1);
+        deckTester.validate("59 cards", false);
+
+        limitedDeck(55).validate("no commander", false);
+
+        deckTester = limitedDeck(54);
+        deckTester.addSideboard("Llanowar Elves", 1);
+        deckTester.validate("not a commander", false);
+
+        deckTester = limitedDeck(54);
+        deckTester.addSideboard("Adeliz, the Cinder Wind", 1);
+        deckTester.validate("other colors", false);
     }
 }

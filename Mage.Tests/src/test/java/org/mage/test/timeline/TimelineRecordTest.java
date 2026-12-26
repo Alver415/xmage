@@ -4,7 +4,7 @@ import mage.constants.PhaseStep;
 import mage.constants.Zone;
 import mage.game.Game;
 import mage.game.GameFingerprint;
-import mage.game.timeline.TimelineBranch;
+import mage.game.timeline.GameBranch;
 import mage.game.timeline.TimelinePosition;
 import mage.game.timeline.TimelineRecord;
 import mage.game.timeline.TimelineRecordJson;
@@ -84,10 +84,10 @@ public class TimelineRecordTest extends CardTestPlayerBase {
         Assert.assertEquals("the same game, ids and all", fingerprint, GameFingerprint.of(loaded));
         Assert.assertEquals(20 - 3, life(loaded, playerA));
         Assert.assertEquals(20, life(loaded, playerB));
-        List<TimelineBranch> branches = loaded.getTimeline().getBranches();
+        List<GameBranch> branches = loaded.getTimeline().getBranches();
         Assert.assertEquals("every branch is back", 2, branches.size());
-        for (TimelineBranch branch : currentGame.getTimeline().getBranches()) {
-            TimelineBranch again = loaded.getTimeline().getBranch(branch.getId());
+        for (GameBranch branch : currentGame.getTimeline().getBranches()) {
+            GameBranch again = loaded.getTimeline().getBranch(branch.getId());
             Assert.assertEquals(branch.getParentId(), again.getParentId());
             Assert.assertEquals(branch.getForkPoint(), again.getForkPoint());
             Assert.assertEquals(branch.getPointCount(), again.getPointCount());
@@ -104,7 +104,7 @@ public class TimelineRecordTest extends CardTestPlayerBase {
     public void test_LoadedAtAnotherBranch_PlaysOnFromThere() {
         playTwoBranches();
         TimelineRecord record = currentGame.getTimeline().record();
-        TimelineBranch first = currentGame.getTimeline().getBranch(0);
+        GameBranch first = currentGame.getTimeline().getBranch(0);
 
         // the end of branch 0: turn 3, B bolted, where the seek was asked
         Game loaded = load(record.at(new TimelinePosition(0, first.getPointCount())));

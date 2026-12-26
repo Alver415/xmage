@@ -130,7 +130,7 @@ public interface MageServer {
     /**
      * The game's timeline, for its players and watchers. Kept up to date by GAME_TIMELINE callbacks.
      */
-    mage.view.TimelineView gameGetTimeline(UUID gameId, String sessionId) throws MageException;
+    mage.view.TimelineView<mage.view.TimelinePointView> gameGetTimeline(UUID gameId, String sessionId) throws MageException;
 
     /**
      * The game as a saved game, for one of its players: JSON with the XMage version, the seats (names and decks, in
@@ -176,6 +176,44 @@ public interface MageServer {
     void tournamentJoin(UUID draftId, String sessionId) throws MageException;
 
     void tournamentQuit(UUID tournamentId, String sessionId) throws MageException;
+
+    // timeline: whole history of a tournament with TournamentOptions.timelineEnabled, see mage.view.TimelineView
+
+    /**
+     * The tournament's timeline, for its players, each with their own picks. Kept up to date by TOURNAMENT_TIMELINE
+     * callbacks.
+     */
+    mage.view.TimelineView<mage.view.TournamentPointView> tournamentGetTimeline(UUID tournamentId, String sessionId) throws MageException;
+
+    /**
+     * The tournament as a saved one, for one of its players: JSON (mage.game.timeline.SavedTournamentJson). A new
+     * tournament loads it with TournamentOptions.setSavedTournament.
+     *
+     * @throws MageException with the reason, if the user is not a player of the tournament or it can't be saved now
+     */
+    String tournamentExportTimeline(UUID tournamentId, String sessionId) throws MageException;
+
+    /**
+     * A player holds the tournament (hold true), to go back and forth on its timeline: nobody picks, builds or plays
+     * until a player ends the hold (hold false). The other human players accept a hold first (tournamentAnswerHold). Its
+     * game is held with it, and the other way round: holding the game (gameHoldTimeline) is the same there.
+     *
+     * @throws MageException with the reason, if it isn't possible now
+     */
+    mage.view.TimelineSeekStatus tournamentHoldTimeline(UUID tournamentId, String sessionId, boolean hold) throws MageException;
+
+    /**
+     * Answers another player's request to hold the tournament (TOURNAMENT_TIMELINE, SEEK_REQUESTED).
+     */
+    void tournamentAnswerHold(UUID tournamentId, String sessionId, boolean accept) throws MageException;
+
+    /**
+     * The player holding the tournament goes to a position of its timeline: everybody gets what they had there, and once
+     * the hold ends they all decide again from there. A game it leaves is kept, and goes on when it comes back to it.
+     *
+     * @throws MageException with the reason, if the position doesn't exist or the seek isn't possible now
+     */
+    void tournamentSeekTimeline(UUID tournamentId, String sessionId, mage.game.timeline.TimelinePosition position) throws MageException;
 
     // TODO: miss session
     TournamentView tournamentFindById(UUID tournamentId) throws MageException;

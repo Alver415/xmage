@@ -138,7 +138,7 @@ public class DraftPickSuggestTest {
         StubPlayer player = new StubPlayer("test", RangeOfInfluence.ALL);
         draft.addPlayer(player);
         DraftPlayer draftPlayer = draft.getPlayer(player.getId());
-        draftPlayer.setBoosterAndLoad(createBooster());
+        draftPlayer.deal(createBooster(), Collections.emptyList());
         draftPlayer.setPickingAndSending();
         draft.setPickSuggests(player.getId(), Collections.singletonList(new DraftPickSuggest(UUID.randomUUID(), "outdated")));
         Assert.assertEquals("outdated suggestions must be ignored", 0, draftPlayer.getPickSuggests().size());
@@ -158,7 +158,7 @@ public class DraftPickSuggestTest {
         addCards(booster, "Ajani's Anguish", 1); // R
         addCards(booster, "Bloombrute", 1); // U
         addCards(booster, "Forest", 1); // L
-        draftPlayer.setBoosterAndLoad(booster);
+        draftPlayer.deal(booster, Collections.emptyList());
         draftPlayer.setPickingAndSending();
 
         draft.autoPick(player.getId());
@@ -172,7 +172,7 @@ public class DraftPickSuggestTest {
         draft.addPlayer(player);
         DraftPlayer draftPlayer = draft.getPlayer(player.getId());
         List<Card> booster = createBooster();
-        draftPlayer.setBoosterAndLoad(booster);
+        draftPlayer.deal(booster, Collections.emptyList());
         draftPlayer.setPickingAndSending();
         Assert.assertTrue(draft.isPickSuggestsNeeded(player.getId()));
         if (useMarked) {

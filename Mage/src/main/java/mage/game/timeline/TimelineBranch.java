@@ -1,29 +1,27 @@
 package mage.game.timeline;
 
-import mage.players.DecisionLog;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * One line of a game's history. The first branch starts with the game; every other one starts at a point of its
- * parent, where a player decided differently after a seek. It shares the parent's points before that fork point.
+ * One line of a history (see Timeline). The first branch starts at the beginning; every other one starts at a point of
+ * its parent, where somebody decided differently after going back. It shares the parent's points before that fork point.
+ *
+ * @param <P> a decision on it
  */
-public final class TimelineBranch {
+public class TimelineBranch<P> {
 
     private final int id;
-    private final TimelineBranch parent;
+    private final TimelineBranch<P> parent;
     private final int forkPoint;
-    private final List<DecisionLog.Entry> line; // whole line from the start of the game, prefix shared with the parent
-    private final List<TimelinePoint> points = new ArrayList<>(); // own points, from forkPoint on
+    private final List<P> points = new ArrayList<>(); // own points, from forkPoint on
     private boolean announced; // listeners were told about it (with its first point)
 
-    TimelineBranch(int id, TimelineBranch parent, int forkPoint, List<DecisionLog.Entry> line) {
+    TimelineBranch(int id, TimelineBranch<P> parent, int forkPoint) {
         this.id = id;
         this.parent = parent;
         this.forkPoint = forkPoint;
-        this.line = line;
     }
 
     public int getId() {
@@ -37,7 +35,7 @@ public final class TimelineBranch {
         return parent == null ? -1 : parent.id;
     }
 
-    TimelineBranch getParent() {
+    TimelineBranch<P> getParent() {
         return parent;
     }
 
@@ -49,7 +47,7 @@ public final class TimelineBranch {
     }
 
     /**
-     * Number of decisions along this branch, from the start of the game: its end position.
+     * Number of decisions along this branch, from the beginning: its end position.
      */
     public int getPointCount() {
         return forkPoint + points.size();
@@ -58,30 +56,26 @@ public final class TimelineBranch {
     /**
      * The branch's own points (from the fork point on).
      */
-    public List<TimelinePoint> getPoints() {
+    public List<P> getPoints() {
         return Collections.unmodifiableList(points);
     }
 
     /**
      * Any point along the branch, own or inherited.
      */
-    public TimelinePoint getPoint(int index) {
+    public P getPoint(int index) {
         if (index < forkPoint) {
             return parent.getPoint(index);
         }
         return points.get(index - forkPoint);
     }
 
-    List<DecisionLog.Entry> getLine() {
-        return line;
-    }
-
-    void addPoint(TimelinePoint point) {
+    void addPoint(P point) {
         points.add(point);
     }
 
-    void replacePoint(TimelinePoint point) {
-        points.set(point.getIndex() - forkPoint, point);
+    void replacePoint(int index, P point) {
+        points.set(index - forkPoint, point);
     }
 
     boolean isAnnounced() {

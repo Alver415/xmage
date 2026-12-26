@@ -30,9 +30,14 @@ public class DraftManagerImpl implements DraftManager {
         return draftController.getSessionId();
     }
 
+    // empty for a draft that is over (or left, see TournamentTimeline) while a client's call was on its way
+    private Optional<DraftController> find(UUID draftId) {
+        return Optional.ofNullable(draftControllers.get(draftId));
+    }
+
     @Override
     public void joinDraft(UUID draftId, UUID userId) {
-        draftControllers.get(draftId).join(userId);
+        find(draftId).ifPresent(controller -> controller.join(userId));
     }
 
     @Override
@@ -42,17 +47,17 @@ public class DraftManagerImpl implements DraftManager {
 
     @Override
     public DraftPickView sendCardPick(UUID draftId, UUID userId, UUID cardId, Set<UUID> hiddenCards) {
-        return draftControllers.get(draftId).sendCardPick(userId, cardId, hiddenCards);
+        return find(draftId).map(controller -> controller.sendCardPick(userId, cardId, hiddenCards)).orElse(null);
     }
 
     @Override
     public void sendCardMark(UUID draftId, UUID userId, UUID cardId) {
-        draftControllers.get(draftId).sendCardMark(userId, cardId);
+        find(draftId).ifPresent(controller -> controller.sendCardMark(userId, cardId));
     }
     
     @Override
     public void setBoosterLoaded(UUID draftId, UUID userId) {
-        draftControllers.get(draftId).setBoosterLoaded(userId);
+        find(draftId).ifPresent(controller -> controller.setBoosterLoaded(userId));
     }
 
     @Override
@@ -64,7 +69,7 @@ public class DraftManagerImpl implements DraftManager {
 
     @Override
     public void kill(UUID draftId, UUID userId) {
-        draftControllers.get(draftId).kill(userId);
+        find(draftId).ifPresent(controller -> controller.kill(userId));
     }
 
     @Override

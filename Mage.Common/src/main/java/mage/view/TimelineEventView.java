@@ -5,12 +5,16 @@ import mage.game.timeline.TimelinePosition;
 
 import java.io.Serializable;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
- * A change of a game's timeline, sent to its players and watchers with the GAME_TIMELINE callback. Applying them in
- * order to a TimelineView (MageServer.gameGetTimeline) keeps it up to date.
+ * A change of a game's or tournament's timeline, sent to its players and a game's watchers with the GAME_TIMELINE or
+ * TOURNAMENT_TIMELINE callback. Applying them in order to a TimelineView (MageServer.gameGetTimeline,
+ * tournamentGetTimeline) keeps it up to date.
+ *
+ * @param <V> a decision, see TimelineView
  */
-public class TimelineEventView implements Serializable {
+public class TimelineEventView<V extends Serializable> implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -20,7 +24,7 @@ public class TimelineEventView implements Serializable {
          */
         POINT_ADDED,
         /**
-         * The game went on from a point to its next decision: point is that point of branch branchId again, with what
+         * Only in a game: it went on from a point to its next decision: point is that point of branch branchId again, with what
          * the game logged after it (logAfter). Sent only when it logged something.
          */
         POINT_COMPLETED,
@@ -34,9 +38,9 @@ public class TimelineEventView implements Serializable {
          */
         MOVED,
         /**
-         * A player asks to seek to position, or to hold the game (position null, see HELD): the other human players
-         * must accept (PlayerAction ADD_PERMISSION_TO_ROLLBACK_TURN) or one denies it
-         * (DENY_PERMISSION_TO_ROLLBACK_TURN). requestedBy says who.
+         * A player asks to seek to position, or to hold (position null, see HELD): the other human players must accept
+         * or one denies it, in a game with the PlayerAction ADD_PERMISSION_TO_ROLLBACK_TURN or
+         * DENY_PERMISSION_TO_ROLLBACK_TURN, in a tournament with MageServer.tournamentAnswerHold. requestedBy says who.
          */
         SEEK_REQUESTED,
         /**
@@ -53,7 +57,7 @@ public class TimelineEventView implements Serializable {
         SEEK_DONE,
         /**
          * Player requestedBy holds the game: it waits before its next decision, for every player, and requestedBy goes
-         * back and forth without asking anyone (MageServer.gameHoldTimeline).
+         * back and forth without asking anyone (MageServer.gameHoldTimeline, tournamentHoldTimeline).
          */
         HELD,
         /**
@@ -62,18 +66,16 @@ public class TimelineEventView implements Serializable {
         RELEASED
     }
 
-    private final UUID gameId;
     private final Kind kind;
     private final int branchId;
-    private final TimelineBranchView branch;
-    private final TimelinePointView point;
+    private final TimelineBranchView<V> branch;
+    private final V point;
     private final TimelinePosition position;
     private final UUID requestedBy;
     private final UUID deniedBy;
 
-    private TimelineEventView(UUID gameId, Kind kind, int branchId, TimelineBranchView branch, TimelinePointView point,
-                              TimelinePosition position, UUID requestedBy, UUID deniedBy) {
-        this.gameId = gameId;
+    private TimelineEventView(Kind kind, int branchId, TimelineBranchView<V> branch, V point, TimelinePosition position,
+                              UUID requestedBy, UUID deniedBy) {
         this.kind = kind;
         this.branchId = branchId;
         this.branch = branch;
@@ -86,44 +88,41 @@ public class TimelineEventView implements Serializable {
     /**
      * From an engine event: POINT_ADDED, POINT_COMPLETED, BRANCH_ADDED, MOVED, SEEK_STARTED, SEEK_DONE, HELD or
      * RELEASED.
+     *
+     * @param toView makes the view of a point
      */
-    public static TimelineEventView of(UUID gameId, TimelineEvent event) {
+    public static <P, V extends Serializable> TimelineEventView<V> of(TimelineEvent<P> event, Function<? super P, V> toView) {
         switch (event.getKind()) {
             case POINT_ADDED:
-                return new TimelineEventView(gameId, Kind.POINT_ADDED, event.getBranch().getId(), null,
-                        new TimelinePointView(event.getPoint()), event.getPosition(), null, null);
+                return new TimelineEventView<>(Kind.POINT_ADDED, event.getBranch().getId(), null,
+                        toView.apply(event.getPoint()), event.getPosition(), null, null);
             case POINT_COMPLETED:
-                return new TimelineEventView(gameId, Kind.POINT_COMPLETED, event.getBranch().getId(), null,
-                        new TimelinePointView(event.getPoint()), null, null, null);
+                return new TimelineEventView<>(Kind.POINT_COMPLETED, event.getBranch().getId(), null,
+                        toView.apply(event.getPoint()), null, null, null);
             case BRANCH_ADDED:
-                return new TimelineEventView(gameId, Kind.BRANCH_ADDED, event.getBranch().getId(),
-                        new TimelineBranchView(event.getBranch(), false), null, null, null, null);
+                return new TimelineEventView<>(Kind.BRANCH_ADDED, event.getBranch().getId(),
+                        new TimelineBranchView<>(event.getBranch(), toView, false), null, null, null, null);
             case MOVED:
-                return new TimelineEventView(gameId, Kind.MOVED, event.getBranch().getId(), null, null,
-                        event.getPosition(), null, null);
+                return new TimelineEventView<>(Kind.MOVED, event.getBranch().getId(), null, null, event.getPosition(), null, null);
             case SEEK_STARTED:
-                return new TimelineEventView(gameId, Kind.SEEK_STARTED, -1, null, null, event.getPosition(), null, null);
+                return new TimelineEventView<>(Kind.SEEK_STARTED, -1, null, null, event.getPosition(), null, null);
             case SEEK_DONE:
-                return new TimelineEventView(gameId, Kind.SEEK_DONE, -1, null, null, event.getPosition(), null, null);
+                return new TimelineEventView<>(Kind.SEEK_DONE, -1, null, null, event.getPosition(), null, null);
             case HELD:
-                return new TimelineEventView(gameId, Kind.HELD, -1, null, null, null, event.getPlayerId(), null);
+                return new TimelineEventView<>(Kind.HELD, -1, null, null, null, event.getPlayerId(), null);
             case RELEASED:
-                return new TimelineEventView(gameId, Kind.RELEASED, -1, null, null, null, event.getPlayerId(), null);
+                return new TimelineEventView<>(Kind.RELEASED, -1, null, null, null, event.getPlayerId(), null);
             default:
                 throw new IllegalArgumentException("unknown timeline event " + event);
         }
     }
 
-    public static TimelineEventView seekRequested(UUID gameId, TimelinePosition position, UUID requestedBy) {
-        return new TimelineEventView(gameId, Kind.SEEK_REQUESTED, -1, null, null, position, requestedBy, null);
+    public static <V extends Serializable> TimelineEventView<V> seekRequested(TimelinePosition position, UUID requestedBy) {
+        return new TimelineEventView<>(Kind.SEEK_REQUESTED, -1, null, null, position, requestedBy, null);
     }
 
-    public static TimelineEventView seekDenied(UUID gameId, TimelinePosition position, UUID requestedBy, UUID deniedBy) {
-        return new TimelineEventView(gameId, Kind.SEEK_DENIED, -1, null, null, position, requestedBy, deniedBy);
-    }
-
-    public UUID getGameId() {
-        return gameId;
+    public static <V extends Serializable> TimelineEventView<V> seekDenied(TimelinePosition position, UUID requestedBy, UUID deniedBy) {
+        return new TimelineEventView<>(Kind.SEEK_DENIED, -1, null, null, position, requestedBy, deniedBy);
     }
 
     public Kind getKind() {
@@ -140,14 +139,14 @@ public class TimelineEventView implements Serializable {
     /**
      * BRANCH_ADDED: the new branch (parent, fork point); null otherwise.
      */
-    public TimelineBranchView getBranch() {
+    public TimelineBranchView<V> getBranch() {
         return branch;
     }
 
     /**
      * POINT_ADDED: the new point; POINT_COMPLETED: the point with its log after; null otherwise.
      */
-    public TimelinePointView getPoint() {
+    public V getPoint() {
         return point;
     }
 

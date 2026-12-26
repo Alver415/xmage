@@ -476,7 +476,7 @@ public class User {
 
         // active constructing
         for (Entry<UUID, TournamentSession> entry : constructing.entrySet()) {
-            entry.getValue().construct(0); // TODO: Check if this is correct
+            entry.getValue().construct();
         }
 
         // active sideboarding

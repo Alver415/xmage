@@ -4,8 +4,10 @@ import mage.cards.Sets;
 import mage.game.draft.DraftCube;
 import mage.game.tournament.Tournament;
 import mage.game.tournament.TournamentOptions;
+import mage.game.tournament.TournamentOptionsCheck;
 import mage.game.tournament.TournamentType;
 import mage.server.draft.CubeFactory;
+import mage.server.game.GameFactory;
 import mage.view.TournamentTypeView;
 import org.apache.log4j.Logger;
 
@@ -39,8 +41,10 @@ public enum TournamentFactory {
                     int count = setInfo.getOrDefault(setCode, 0);
                     setInfo.put(setCode, count + 1);
                 }
-                tournament.getOptions().getLimitedOptions().setNumberBoosters(tournament.getTournamentType().getNumBoosters());
-                if (tournament.getTournamentType().isCubeBooster()) {
+                options.getLimitedOptions().setNumberBoosters(tournament.getTournamentType().getNumBoosters(options.getLimitedOptions()));
+                if (tournament.getTournamentType().isCubeBooster() && options.getSavedTournament() != null) {
+                    tournament.setBoosterInfo(options.getLimitedOptions().getDraftCubeName()); // its packs are open already
+                } else if (tournament.getTournamentType().isCubeBooster()) {
                     DraftCube draftCube;
 
                     if (tournament.getOptions().getLimitedOptions().getCubeFromDeck() != null) {
@@ -85,6 +89,20 @@ public enum TournamentFactory {
         }
 
         return tournament;
+    }
+
+    /**
+     * Why this server can't play a tournament with these options, an empty list if it can
+     */
+    public List<String> getProblems(TournamentOptions options) {
+        TournamentType type = tournamentTypes.get(options.getTournamentType());
+        List<String> problems = TournamentOptionsCheck.problems(options, type,
+                GameFactory.instance.getGameType(options.getMatchOptions().getGameType()));
+        String cube = options.getLimitedOptions() == null ? null : options.getLimitedOptions().getDraftCubeName();
+        if (problems.isEmpty() && type.isCubeBooster() && !CubeFactory.instance.getDraftCubes().contains(cube)) {
+            problems.add("Unknown cube " + cube);
+        }
+        return problems;
     }
 
     public List<TournamentTypeView> getTournamentTypes() {

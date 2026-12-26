@@ -15,6 +15,7 @@ public class MatchOptionsCheckTest {
     public void variantDeckTypesNeedTheirGameTypes() {
         assertTrue(MatchOptionsCheck.fits("Commander Free For All", "Variant Magic - Commander"));
         assertTrue(MatchOptionsCheck.fits("Commander Two Player Duel", "Variant Magic - Duel Commander"));
+        assertTrue(MatchOptionsCheck.fits("Commander Free For All", "Limited - Commander"));
         assertTrue(MatchOptionsCheck.fits("Brawl Free For All", "Variant Magic - Brawl"));
         assertTrue(MatchOptionsCheck.fits("Oathbreaker Two Player Duel", "Variant Magic - Oathbreaker"));
         assertTrue(MatchOptionsCheck.fits("Tiny Leaders Two Player Duel", "Variant Magic - Tiny Leaders"));
@@ -23,6 +24,7 @@ public class MatchOptionsCheckTest {
         assertTrue(MatchOptionsCheck.fits("Freeform Unlimited Commander", "Variant Magic - Freeform Unlimited Commander"));
 
         assertFalse(MatchOptionsCheck.fits("Free For All", "Variant Magic - Brawl"));
+        assertFalse(MatchOptionsCheck.fits("Free For All", "Limited - Commander"));
         assertFalse(MatchOptionsCheck.fits("Commander Free For All", "Variant Magic - Brawl"));
         assertFalse(MatchOptionsCheck.fits("Two Player Duel", "Variant Magic - Tiny Leaders"));
         assertFalse(MatchOptionsCheck.fits("Free For All", "Variant Magic - Momir Basic"));
@@ -56,6 +58,7 @@ public class MatchOptionsCheckTest {
     @Test
     public void limitedFollowsTheDeckType() {
         assertTrue(MatchOptionsCheck.isLimited("Limited"));
+        assertTrue(MatchOptionsCheck.isLimited("Limited - Commander"));
         assertTrue(MatchOptionsCheck.isLimited("Variant Magic - Freeform Unlimited Commander"));
         assertFalse(MatchOptionsCheck.isLimited("Variant Magic - Commander"));
     }

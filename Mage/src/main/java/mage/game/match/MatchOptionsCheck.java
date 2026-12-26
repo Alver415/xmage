@@ -33,7 +33,7 @@ public final class MatchOptionsCheck {
     static {
         for (String deck : Arrays.asList("Variant Magic - Commander", "Variant Magic - Duel Commander",
                 "Variant Magic - MTGO 1v1 Commander", "Variant Magic - Centurion Commander",
-                "Variant Magic - Penny Dreadful Commander")) {
+                "Variant Magic - Penny Dreadful Commander", "Limited - Commander")) {
             DECK_NEEDS_GAME.put(deck, new String[]{"Commander", COMMANDER_PROBLEM});
         }
         DECK_NEEDS_GAME.put("Variant Magic - Freeform Commander", new String[]{"Freeform Commander",
@@ -53,7 +53,7 @@ public final class MatchOptionsCheck {
         takes(COMMANDER_PROBLEM, Arrays.asList("Commander Two Player Duel", "Commander Free For All"),
                 "Variant Magic - Commander", "Variant Magic - Duel Commander", "Variant Magic - MTGO 1v1 Commander",
                 "Variant Magic - Centurion Commander", "Variant Magic - Freeform Commander",
-                "Variant Magic - Penny Dreadful Commander");
+                "Variant Magic - Penny Dreadful Commander", "Limited - Commander");
         takes("Deck type Freeform Commander needs also a Freeform Commander game type",
                 Arrays.asList("Freeform Commander Two Player Duel", "Freeform Commander Free For All"),
                 "Variant Magic - Freeform Commander");

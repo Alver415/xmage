@@ -4,12 +4,15 @@ import mage.cards.Card;
 import mage.cards.RateCard;
 import mage.cards.SplitCard;
 import mage.cards.decks.Deck;
+import mage.cards.decks.DeckValidator;
 import mage.cards.repository.CardCriteria;
 import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 import mage.constants.ColoredManaSymbol;
 import mage.constants.Rarity;
+import mage.filter.FilterMana;
 import mage.util.DeckBuildUtils;
+import mage.util.ManaUtil;
 import mage.util.RandomUtil;
 import mage.util.TournamentUtil;
 
@@ -30,11 +33,76 @@ public final class LimitedDeckBuilder {
         // utility class
     }
 
+    /**
+     * Deck of a deck type. If the type has commanders, the deck gets the best one from the pool (alone in the sideboard)
+     * and only cards with fitting colors.
+     *
+     * @param deckType null for an unknown type
+     */
+    public static Deck buildDeck(DeckValidator deckType, List<Card> cardPool) {
+        int deckMinSize = deckType == null ? 0 : deckType.getDeckMinSize();
+        Card commander = deckType == null ? null : chooseCommander(deckType, cardPool);
+        if (commander == null) {
+            return buildDeck(deckMinSize, cardPool, RateCard.chooseDeckColors(cardPool));
+        }
+        // min size is for two commanders
+        Deck deck = buildDeck(deckMinSize + 1, findFittingCards(commander, cardPool), getColors(commander));
+        deck.getSideboard().add(commander);
+        return deck;
+    }
+
+    /**
+     * The commander with the best deck from the pool. Not a colorless one, because it can't use basic lands from
+     * addBasicLands.
+     */
+    private static Card chooseCommander(DeckValidator deckType, List<Card> cardPool) {
+        Card bestCommander = null;
+        int bestScore = 0;
+        for (Card card : cardPool) {
+            List<ColoredManaSymbol> colors = getColors(card);
+            if (colors.isEmpty() || !deckType.canBeCommander(card)) {
+                continue;
+            }
+            int score = findFittingCards(card, cardPool).stream()
+                    .filter(other -> !other.isLand())
+                    .map(other -> RateCard.rateCard(other, colors))
+                    .sorted(Comparator.reverseOrder())
+                    .limit(getSpellsCount(deckType.getDeckMinSize()))
+                    .mapToInt(Integer::intValue)
+                    .sum();
+            // more colors have more cards, but basic lands are bad for more than two colors
+            score -= score / 10 * Math.max(0, colors.size() - 2);
+            if (bestCommander == null || score > bestScore) {
+                bestCommander = card;
+                bestScore = score;
+            }
+        }
+        return bestCommander;
+    }
+
+    private static List<Card> findFittingCards(Card commander, List<Card> cardPool) {
+        FilterMana colorIdentity = commander.getColorIdentity();
+        return cardPool.stream()
+                .filter(card -> card != commander)
+                .filter(card -> ManaUtil.isColorIdentityCompatible(colorIdentity, card.getColorIdentity()))
+                .collect(Collectors.toList());
+    }
+
+    private static List<ColoredManaSymbol> getColors(Card commander) {
+        return commander.getColorIdentity().getColors().stream()
+                .map(color -> ColoredManaSymbol.lookup(color.toString().charAt(0)))
+                .collect(Collectors.toList());
+    }
+
+    private static int getSpellsCount(int deckSize) {
+        return Math.floorDiv(deckSize * 23, 40); // 23 from 40
+    }
+
     public static Deck buildDeck(int deckMinSize, List<Card> cardPool, final List<ColoredManaSymbol> colors) {
         // top 23 cards plus basic lands until 40 deck size
         Deck deck = new Deck();
         final int DECK_SIZE = deckMinSize != 0 ? deckMinSize : 40;
-        final int DECK_CARDS_COUNT = Math.floorDiv(DECK_SIZE * 23, 40); // 23 from 40
+        final int DECK_CARDS_COUNT = getSpellsCount(DECK_SIZE);
         final int DECK_LANDS_COUNT = DECK_SIZE - DECK_CARDS_COUNT;
 
         // sort card pool by top score
@@ -74,7 +142,7 @@ public final class LimitedDeckBuilder {
         // add basic lands by colored mana symbols of the spells (nonbasic lands of the deck are color sources too)
         Map<ColoredManaSymbol, Integer> landsByColors = DeckBuildUtils.splitBasicLandsByColors(BASIC_LANDS_COUNT, DeckBuildUtils.countColoredManaSymbols(deck.getCards(), colors), deck.getCards());
         int mostLand = 0;
-        String mostLandName = "Forest"; // default for colorless decks
+        String mostLandName = colors.isEmpty() ? "Forest" : getBasicLandName(colors.get(0)); // default for colorless decks
         for (Entry<ColoredManaSymbol, Integer> entry : landsByColors.entrySet()) {
             String landName = getBasicLandName(entry.getKey());
             addBasicLands(deck, landName, entry.getValue());

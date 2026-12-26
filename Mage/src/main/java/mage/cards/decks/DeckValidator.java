@@ -185,6 +185,13 @@ public abstract class DeckValidator implements Serializable {
 
     public abstract int getSideboardMinSize();
 
+    /**
+     * Whether a deck of this type can have the card as its (only) commander, false for deck types without commanders
+     */
+    public boolean canBeCommander(Card card) {
+        return false;
+    }
+
     protected static int getMaxCopies(String name, int defaultAmount) {
         return maxCopiesMap.getOrDefault(name, defaultAmount);
     }

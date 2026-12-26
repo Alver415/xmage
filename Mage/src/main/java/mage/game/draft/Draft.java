@@ -10,6 +10,7 @@ import java.util.UUID;
 import mage.MageItem;
 import mage.cards.ExpansionSet;
 import mage.game.events.Listener;
+import mage.game.timeline.TournamentTimeline;
 import mage.game.events.PlayerQueryEvent;
 import mage.game.events.TableEvent;
 import mage.players.Player;
@@ -59,6 +60,21 @@ public interface Draft extends MageItem, Serializable {
     void start();
     boolean isStarted();
     void setStarted();
+
+    /**
+     * Waits until the draft can start (setStarted: all players are ready for it), or there is no draft to play any more
+     */
+    void waitForStart();
+
+    /**
+     * The history the draft plays on and records its picks in: a tournament's, or its own
+     */
+    void setTimeline(TournamentTimeline timeline);
+
+    /**
+     * Opens the packs, once in a timeline
+     */
+    void openBoosters();
 
     boolean allJoined();
     void leave(UUID playerId);

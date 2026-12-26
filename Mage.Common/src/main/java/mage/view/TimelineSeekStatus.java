@@ -1,7 +1,7 @@
 package mage.view;
 
 /**
- * Answer to MageServer.gameSeekTimeline.
+ * Answer to MageServer.gameSeekTimeline, gameHoldTimeline and tournamentHoldTimeline.
  */
 public enum TimelineSeekStatus {
     /**

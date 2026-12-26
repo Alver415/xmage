@@ -226,5 +226,6 @@
         <deckType name="Block Constructed - Zendikar" jar="mage-deck-constructed.jar" className="mage.deck.ZendikarBlock"/>
         <deckType name="Block Constructed Custom - Star Wars" jar="mage-deck-constructed.jar" className="mage.deck.StarWarsBlock"/>
         <deckType name="Limited" jar="mage-deck-limited.jar" className="mage.deck.Limited"/>
+        <deckType name="Limited - Commander" jar="mage-deck-constructed.jar" className="mage.deck.LimitedCommander"/>
     </deckTypes>
 </config>
