@@ -1346,9 +1346,9 @@ public abstract class GameImpl implements Game {
 
     private void restoreTimelineCheckpoint(TimelineCheckpoint checkpoint) {
         checkpoint.restoreTo(this);
-        // everyone, as when the game started: a player who was out may be back in
-        playerList = new PlayerList();
-        playerList.addAll(state.getPlayers().keySet());
+        // everyone, as when the game started: a player who was out may be back in. Not from the players' map: turns pass
+        // against its order (see PlayerList.add)
+        playerList = state.getPlayerList().copy();
         playerList.setCurrent(state.getPlayerByOrderId());
         // bookmarks and turn rollback states belong to the line the game left
         clearAllBookmarks();
