@@ -107,7 +107,7 @@ public class TournamentController {
                             suspendMultiplayerMatch(event.getMultiplayerRound());
                             break;
                         case END:
-                            endTournament();
+                            endTournament(isAbort() ? "The tournament was aborted" : "");
                             break;
                     }
                 }
@@ -216,11 +216,14 @@ public class TournamentController {
             logger.fatal("Tournament stopped by an error: " + tournament.getId(), e);
             managerFactory.chatManager().broadcast(chatId, "", "The tournament stopped: " + e.getMessage(), MessageColor.RED, true, null, MessageType.STATUS, null);
             tournament.setAbort(true);
-            endTournament();
+            endTournament("The tournament stopped: " + e.getMessage());
         }
     }
 
-    private void endTournament() {
+    /**
+     * @param reason why it ended early, empty if it was played to its end
+     */
+    private void endTournament(String reason) {
         boolean setFinishPlayersStatus = true;
         if (tournament.getRounds().isEmpty() && tournament.getOptions().getMatchOptions().isSingleGameTourney()
                 && !tournament.getOptions().isTimelineEnabled()) {
@@ -235,7 +238,7 @@ public class TournamentController {
         }
 
         for (final TournamentSession tournamentSession : tournamentSessions.values()) {
-            tournamentSession.tournamentOver();
+            tournamentSession.tournamentOver(reason);
         }
         this.tournamentSessions.clear();
         managerFactory.tableManager().endTournament(tableId, tournament);

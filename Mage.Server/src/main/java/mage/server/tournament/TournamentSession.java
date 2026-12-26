@@ -69,14 +69,6 @@ public class TournamentSession {
         }
     }
 
-    public void gameOver(final String message) {
-        if (!killed) {
-            managerFactory.userManager().getUser(userId).ifPresent(user
-                    -> user.fireCallback(new ClientCallback(ClientCallbackMethod.TOURNAMENT_OVER, tournament.getId(), message)));
-
-        }
-    }
-
     /**
      * The player builds a deck from now on
      *
@@ -180,7 +172,14 @@ public class TournamentSession {
         return tournament.getId();
     }
 
-    public void tournamentOver() {
+    /**
+     * @param reason why it ended early, empty if it was played to its end
+     */
+    public void tournamentOver(String reason) {
+        if (!killed) {
+            managerFactory.userManager().getUser(userId).ifPresent(user
+                    -> user.fireCallback(new ClientCallback(ClientCallbackMethod.TOURNAMENT_OVER, tournament.getId(), reason)));
+        }
         cleanUp();
         removeTournamentForUser();
     }

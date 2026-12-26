@@ -1,13 +1,14 @@
 package mage.view;
 
 import mage.cards.Card;
+import mage.cards.decks.DeckCardLists;
 import mage.game.timeline.TournamentPoint;
 
 import java.io.Serializable;
 
 /**
  * A decision on a tournament's timeline (see TimelineView), as one of its players sees it: a pick of the whole table with
- * their own card, or the decks.
+ * their own card, or the decks with their own.
  */
 public class TournamentPointView implements Serializable {
 
@@ -17,6 +18,7 @@ public class TournamentPointView implements Serializable {
     private final int boosterNum;
     private final int cardNum;
     private final SimpleCardView pick;
+    private final DeckCardLists deck;
 
     /**
      * @param seat the player's, in the order of the tournament's players
@@ -31,6 +33,7 @@ public class TournamentPointView implements Serializable {
         } else {
             this.pick = null;
         }
+        this.deck = point.getKind() == TournamentPoint.Kind.DECKS ? point.getDecks().get(seat) : null;
     }
 
     /**
@@ -59,5 +62,12 @@ public class TournamentPointView implements Serializable {
      */
     public SimpleCardView getPick() {
         return pick;
+    }
+
+    /**
+     * DECKS: the deck the player built, null if they left before that, or otherwise.
+     */
+    public DeckCardLists getDeck() {
+        return deck;
     }
 }
