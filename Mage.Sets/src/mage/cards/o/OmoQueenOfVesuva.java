@@ -19,6 +19,7 @@ import mage.game.permanent.Permanent;
 import mage.target.common.TargetCreaturePermanent;
 import mage.target.common.TargetLandPermanent;
 import mage.target.targetpointer.EachTargetPointer;
+import mage.util.ObjectIds;
 
 import java.util.UUID;
 
@@ -65,13 +66,13 @@ public final class OmoQueenOfVesuva extends CardImpl {
 
 class OmoQueenOfVesuvaLandEffect extends ContinuousEffectImpl {
 
-    private static final Ability[] basicManaAbilities = {
+    private static final Ability[] basicManaAbilities = ObjectIds.createStatic("OmoQueenOfVesuvaLandEffect.basicManaAbilities", () -> new Ability[]{
             new WhiteManaAbility(),
             new BlueManaAbility(),
             new BlackManaAbility(),
             new RedManaAbility(),
             new GreenManaAbility()
-    };
+    });
     private static final FilterPermanent filter = new FilterLandPermanent();
 
     static {

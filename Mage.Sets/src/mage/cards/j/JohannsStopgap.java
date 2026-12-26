@@ -14,6 +14,7 @@ import mage.constants.CardType;
 import mage.game.Game;
 import mage.target.common.TargetNonlandPermanent;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 
 import java.util.UUID;
 
@@ -51,7 +52,7 @@ public final class JohannsStopgap extends CardImpl {
 enum JohannsStopgapAdjuster implements CostAdjuster {
     instance;
 
-    private static OptionalAdditionalCost bargainCost = BargainAbility.makeBargainCost();
+    private static final OptionalAdditionalCost bargainCost = ObjectIds.createStatic("JohannsStopgap.bargainCost", BargainAbility::makeBargainCost);
 
     @Override
     public void reduceCost(Ability ability, Game game) {

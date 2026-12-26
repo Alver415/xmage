@@ -24,6 +24,7 @@ import mage.game.permanent.Permanent;
 import mage.players.Player;
 import mage.target.TargetCard;
 import mage.target.common.TargetDiscard;
+import mage.util.ObjectIds;
 
 /**
  *
@@ -63,7 +64,7 @@ public final class IndominusRexAlpha extends CardImpl {
 // Based on MindMaggotsEffect
 class IndominusRexAlphaCountersEffect extends OneShotEffect {
 
-    private static final List<Ability> copyableAbilities = Arrays.asList(
+    private static final List<Ability> copyableAbilities = ObjectIds.createStatic("IndominusRexAlpha.copyableAbilities", () -> Arrays.asList(
             FlyingAbility.getInstance(),
             FirstStrikeAbility.getInstance(),
             DoubleStrikeAbility.getInstance(),
@@ -76,7 +77,7 @@ class IndominusRexAlphaCountersEffect extends OneShotEffect {
             ReachAbility.getInstance(),
             TrampleAbility.getInstance(),
             VigilanceAbility.getInstance()
-    );
+    ));
 
     IndominusRexAlphaCountersEffect() {
         // AI will discard whole hand if this is set to a beneficial outcome without custom logic, which is bad

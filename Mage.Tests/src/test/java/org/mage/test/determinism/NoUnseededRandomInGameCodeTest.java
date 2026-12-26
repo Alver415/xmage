@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -85,19 +86,39 @@ public class NoUnseededRandomInGameCodeTest {
                         + "Ids of things outside a game: add them to RANDOM_ID_EXCLUDED with a reason.");
     }
 
-    // static fields holding objects with ids (filters have none): a class is initialized in whichever game uses it
-    // first, so a plain "new" there would take ids from that game's sequence
-    private static final Pattern STATIC_OBJECT_WITH_ID = Pattern.compile(
-            "^\\s+(private |protected |public )?static (final )?[A-Za-z<>?, ]+ \\w+ *= *new (?!Filter)\\w*"
-                    + "(Effect|Ability|Cost|Costs|CostsImpl|Token|Emblem|Mode|Modes|Card)(<[^>]*>)?\\("
+    // static fields holding objects with ids (filters have none), alone or in an array, list or map: a class is
+    // initialized in whichever game uses it first, so a plain "new" there would take ids from that game's sequence
+    // (a CopyApplier makes its objects later, in the game that applies it)
+    private static final Pattern STATIC_FIELD = Pattern.compile("^\\s+(private |protected |public )?static (?!(final )?CopyApplier)(final )?[A-Za-z<>?,\\[\\] ]+ \\w+ *(=|$)");
+    private static final Pattern NEW_OBJECT_WITH_ID = Pattern.compile(
+            "new (?!Filter)\\w*(Effect|Ability|Cost|Costs|CostsImpl|Token|Emblem|Mode|Modes|Card)(<[^>]*>)?\\("
+                    + "|\\.make\\w*Cost\\("
     );
 
     @Test
     public void test_StaticObjectsUseCreateStatic() throws IOException {
-        assertNoMatches(STATIC_OBJECT_WITH_ID, Collections.emptyList(),
+        assertNoMatches(NoUnseededRandomInGameCodeTest::createsStaticObjectWithId, Collections.emptyList(),
                 "Static fields with abilities, effects, costs or tokens must be created with "
                         + "ObjectIds.createStatic(\"Owner.field\", () -> new ...): class loading happens in whichever "
                         + "game comes first, and must not take ids from that game.");
+    }
+
+    private static boolean createsStaticObjectWithId(List<String> lines, int index) {
+        if (!STATIC_FIELD.matcher(lines.get(index)).find()) {
+            return false;
+        }
+        // the whole declaration, which may take several lines: up to the ";" outside of all brackets
+        StringBuilder field = new StringBuilder();
+        int depth = 0;
+        for (int i = index; i < lines.size(); i++) {
+            String line = lines.get(i).replaceAll("\"[^\"]*\"", "\"\""); // texts may have brackets of their own
+            field.append(line).append('\n');
+            depth += line.chars().map(c -> c == '(' || c == '{' ? 1 : c == ')' || c == '}' ? -1 : 0).sum();
+            if (depth == 0 && line.contains(";")) {
+                break;
+            }
+        }
+        return NEW_OBJECT_WITH_ID.matcher(field).find() && field.indexOf("ObjectIds.createStatic(") < 0;
     }
 
     // instance fields initialized with abilities, effects or tokens: the initializer runs again in the copy
@@ -116,6 +137,10 @@ public class NoUnseededRandomInGameCodeTest {
     }
 
     private static void assertNoMatches(Pattern forbidden, List<String> excluded, String message) throws IOException {
+        assertNoMatches((lines, index) -> forbidden.matcher(lines.get(index)).find(), excluded, message);
+    }
+
+    private static void assertNoMatches(BiPredicate<List<String>, Integer> forbidden, List<String> excluded, String message) throws IOException {
         List<String> violations = new ArrayList<>();
         int scannedFiles = 0;
         for (String root : ROOTS) {
@@ -133,12 +158,11 @@ public class NoUnseededRandomInGameCodeTest {
                 scannedFiles++;
                 List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
                 for (int i = 0; i < lines.size(); i++) {
-                    String line = lines.get(i);
-                    String code = line.trim();
+                    String code = lines.get(i).trim();
                     if (code.startsWith("//") || code.startsWith("*")) {
                         continue;
                     }
-                    if (forbidden.matcher(line).find()) {
+                    if (forbidden.test(lines, i)) {
                         violations.add(unixPath.replace("../", "") + ":" + (i + 1) + ": " + code);
                     }
                 }

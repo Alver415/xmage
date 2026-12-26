@@ -14,6 +14,7 @@ import mage.cards.CardSetInfo;
 import mage.constants.*;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.util.ObjectIds;
 
 import java.util.UUID;
 
@@ -54,13 +55,13 @@ public final class NearbyPlanet extends CardImpl {
 
 class NearbyPlanetEffect extends ContinuousEffectImpl {
 
-    private static final Ability[] basicManaAbilities = {
+    private static final Ability[] basicManaAbilities = ObjectIds.createStatic("NearbyPlanetEffect.basicManaAbilities", () -> new Ability[]{
             new WhiteManaAbility(),
             new BlueManaAbility(),
             new BlackManaAbility(),
             new RedManaAbility(),
             new GreenManaAbility()
-    };
+    });
 
     NearbyPlanetEffect() {
         super(Duration.Custom, Layer.TypeChangingEffects_4, SubLayer.NA, Outcome.Benefit);

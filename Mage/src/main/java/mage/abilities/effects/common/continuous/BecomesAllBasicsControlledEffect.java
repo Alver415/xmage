@@ -8,6 +8,7 @@ import mage.constants.*;
 import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.util.ObjectIds;
 
 import java.util.Iterator;
 
@@ -16,13 +17,13 @@ import java.util.Iterator;
  */
 public class BecomesAllBasicsControlledEffect extends ContinuousEffectImpl {
     // Used only for Permanent.containsRule() to check if the permanent has a basic mana ability that should be removed
-    private static final Ability[] basicManaAbilities = {
+    private static final Ability[] basicManaAbilities = ObjectIds.createStatic("BecomesAllBasicsControlledEffect.basicManaAbilities", () -> new Ability[]{
             new WhiteManaAbility(),
             new BlueManaAbility(),
             new BlackManaAbility(),
             new RedManaAbility(),
             new GreenManaAbility()
-    };
+    });
 
     public BecomesAllBasicsControlledEffect(Duration duration) {
         super(duration, Layer.TypeChangingEffects_4, SubLayer.NA, Outcome.Detriment);

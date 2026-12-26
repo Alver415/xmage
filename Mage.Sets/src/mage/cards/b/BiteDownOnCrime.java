@@ -16,6 +16,7 @@ import mage.game.Game;
 import mage.target.TargetPermanent;
 import mage.target.common.TargetControlledCreaturePermanent;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 
 import java.util.UUID;
 
@@ -58,7 +59,7 @@ public final class BiteDownOnCrime extends CardImpl {
 enum BiteDownOnCrimeAdjuster implements CostAdjuster {
     instance;
 
-    private static final OptionalAdditionalCost collectEvidenceCost = CollectEvidenceAbility.makeCost(6);
+    private static final OptionalAdditionalCost collectEvidenceCost = ObjectIds.createStatic("BiteDownOnCrime.collectEvidenceCost", () -> CollectEvidenceAbility.makeCost(6));
 
     @Override
     public void reduceCost(Ability ability, Game game) {

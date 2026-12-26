@@ -19,6 +19,7 @@ import mage.filter.StaticFilters;
 import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 import mage.watchers.Watcher;
 import mage.watchers.common.CastFromHandWatcher;
 
@@ -158,7 +159,8 @@ class ChainerNightmareAdeptWatcher extends Watcher {
 class ChainerNightmareAdeptTriggeredAbility extends EntersBattlefieldControlledTriggeredAbility {
 
     private static final ContinuousEffect gainHasteUntilNextTurnEffect
-            = new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.UntilYourNextTurn);
+            = ObjectIds.createStatic("ChainerNightmareAdept.gainHasteUntilNextTurnEffect",
+            () -> new GainAbilityTargetEffect(HasteAbility.getInstance(), Duration.UntilYourNextTurn));
 
     ChainerNightmareAdeptTriggeredAbility() {
         super(Zone.BATTLEFIELD, gainHasteUntilNextTurnEffect, StaticFilters.FILTER_CREATURE_NON_TOKEN, false,

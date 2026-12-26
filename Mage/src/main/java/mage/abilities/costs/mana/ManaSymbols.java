@@ -4,6 +4,7 @@ package mage.abilities.costs.mana;
 
 import mage.ManaSymbol;
 import mage.constants.ColoredManaSymbol;
+import mage.util.ObjectIds;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,7 +29,7 @@ public class ManaSymbols extends ArrayList<ManaSymbol> {
      * Contains all possible hybrid mana costs (each represents different hybrid mana symbol)
      * We'll use it for converting from hybrid mana cost to hybrid mana symbol.
      */
-    private static final Map<ManaSymbol, HybridManaCost> hybridManaMap = new EnumMap<ManaSymbol, HybridManaCost>(ManaSymbol.class) {{
+    private static final Map<ManaSymbol, HybridManaCost> hybridManaMap = ObjectIds.createStatic("ManaSymbols.hybridManaMap", () -> new EnumMap<ManaSymbol, HybridManaCost>(ManaSymbol.class) {{
 
     /**
      *  Build map of all possible hybrid mana symbols assigning corresponding instance of hybrid mana cost.
@@ -43,7 +44,7 @@ public class ManaSymbols extends ArrayList<ManaSymbol> {
         put(ManaSymbol.HYBRID_UR, new HybridManaCost(ColoredManaSymbol.U, ColoredManaSymbol.R));
         put(ManaSymbol.HYBRID_WB, new HybridManaCost(ColoredManaSymbol.W, ColoredManaSymbol.B));
         put(ManaSymbol.HYBRID_WU, new HybridManaCost(ColoredManaSymbol.W, ColoredManaSymbol.U));
-    }};
+    }});
 
     /**
      * Extracts mana symbols from {@link ManaCost} using {@link mage.ManaSymbol} as a base class for the mana symbols.

@@ -17,6 +17,7 @@ import mage.filter.common.FilterLandPermanent;
 import mage.filter.predicate.mageobject.AnotherPredicate;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
+import mage.util.ObjectIds;
 
 import java.util.HashMap;
 import java.util.List;
@@ -97,13 +98,13 @@ class ThranPortalAddSubtypeEnteringEffect extends OneShotEffect {
 
 class ThranPortalManaAbilityContinuousEffect extends ContinuousEffectImpl {
 
-    private static final Map<SubType, BasicManaAbility> abilityMap = new HashMap<SubType, BasicManaAbility>() {{
+    private static final Map<SubType, BasicManaAbility> abilityMap = ObjectIds.createStatic("ThranPortal.abilityMap", () -> new HashMap<SubType, BasicManaAbility>() {{
         put(SubType.PLAINS, new WhiteManaAbility());
         put(SubType.ISLAND, new BlueManaAbility());
         put(SubType.SWAMP, new BlackManaAbility());
         put(SubType.MOUNTAIN, new RedManaAbility());
         put(SubType.FOREST, new GreenManaAbility());
-    }};
+    }});
 
     public ThranPortalManaAbilityContinuousEffect() {
         super(Duration.WhileOnBattlefield, Layer.TypeChangingEffects_4, SubLayer.NA, Outcome.Neutral);

@@ -15,6 +15,7 @@ import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.ObjectIds;
 
 /**
  *
@@ -55,7 +56,7 @@ public final class Celebr8000 extends CardImpl {
 
 class Celebr8000Effect extends OneShotEffect {
 
-    private static final ContinuousEffect[] d6_effects = {
+    private static final ContinuousEffect[] d6_effects = ObjectIds.createStatic("Celebr8000.d6_effects", () -> new ContinuousEffect[]{
             /* 0 */null,
             /* 1 */new BoostSourceEffect(1, 1, Duration.EndOfTurn),
             /* 2 */new GainAbilitySourceEffect(new MenaceAbility(), Duration.EndOfTurn),
@@ -63,10 +64,11 @@ class Celebr8000Effect extends OneShotEffect {
             /* 4 */new GainAbilitySourceEffect(LifelinkAbility.getInstance(), Duration.EndOfTurn),
             /* 5 */new GainAbilitySourceEffect(FlyingAbility.getInstance(), Duration.EndOfTurn),
             /* 6 */new GainAbilitySourceEffect(IndestructibleAbility.getInstance(), Duration.EndOfTurn)
-    };
+    });
 
     private static final ContinuousEffect doubles_effect =
-            new GainAbilitySourceEffect(DoubleStrikeAbility.getInstance(), Duration.EndOfTurn);
+            ObjectIds.createStatic("Celebr8000.doubles_effect",
+                    () -> new GainAbilitySourceEffect(DoubleStrikeAbility.getInstance(), Duration.EndOfTurn));
 
     Celebr8000Effect() {
         super(Outcome.Benefit);

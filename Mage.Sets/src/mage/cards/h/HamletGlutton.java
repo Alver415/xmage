@@ -16,6 +16,7 @@ import mage.constants.CardType;
 import mage.constants.SubType;
 import mage.game.Game;
 import mage.util.CardUtil;
+import mage.util.ObjectIds;
 
 import java.util.UUID;
 
@@ -58,7 +59,7 @@ public final class HamletGlutton extends CardImpl {
 enum HamletGluttonAdjuster implements CostAdjuster {
     instance;
 
-    private static OptionalAdditionalCost bargainCost = BargainAbility.makeBargainCost();
+    private static final OptionalAdditionalCost bargainCost = ObjectIds.createStatic("HamletGlutton.bargainCost", BargainAbility::makeBargainCost);
 
     @Override
     public void reduceCost(Ability ability, Game game) {
