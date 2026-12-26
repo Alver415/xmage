@@ -122,6 +122,9 @@ public abstract class GameImpl implements Game {
     // the last combat forecast given and the game moment it is for (see getCombatDamagePreview)
     private transient Object forecastMoment;
     private transient CombatDamagePreview forecast;
+    // everyone's casting costs and the game moment they are for (see getCastingCosts)
+    private transient Object castingCostsMoment;
+    private transient Map<UUID, Map<UUID, List<CastingCost>>> castingCosts;
     protected boolean aiGame = false; // for inner simulations (ai game, debug only)
     protected boolean checkPlayableState = false; // for inner playable calculations (game without user dialogs)
     protected boolean readOnlyMode = false; // for LKI and other snapshots, make sure no game state change
@@ -391,6 +394,31 @@ public abstract class GameImpl implements Game {
             forecastMoment = moment;
         }
         return forecast;
+    }
+
+    /**
+     * Computed for all players once per game moment, as it needs a copy of the game
+     */
+    @Override
+    public Map<UUID, List<CastingCost>> getCastingCosts(UUID playerId) {
+        if (simulation || isPaused() || executingRollback() || !ThreadUtils.isRunGameThread()) {
+            return null;
+        }
+        List<Object> moment = new ArrayList<>(Arrays.asList(state.getApplyEffectsCounter(), state.getStepNum(), getStack().size()));
+        for (Player player : state.getPlayers().values()) {
+            moment.add(new ArrayList<>(player.getHand()));
+            moment.add(new ArrayList<>(player.getGraveyard()));
+        }
+        if (!moment.equals(castingCostsMoment)) {
+            try (ObjectIds.Scope ignored = ObjectIds.suspend()) {
+                castingCosts = CastingCost.all(createSimulationForPlayableCalc());
+            } catch (RuntimeException e) {
+                logger.warn("Unable to tell casting costs for game " + getId(), e);
+                castingCosts = null;
+            }
+            castingCostsMoment = moment;
+        }
+        return castingCosts == null ? null : castingCosts.get(playerId);
     }
 
     @Override

@@ -9,6 +9,7 @@ import mage.constants.PhaseStep;
 import mage.constants.TurnPhase;
 import mage.constants.Zone;
 import mage.designations.Designation;
+import mage.game.CastingCost;
 import mage.game.CombatDamagePreview;
 import mage.game.DamageDealt;
 import mage.game.ExileZone;
@@ -68,6 +69,8 @@ public class GameView implements Serializable {
     private final List<RevealedView> companion = new ArrayList<>();
     private final List<CombatGroupView> combat = new ArrayList<>();
     private final CombatDamagePreview combatPreview;
+    // what the player's own cards cost now where they are, by card id; empty when not known
+    private final Map<UUID, List<CastingCost>> castingCosts = new HashMap<>();
     private final List<DamageDealt> damageDealt = new ArrayList<>();
     private final List<StackExit> stackExits = new ArrayList<>();
     private final List<PermanentExit> permanentExits = new ArrayList<>();
@@ -86,6 +89,13 @@ public class GameView implements Serializable {
     private int totalErrorsCount;
     private int totalEffectsCount;
     private int gameCycle;
+
+    /**
+     * What the player's own cards in hand, command zone, graveyard and exile cost now: card id -> the ways to use it
+     */
+    public Map<UUID, List<CastingCost>> getCastingCosts() {
+        return castingCosts;
+    }
 
     public CombatDamagePreview getCombatPreview() {
         return combatPreview;
@@ -240,6 +250,12 @@ public class GameView implements Serializable {
             permanentExits.addAll(state.getPermanentExits());
             // The game's forecast for its live state; a view of an older state has none.
             this.combatPreview = state == game.getState() ? game.getCombatDamagePreview() : null;
+            if (this.myPlayerId != null && state == game.getState()) {
+                Map<UUID, List<CastingCost>> costs = game.getCastingCosts(this.myPlayerId);
+                if (costs != null) {
+                    this.castingCosts.putAll(costs);
+                }
+            }
             if (this.myPlayerId != null) { // no watcher
                 // has only to be set for active player with priority (e.g. pay mana by delve or Quenchable Fire special action)
                 if (priorityPlayer != null && createdForPlayer != null && createdForPlayer.isGameUnderControl()

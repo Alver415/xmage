@@ -357,6 +357,14 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
         return null;
     }
 
+    /**
+     * What the player's cards in hand, command zone, graveyard and exile cost to use now, for clients to show (see
+     * {@link CastingCost}): by card id, the ways to use each. Null when it can't be told at the moment. Read on the game thread.
+     */
+    default Map<UUID, List<CastingCost>> getCastingCosts(UUID playerId) {
+        return null;
+    }
+
     /** Whether combat assignment should use the engine's default for a forecast. */
     default boolean isCombatDamagePreview() {
         return false;
