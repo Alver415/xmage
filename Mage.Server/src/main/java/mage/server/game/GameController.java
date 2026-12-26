@@ -1183,11 +1183,13 @@ public class GameController implements GameCallback {
                 getUserByPlayerId(playerId).filter(user -> !usersWhoLeft.contains(user.getId()))
                         .ifPresent(user -> user.addGame(playerId, session)));
         boolean playedOn = true;
-        while (playedOn) {
+        boolean failed = false;
+        while (playedOn && !failed) {
             stopResponseIdleTimeout();
             try {
                 playedOn = game.playOnAfterEnd(this::isEveryoneDone);
             } catch (Throwable e) {
+                failed = true; // its result counts, but it closes: the same error could come again at once, without end
                 logger.fatal("Game error after its first end: " + game.getId(), e);
                 error("Game stopped due server error", e, game);
                 game.endWithTechnicalWinner("game thread error: " + e);
